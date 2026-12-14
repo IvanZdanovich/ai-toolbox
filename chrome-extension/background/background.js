@@ -1,4 +1,23 @@
-import { storage, aiService } from '../shared/index.js';
+import {
+  aiService,
+  historyManager,
+  needsMoreThanSelection,
+  requestRun,
+  selectionInputs,
+  storage,
+  templateForSelection,
+  templateManager,
+  truncateText,
+  HISTORY_STATUS,
+  STORAGE_KEYS,
+} from '../shared/index.js';
+
+// Menu item ids say what a click does, because opening the side panel has to
+// happen at once — before there is time to look the template up.
+const RUN_ITEM = 'template-';
+const FORM_ITEM = 'form-';
+
+const KEEP_AWAKE_INTERVAL_MS = 20 * 1000;
 
 class AIToolboxBackground {
   constructor() {
@@ -9,54 +28,36 @@ class AIToolboxBackground {
   async init() {
     this.setupEventListeners();
     await this.setupContextMenus();
-    await this.validateStorageOnStartup();
-    console.log('AI Toolbox background script initialized');
   }
 
   setupEventListeners() {
     chrome.runtime.onInstalled.addListener((details) => {
-      this.handleInstall(details);
+      if (details.reason === 'install') {
+        this.showWelcomeNotification();
+        // Puts the starter templates in place, so the right-click menu offers
+        // them before the panel is first opened.
+        templateManager.init();
+      }
     });
 
     chrome.runtime.onStartup.addListener(() => {
-      this.handleStartup();
+      this.setupContextMenus();
     });
 
-    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-      this.handleMessage(request, sender, sendResponse);
-      return true;
+    // Rebuilt when the templates change rather than on every right-click: the
+    // menu is already on screen by the time a right-click could update it.
+    storage.onChanged((keys) => {
+      if (keys.has(STORAGE_KEYS.TEMPLATES)) {
+        this.setupContextMenus();
+      }
     });
 
     chrome.contextMenus.onClicked.addListener((info, tab) => {
       this.handleContextMenuClick(info, tab);
     });
 
-    chrome.action.onClicked.addListener((tab) => {
-      this.handleActionClick(tab);
-    });
-
     // Side panel integration
     chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true });
-  }
-
-  async handleInstall(details) {
-    if (details.reason === 'install') {
-      await this.setupInitialData();
-      this.showWelcomeNotification();
-    } else if (details.reason === 'update') {
-      await this.handleUpdate(details.previousVersion);
-    }
-  }
-
-  async setupInitialData() {
-    try {
-      const result = await chrome.storage.sync.get(['templates']);
-      if (!result.templates) {
-        console.log('Setting up initial templates...');
-      }
-    } catch (error) {
-      console.error('Failed to setup initial data:', error);
-    }
   }
 
   showWelcomeNotification() {
@@ -77,69 +78,6 @@ class AIToolboxBackground {
           // A welcome notification is never worth an unhandled rejection.
           console.warn('Welcome notification could not be shown:', error);
         });
-    }
-  }
-
-  async handleUpdate(previousVersion) {
-    console.log(`Updated from version ${previousVersion}`);
-  }
-
-  async handleStartup() {
-    await this.setupContextMenus();
-    await this.validateStorageOnStartup();
-  }
-
-  async handleMessage(request, sender, sendResponse) {
-    try {
-      switch (request.action) {
-        case 'updateContextMenu':
-          await this.updateContextMenus(request.selectedText);
-          sendResponse({ success: true });
-          break;
-
-        case 'processTemplate':
-          await this.processTemplate(request, sender.tab);
-          sendResponse({ success: true });
-          break;
-
-        case 'getTemplates': {
-          const templates = await this.getTemplates();
-          sendResponse({ templates });
-          break;
-        }
-
-        case 'textSelected':
-          await this.handleTextSelection(request, sender.tab);
-          sendResponse({ success: true });
-          break;
-
-        case 'setBadge':
-          this.setBadge(request.text, request.color);
-          sendResponse({ success: true });
-          break;
-
-        case 'openSidePanel':
-          await this.openSidePanel(sender.tab?.id);
-          sendResponse({ success: true });
-          break;
-
-        case 'getSidePanelState': {
-          const state = await this.getSidePanelState(sender.tab?.id);
-          sendResponse({ state });
-          break;
-        }
-
-        case 'setSidePanelPath':
-          await this.setSidePanelPath(sender.tab?.id, request.path);
-          sendResponse({ success: true });
-          break;
-
-        default:
-          sendResponse({ error: 'Unknown action' });
-      }
-    } catch (error) {
-      console.error('Error handling message:', error);
-      sendResponse({ error: error.message });
     }
   }
 
@@ -185,9 +123,11 @@ class AIToolboxBackground {
         });
       } else {
         templates.slice(0, 5).forEach((template) => {
+          const needsForm = needsMoreThanSelection(template);
           chrome.contextMenus.create({
-            id: `template-${template.id}`,
-            title: `Process with "${template.name}"`,
+            id: `${needsForm ? FORM_ITEM : RUN_ITEM}${template.id}`,
+            // The ellipsis is the usual sign of more to fill in first.
+            title: `Process with "${template.name}"${needsForm ? '…' : ''}`,
             parentId: 'ai-toolbox-main',
             contexts: ['selection'],
           });
@@ -210,84 +150,155 @@ class AIToolboxBackground {
         parentId: 'ai-toolbox-main',
         contexts: ['selection'],
       });
-
-      console.log('Context menus created successfully');
     } catch (error) {
       console.error('Failed to setup context menus:', error);
     }
   }
 
-  async updateContextMenus(selectedText) {
-    if (selectedText && selectedText.length > 0) {
-      await this.setupContextMenus();
+  async handleContextMenuClick({ menuItemId, selectionText = '' }, tab) {
+    const id = String(menuItemId);
+
+    if (id === 'open-popup') {
+      await this.openSidePanel(tab.id);
+    } else if (id.startsWith(FORM_ITEM)) {
+      // Called before anything is awaited: Chrome only opens the panel while
+      // it is still handling the click.
+      const opened = this.openSidePanel(tab.id);
+      await requestRun({
+        templateId: id.slice(FORM_ITEM.length),
+        selectedText: selectionText,
+        windowId: tab.windowId,
+      });
+      await opened;
+    } else if (id.startsWith(RUN_ITEM)) {
+      await this.stayAwake(
+        this.runOnSelection(id.slice(RUN_ITEM.length), selectionText, tab)
+      );
     }
   }
 
-  async handleContextMenuClick(info, tab) {
-    if (info.menuItemId === 'open-popup') {
-      await this.openSidePanel(tab.id);
+  // Chrome stops a worker that has been idle for 30 seconds, and waiting for a
+  // reply counts as idle; a slow model would lose the run without a trace. Any
+  // extension API call starts those 30 seconds over.
+  async stayAwake(work) {
+    const timer = setInterval(
+      () => chrome.runtime.getPlatformInfo(),
+      KEEP_AWAKE_INTERVAL_MS
+    );
+    try {
+      return await work;
+    } finally {
+      clearInterval(timer);
+    }
+  }
+
+  async runOnSelection(templateId, selectedText, tab) {
+    const show = await this.overlayIn(tab?.id);
+    const template = await this.getTemplate(templateId);
+    if (!template) {
+      await show({ action: 'showError', message: 'Template not found' });
       return;
     }
 
-    if (info.menuItemId.startsWith('template-')) {
-      const templateId = info.menuItemId.replace('template-', '');
-      const selectedText = info.selectionText || '';
+    const { name } = template;
+    const inputs = selectionInputs(template, selectedText);
+    const shown = { template: { name }, selectedText };
 
-      await this.processTemplateWithId(templateId, selectedText, tab);
-    }
-  }
+    this.setBadge('⚙️', '#2563eb');
+    await show({ ...shown, action: 'showProcessingOverlay' });
 
-  async processTemplateWithId(templateId, selectedText, tab) {
     try {
-      const template = await this.getTemplate(templateId);
-      if (!template) {
-        this.showError(tab.id, 'Template not found');
-        return;
-      }
-
-      this.setBadge('⚙️', '#2563eb');
-
-      await chrome.tabs.sendMessage(tab.id, {
-        action: 'showProcessingOverlay',
+      const { result, duration } = await aiService.processTemplate(
+        templateForSelection(template),
+        { selected_text: selectedText, ...inputs }
+      );
+      await this.recordRun(
         template,
-        selectedText,
-      });
-
-      const result = await this.processTemplateWithAI(template, {
-        selected_text: selectedText,
-      });
-
-      await chrome.tabs.sendMessage(tab.id, {
-        action: 'showResultOverlay',
-        template,
-        selectedText,
-        result: result.result,
-      });
+        Object.keys(inputs).length > 0
+          ? inputs
+          : { selected_text: selectedText },
+        result,
+        HISTORY_STATUS.COMPLETED,
+        duration
+      );
 
       this.setBadge('✓', '#059669');
       this.clearBadgeAfter(3000);
+      if (!(await show({ ...shown, action: 'showResultOverlay', result }))) {
+        this.notify(
+          `“${name}” is done`,
+          `${truncateText(result, 150)}\n\nThe full result is in AI Toolbox, under History.`
+        );
+      }
     } catch (error) {
       console.error('Failed to process template:', error);
+      await this.recordRun(template, inputs, '', HISTORY_STATUS.FAILED);
+
       this.setBadge('✗', '#dc2626');
-
-      await chrome.tabs.sendMessage(tab.id, {
-        action: 'showErrorOverlay',
-        template: { name: 'Template' },
-        selectedText,
-        error: error.message,
-      });
-
       this.clearBadgeAfter(5000);
+      const message = error.message;
+      if (
+        !(await show({ ...shown, action: 'showErrorOverlay', error: message }))
+      ) {
+        this.notify(`“${name}” failed`, message);
+      }
     }
   }
 
-  async processTemplate(request, tab) {
-    const { templateId, selectedText } = request;
-    await this.processTemplateWithId(templateId, selectedText, tab);
+  // Resolves to a function that sends the page a message for its overlay and
+  // reports whether it got there. Some pages take no scripts (chrome://, the
+  // Web Store), and any page can be closed or left before the reply is in.
+  async overlayIn(tabId) {
+    const send = async (message) => {
+      try {
+        await chrome.tabs.sendMessage(tabId, message);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    if (!(await send({ action: 'ping' }))) {
+      const target = { tabId };
+      try {
+        await Promise.all([
+          chrome.scripting.insertCSS({
+            target,
+            files: ['content/content.css'],
+          }),
+          chrome.scripting.executeScript({
+            target,
+            files: ['content/content.js'],
+          }),
+        ]);
+      } catch (error) {
+        console.warn('This page takes no overlay:', error);
+      }
+    }
+    return send;
   }
 
-  async processTemplateWithAI(template, inputs) {
-    return aiService.processTemplate(template, inputs);
+  async recordRun(template, ...run) {
+    try {
+      // The panel may have changed the history since this worker last read it.
+      await historyManager.refresh();
+      await historyManager.addHistoryEntry(template.id, template.name, ...run);
+    } catch (error) {
+      console.error('Failed to record the run:', error);
+    }
+  }
+
+  notify(title, message) {
+    chrome.notifications
+      .create({
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL('icons/icon-48.png'),
+        title,
+        message,
+      })
+      .catch((error) => {
+        console.warn('Notification could not be shown:', error);
+      });
   }
 
   async getTemplates() {
@@ -302,15 +313,6 @@ class AIToolboxBackground {
   async getTemplate(templateId) {
     const templates = await this.getTemplates();
     return templates.find((t) => t.id === templateId);
-  }
-
-  async handleTextSelection(request) {
-    const { selectedText } = request;
-
-    if (selectedText && selectedText.length > 10) {
-      this.setBadge(selectedText.length.toString(), '#6b7280');
-      this.clearBadgeAfter(2000);
-    }
   }
 
   setBadge(text, color) {
@@ -339,108 +341,15 @@ class AIToolboxBackground {
     }, ms);
   }
 
-  async showError(tabId, message) {
-    try {
-      await chrome.tabs.sendMessage(tabId, {
-        action: 'showError',
-        message,
-      });
-    } catch (error) {
-      console.error('Failed to show error:', error);
-    }
-  }
-
-  handleActionClick() {
-    console.log('Extension icon clicked');
-  }
-
-  async validateStorageOnStartup() {
-    try {
-      console.log('Background: Validating storage persistence...');
-
-      const [templates, history, settings] = await Promise.all([
-        chrome.storage.sync.get(['templates']),
-        chrome.storage.sync.get(['history']),
-        chrome.storage.sync.get(['settings']),
-      ]);
-
-      const storageInfo = await this.getStorageUsage();
-
-      console.log(`Background: Storage validation results:
-        - Templates: ${templates.templates?.length || 0} items
-        - History: ${history.history?.length || 0} items
-        - Settings: ${settings.settings?.provider || 'Not set'}
-        - Storage usage: ${Math.round((storageInfo?.bytesInUse || 0) / 1024)}KB / ${Math.round((storageInfo?.quota || 0) / 1024)}KB`);
-
-      return {
-        templates: templates.templates?.length || 0,
-        history: history.history?.length || 0,
-        hasSettings: !!settings.settings?.provider,
-        storageInfo,
-      };
-    } catch (error) {
-      console.error('Background: Storage validation failed:', error);
-      return null;
-    }
-  }
-
-  async getStorageUsage() {
-    try {
-      return new Promise((resolve) => {
-        chrome.storage.sync.getBytesInUse(null, (bytesInUse) => {
-          resolve({
-            bytesInUse,
-            quota: chrome.storage.sync.QUOTA_BYTES,
-            percentUsed: (bytesInUse / chrome.storage.sync.QUOTA_BYTES) * 100,
-          });
-        });
-      });
-    } catch (error) {
-      console.error('Failed to get storage usage:', error);
-      return null;
-    }
-  }
-
   async openSidePanel(tabId) {
     try {
       if (chrome.sidePanel && chrome.sidePanel.open) {
         await chrome.sidePanel.open({ tabId });
-        console.log('Side panel opened for tab:', tabId);
       } else {
         console.warn('Side panel API not available');
       }
     } catch (error) {
       console.error('Failed to open side panel:', error);
-    }
-  }
-
-  async getSidePanelState(tabId) {
-    try {
-      if (chrome.sidePanel && chrome.sidePanel.getOptions) {
-        const options = await chrome.sidePanel.getOptions({ tabId });
-        return { enabled: options.enabled, path: options.path };
-      }
-      return { enabled: true, path: 'sidepanel/sidepanel.html' };
-    } catch (error) {
-      console.error('Failed to get side panel state:', error);
-      return { enabled: false, path: null };
-    }
-  }
-
-  async setSidePanelPath(tabId, path) {
-    try {
-      if (chrome.sidePanel && chrome.sidePanel.setOptions) {
-        await chrome.sidePanel.setOptions({
-          tabId,
-          path,
-          enabled: true,
-        });
-        console.log('Side panel path set for tab:', tabId, 'to:', path);
-      } else {
-        console.warn('Side panel setOptions API not available');
-      }
-    } catch (error) {
-      console.error('Failed to set side panel path:', error);
     }
   }
 

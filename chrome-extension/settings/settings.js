@@ -1,38 +1,42 @@
 import {
   aiService,
   storage,
-  templateManager,
-  workflowManager,
-  downloadAsJson,
-  parseJsonFile,
-  EXTENSION_VERSION,
   EMPTY_API_KEYS,
   AI_PROVIDERS,
   normalizeProviderId,
 } from '../shared/index.js';
-import { Toast } from '../shared/components/index.js';
+import {
+  bindModelPicker,
+  enableTextEditing,
+  forgetHistory,
+  Modal,
+  providerOptionsHTML,
+  Toast,
+} from '../shared/components/index.js';
+import { exportBackup, importBackup } from './backup.js';
+import { ConnectionTest, missingField } from './connection-test.js';
+import { showStorageUsage } from './storage-usage.js';
 
 class SettingsPage {
   constructor() {
     this.settings = null;
+    // Edits not saved yet, per provider, so looking at another provider and
+    // coming back doesn't lose them.
+    this.drafts = {};
+    // What the Model list offers: the known models, or those just listed.
+    this.models = [];
+    this.connectionTest = new ConnectionTest();
     this.init();
   }
 
   async init() {
     try {
-      console.log('SettingsPage: Starting initialization...');
-
       // Setup event listeners first, so buttons always work
       this.setupEventListeners();
 
       await Promise.all([aiService.init(), this.loadSettings()]);
 
       this.populateForm();
-
-      // Mark that we're on the settings page
-      await chrome.storage.local.set({ last_active_page: 'settings' });
-
-      console.log('SettingsPage initialized successfully');
     } catch (error) {
       console.error('Failed to initialize SettingsPage:', error);
       Toast.show('Failed to initialize settings page', 'error');
@@ -40,136 +44,65 @@ class SettingsPage {
   }
 
   async loadSettings() {
-    try {
-      this.settings = await storage.getSettings();
-    } catch (error) {
-      console.error('Failed to load settings:', error);
-      throw error;
-    }
+    this.settings = await storage.getSettings();
   }
 
   setupEventListeners() {
-    console.log('Setting up event listeners...');
+    const on = (id, event, handler) =>
+      document.getElementById(id).addEventListener(event, handler);
 
-    // Back button
-    const backBtn = document.getElementById('backBtn');
-    if (backBtn) {
-      backBtn.addEventListener('click', async () => {
-        console.log('Back button clicked');
-        await this.goBack();
-      });
-    } else {
-      console.error('Back button element not found!');
+    on('backBtn', 'click', () => this.goBack());
+
+    // Covers the Save button too: it is this form's submit button.
+    on('settingsForm', 'submit', (e) => {
+      e.preventDefault();
+      this.saveSettings();
+    });
+
+    on('aiProvider', 'change', (e) => {
+      this.keepDraft();
+      this.selectProvider(e.target.value);
+    });
+    bindModelPicker(document.getElementById('model'), () => this.models);
+    on('refreshModelsBtn', 'click', () => this.refreshModels());
+    on('testConnectionBtn', 'click', async () => {
+      if (!this.askForMissing('to test the connection')) {
+        await this.testConnection();
+      }
+    });
+    on('showApiKeyBtn', 'click', () => this.toggleApiKey());
+    for (const id of ['apiKey', 'baseUrl', 'model']) {
+      on(id, 'input', () => this.connectionTest.clear());
+      on(id, 'change', () => this.connectionTest.clear());
     }
 
-    // Form submission
-    const settingsForm = document.getElementById('settingsForm');
-    if (settingsForm) {
-      settingsForm.addEventListener('submit', async (e) => {
-        console.log('Form submitted');
-        e.preventDefault();
-        await this.saveSettings();
-      });
-    } else {
-      console.error('Settings form element not found!');
-    }
-
-    // Save settings button (backup handler)
-    const saveBtn = document.getElementById('saveSettingsBtn');
-    if (saveBtn) {
-      saveBtn.addEventListener('click', async (e) => {
-        console.log('Save button clicked');
-        e.preventDefault();
-        await this.saveSettings();
-      });
-    } else {
-      console.error('Save settings button element not found!');
-    }
-
-    // AI Provider change
-    const providerSelect = document.getElementById('aiProvider');
-    if (providerSelect) {
-      providerSelect.addEventListener('change', (e) => {
-        this.selectProvider(e.target.value);
-      });
-    }
-
-    const refreshModelsBtn = document.getElementById('refreshModelsBtn');
-    if (refreshModelsBtn) {
-      refreshModelsBtn.addEventListener('click', () => {
-        this.refreshModels();
-      });
-    }
-
-    // API Key help link - open in new tab without affecting sidepanel
-    const apiKeyHelp = document.getElementById('apiKeyHelp');
-    if (apiKeyHelp) {
-      apiKeyHelp.addEventListener('click', (e) => {
-        e.preventDefault();
-        const url = e.target.href;
-        if (url && url !== '#') {
-          chrome.tabs.create({ url });
-        }
-      });
-    }
-
-    // Test connection
-    const testBtn = document.getElementById('testConnectionBtn');
-    if (testBtn) {
-      testBtn.addEventListener('click', () => {
-        this.testConnection();
-      });
-    }
-
-    // Data export/import
-    const exportBtn = document.getElementById('exportDataBtn');
-    if (exportBtn) {
-      exportBtn.addEventListener('click', () => {
-        this.exportData();
-      });
-    }
-
-    const importBtn = document.getElementById('importDataBtn');
-    if (importBtn) {
-      importBtn.addEventListener('click', () => {
-        const importInput = document.getElementById('importFileInput');
-        if (importInput) {
-          importInput.click();
-        }
-      });
-    }
-
-    const importFileInput = document.getElementById('importFileInput');
-    if (importFileInput) {
-      importFileInput.addEventListener('change', (e) => {
-        this.importData(e.target.files[0]);
-      });
-    }
-
-    console.log('Event listeners setup complete');
+    on('exportDataBtn', 'click', () => this.exportData());
+    on('importDataBtn', 'click', () =>
+      document.getElementById('importFileInput').click()
+    );
+    on('importFileInput', 'change', (e) => this.importData(e.target.files[0]));
   }
 
   populateForm() {
+    const currentProvider = normalizeProviderId(this.settings.provider);
+    this.showProviders(currentProvider);
+    this.selectProvider(currentProvider);
+    showStorageUsage();
+  }
+
+  // Marks which providers have a key saved, so drawn again after saving.
+  showProviders(selected) {
     const providerSelect = document.getElementById('aiProvider');
     const providers = aiService.getAvailableProviders();
-    const currentProvider = normalizeProviderId(this.settings.provider);
 
-    // Build simple HTML string with selected attribute
-    const optionsHTML = providers
-      .map((provider) => {
-        const selected = provider.id === currentProvider ? ' selected' : '';
-        return `<option value="${provider.id}"${selected}>${provider.name}</option>`;
-      })
-      .join('');
-
-    providerSelect.innerHTML = optionsHTML;
-
-    // Ensure the select is visible and has proper styles
-    providerSelect.style.color = 'inherit';
-    providerSelect.style.webkitTextFillColor = 'inherit';
-
-    this.selectProvider(currentProvider);
-    this.updateStorageInfo();
+    providerSelect.innerHTML = providerOptionsHTML(
+      providers,
+      selected,
+      ({ id, requiresApiKey }) =>
+        requiresApiKey && aiService.getApiKey(id, this.settings)
+          ? ' ✓ key saved'
+          : ''
+    );
   }
 
   // Loads every provider-scoped field — key, endpoint, model — for one provider.
@@ -182,23 +115,119 @@ class SettingsPage {
     }
 
     const config = this.settings.providerConfig?.[providerId] || {};
+    this.selectedProvider = providerId;
+    this.toggleApiKey(false);
+    this.fillProviderFields({
+      apiKey: aiService.getApiKey(providerId, this.settings),
+      baseUrl: config.baseUrl || '',
+      model: config.model || provider.defaultModel || '',
+    });
+    this.savedFields = this.readProviderFields();
+    if (this.drafts[providerId]) {
+      this.fillProviderFields(this.drafts[providerId]);
+    }
 
-    document.getElementById('apiKey').value =
-      this.getApiKeyForProvider(providerId) || '';
-    document.getElementById('baseUrl').value = config.baseUrl || '';
     document.getElementById('baseUrl').placeholder =
       provider.defaultBaseUrl || 'https://api.example.com/v1';
-    document.getElementById('model').value =
-      config.model || provider.defaultModel || '';
 
-    this.renderModelOptions(provider.models);
+    this.models = provider.models;
+    this.connectionTest.clear();
     this.updateProviderVisibility(provider);
   }
 
-  renderModelOptions(models) {
-    document.getElementById('modelOptions').innerHTML = models
-      .map((model) => `<option value="${model}"></option>`)
-      .join('');
+  // Says so next to the fields and leads to the one to fill in.
+  askForMissing(purpose, before = '') {
+    const missing = missingField(
+      aiService
+        .getAvailableProviders()
+        .find(({ id }) => id === this.selectedProvider),
+      this.readProviderFields()
+    );
+    if (missing) {
+      this.connectionTest.clear();
+      this.connectionTest.show(false, `${before}${missing.message} ${purpose}`);
+      document.getElementById(missing.id).focus();
+    }
+    return Boolean(missing);
+  }
+
+  toggleApiKey(show = document.getElementById('apiKey').type === 'password') {
+    const button = document.getElementById('showApiKeyBtn');
+    document.getElementById('apiKey').type = show ? 'text' : 'password';
+    button.textContent = show ? 'Hide' : 'Show';
+    button.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} API key`);
+  }
+
+  fillProviderFields(fields) {
+    for (const [id, value] of Object.entries(fields)) {
+      const field = document.getElementById(id);
+      field.value = value;
+      // Or undo could bring one provider's key into another's field.
+      forgetHistory(field);
+    }
+  }
+
+  readProviderFields() {
+    return Object.fromEntries(
+      ['apiKey', 'baseUrl', 'model'].map((id) => [
+        id,
+        document.getElementById(id).value.trim(),
+      ])
+    );
+  }
+
+  // Remembers what is in the form for the selected provider, if it was edited.
+  keepDraft() {
+    const fields = this.readProviderFields();
+    const edited = Object.keys(fields).some(
+      (id) => fields[id] !== this.savedFields[id]
+    );
+    if (edited) {
+      this.drafts[this.selectedProvider] = fields;
+    } else {
+      delete this.drafts[this.selectedProvider];
+    }
+  }
+
+  // The saved settings with the form's provider and every draft applied.
+  editedSettings() {
+    this.keepDraft();
+    const settings = {
+      ...this.settings,
+      provider: this.selectedProvider,
+      apiKeys: { ...EMPTY_API_KEYS, ...this.settings.apiKeys },
+      providerConfig: { ...this.settings.providerConfig },
+    };
+    // The single-key field of old settings has served its purpose once its key
+    // is under its own provider.
+    const legacyProvider = normalizeProviderId(this.settings.provider);
+    settings.apiKeys[legacyProvider] ||= this.settings.apiKey || '';
+
+    const { apiKey, ...shown } = this.readProviderFields();
+    const edits = {
+      [this.selectedProvider]: { apiKey, ...shown },
+      ...this.drafts,
+    };
+    for (const [id, { apiKey: key, ...config }] of Object.entries(edits)) {
+      settings.apiKeys[id] = key;
+      settings.providerConfig[id] = {
+        ...settings.providerConfig[id],
+        ...config,
+      };
+    }
+    settings.apiKey = settings.apiKeys[settings.provider];
+    return settings;
+  }
+
+  hasUnsavedChanges() {
+    if (!this.settings) {
+      return false;
+    }
+    this.keepDraft();
+    return (
+      Object.keys(this.drafts).length > 0 ||
+      this.selectedProvider !== normalizeProviderId(this.settings.provider)
+    );
   }
 
   async refreshModels() {
@@ -209,25 +238,12 @@ class SettingsPage {
     try {
       // Read the endpoint and key currently in the form rather than the saved
       // ones, so listing works before the user hits Save.
-      const models = await aiService.withSettings(
-        {
-          ...this.settings,
-          apiKeys: {
-            ...this.settings.apiKeys,
-            [providerId]: document.getElementById('apiKey').value,
-          },
-          providerConfig: {
-            ...this.settings.providerConfig,
-            [providerId]: {
-              ...this.settings.providerConfig?.[providerId],
-              baseUrl: document.getElementById('baseUrl').value,
-            },
-          },
-        },
-        () => aiService.listRemoteModels(providerId)
+      const models = await aiService.listRemoteModels(
+        providerId,
+        this.editedSettings()
       );
 
-      this.renderModelOptions(models);
+      this.models = models;
       Toast.show(
         models.length > 0
           ? `Found ${models.length} model${models.length === 1 ? '' : 's'}`
@@ -240,20 +256,6 @@ class SettingsPage {
     } finally {
       button.disabled = false;
     }
-  }
-
-  getApiKeyForProvider(provider) {
-    // Check new apiKeys structure first
-    if (this.settings.apiKeys && this.settings.apiKeys[provider]) {
-      return this.settings.apiKeys[provider];
-    }
-
-    // Fallback to legacy apiKey field if it matches current provider
-    if (this.settings.apiKey && provider === this.settings.provider) {
-      return this.settings.apiKey;
-    }
-
-    return '';
   }
 
   updateProviderVisibility(provider) {
@@ -274,7 +276,7 @@ class SettingsPage {
 
     if (showApiKey && provider.apiKeyUrl) {
       apiKeyHelp.href = provider.apiKeyUrl;
-      apiKeyHelp.textContent = provider.local ? 'Setup guide' : 'Get API Key';
+      apiKeyHelp.textContent = provider.local ? 'Setup guide' : 'Get a key';
       apiKeyHelp.style.display = 'inline';
     } else {
       apiKeyHelp.style.display = 'none';
@@ -284,112 +286,45 @@ class SettingsPage {
       .getElementById('baseUrlGroup')
       .classList.toggle('hidden', !provider.configurableBaseUrl);
 
+    document.getElementById('baseUrlHelp').textContent = provider.local
+      ? 'Leave empty unless your server listens somewhere else.'
+      : 'Where the server answers, up to and including /v1.';
+
     const isMock = provider.id === AI_PROVIDERS.MOCK;
     document.getElementById('modelGroup').classList.toggle('hidden', isMock);
+    document
+      .getElementById('connectionGroup')
+      .classList.toggle('hidden', isMock);
     document
       .getElementById('refreshModelsBtn')
       .classList.toggle('hidden', !provider.supportsModelListing);
     document.getElementById('modelHelp').textContent = provider.local
       ? 'Type a model you have pulled locally, or press Refresh to list them.'
-      : 'Pick a suggested model or type any id the provider supports.';
+      : 'Pick a model, or type any other id the provider supports.';
   }
 
-  async updateStorageInfo() {
-    try {
-      const storageInfo = await storage.getStorageInfo();
-      const storageInfoEl = document.getElementById('storageInfo');
-
-      if (storageInfo) {
-        const percentUsed = Math.round(storageInfo.percentUsed);
-        let barClass = '';
-
-        if (percentUsed > 90) {
-          barClass = 'error';
-        } else if (percentUsed > 75) {
-          barClass = 'warning';
-        }
-
-        const usedKb = Math.round(storageInfo.bytesInUse / 1024);
-        const quotaKb = Math.round(storageInfo.quota / 1024);
-        const text = `${usedKb} KB of ${quotaKb} KB used (${percentUsed}%)`;
-
-        // The bar carries the value for assistive tech; the text below it
-        // repeats the same thing visually, so it is hidden to avoid the meter
-        // being announced twice.
-        storageInfoEl.innerHTML = `
-          <div class="storage-bar" role="progressbar"
-               aria-label="Chrome storage usage"
-               aria-valuenow="${percentUsed}" aria-valuemin="0" aria-valuemax="100"
-               aria-valuetext="${text}">
-            <div class="storage-bar-fill ${barClass}" style="width: ${percentUsed}%"></div>
-          </div>
-          <div class="storage-text" aria-hidden="true">${text}</div>
-        `;
-      }
-    } catch (error) {
-      console.error('Failed to get storage info:', error);
-    }
-  }
-
-  async testConnection() {
-    const provider = document.getElementById('aiProvider').value;
-    const apiKey = document.getElementById('apiKey').value;
-    const statusEl = document.getElementById('connectionStatus');
-    const testBtn = document.getElementById('testConnectionBtn');
-
-    testBtn.disabled = true;
-    testBtn.textContent = 'Testing...';
-
-    try {
-      // Validates against a temporary copy of the settings — testing must not
-      // persist an unsaved provider/key the user never confirmed with Save.
-      const result = await aiService.validateApiKey(provider, apiKey, {
-        model: document.getElementById('model').value.trim(),
-        baseUrl: document.getElementById('baseUrl').value.trim(),
-      });
-
-      statusEl.className = `connection-status ${result.valid ? 'success' : 'error'}`;
-      statusEl.textContent = result.valid
-        ? 'Connection successful!'
-        : result.message;
-      statusEl.classList.remove('hidden');
-    } catch (error) {
-      statusEl.className = 'connection-status error';
-      statusEl.textContent = `Test failed: ${error.message}`;
-      statusEl.classList.remove('hidden');
-    } finally {
-      testBtn.disabled = false;
-      testBtn.textContent = 'Test';
-    }
+  testConnection() {
+    return this.connectionTest.run(
+      this.selectedProvider,
+      this.readProviderFields()
+    );
   }
 
   async saveSettings() {
-    const provider = document.getElementById('aiProvider').value;
-    const apiKey = document.getElementById('apiKey').value;
-
     try {
-      const apiKeys = { ...EMPTY_API_KEYS, ...this.settings.apiKeys };
-      apiKeys[provider] = apiKey;
+      const saved = await storage.setSettings(this.editedSettings());
+      if (!saved) {
+        throw new Error('Chrome storage refused the settings');
+      }
 
-      const providerConfig = {
-        ...this.settings.providerConfig,
-        [provider]: {
-          ...this.settings.providerConfig?.[provider],
-          model: document.getElementById('model').value.trim(),
-          baseUrl: document.getElementById('baseUrl').value.trim(),
-        },
-      };
-
-      // Update settings with new provider, per-provider keys and model/endpoint
-      await aiService.updateSettings({
-        provider,
-        apiKey, // Keep for backward compatibility
-        apiKeys,
-        providerConfig,
-      });
-
+      await aiService.init();
       this.settings = await storage.getSettings();
-      Toast.show('Settings saved successfully', 'success');
+      this.drafts = {};
+      this.savedFields = this.readProviderFields();
+      this.showProviders(this.selectedProvider);
+      if (!this.askForMissing('before running anything with it', 'Saved. ')) {
+        Toast.show('Settings saved successfully', 'success');
+      }
     } catch (error) {
       console.error('Failed to save settings:', error);
       Toast.show('Failed to save settings', 'error');
@@ -398,21 +333,7 @@ class SettingsPage {
 
   async exportData() {
     try {
-      await Promise.all([templateManager.init(), workflowManager.init()]);
-
-      const templates = await templateManager.exportTemplates();
-      const workflows = await workflowManager.exportWorkflows();
-
-      const exportData = {
-        templates: templates.templates,
-        workflows: workflows.workflows,
-        exportedAt: new Date().toISOString(),
-        version: EXTENSION_VERSION,
-      };
-
-      const filename = `ai-toolbox-backup-${new Date().toISOString().split('T')[0]}.json`;
-      downloadAsJson(exportData, filename);
-
+      await exportBackup();
       Toast.show('Data exported successfully', 'success');
     } catch (error) {
       console.error('Export failed:', error);
@@ -426,78 +347,52 @@ class SettingsPage {
     }
 
     try {
-      const data = await parseJsonFile(file);
-
-      const imported = [];
-      const errors = [];
-
-      if (data.templates) {
-        await templateManager.init();
-
-        const result = await templateManager.importTemplates(data);
-        imported.push(`${result.imported.length} templates`);
-        errors.push(...result.errors);
-      }
-
-      if (data.workflows) {
-        await workflowManager.init();
-
-        const result = await workflowManager.importWorkflows(data);
-        imported.push(`${result.imported.length} workflows`);
-        errors.push(...result.errors);
-      }
-
-      if (imported.length > 0) {
-        Toast.show(`Imported ${imported.join(' and ')}`, 'success');
+      const { added, errors } = await importBackup(file);
+      if (added.length > 0) {
+        Toast.show(`Imported ${added.join(' and ')}`, 'success');
+        showStorageUsage();
       }
       if (errors.length > 0) {
         console.warn('Import errors:', errors);
-        Toast.show(`${errors.length} items failed to import`, 'warning');
+        Toast.show(
+          errors.length === 1
+            ? errors[0]
+            : `${errors.length} items failed to import. First: ${errors[0]}`,
+          'warning'
+        );
       }
     } catch (error) {
       console.error('Import failed:', error);
-      Toast.show('Failed to import data', 'error');
+      Toast.show(`Failed to import data: ${error.message}`, 'error');
     } finally {
       document.getElementById('importFileInput').value = '';
     }
   }
 
+  // A fresh navigation, not history.back(): the panel has to boot again to
+  // pick up the settings saved here.
   async goBack() {
-    // Try to determine where to go back to
-    const referrer = document.referrer;
-    const urlParams = new URLSearchParams(window.location.search);
-    const from = urlParams.get('from');
-
-    if (from === 'sidepanel') {
-      // Reset the sidepanel path to default
-      await chrome.storage.local.set({ last_active_page: 'sidepanel' });
-      await chrome.runtime.sendMessage({
-        action: 'setSidePanelPath',
-        path: 'sidepanel/sidepanel.html',
-      });
-
-      // Go back to sidepanel in current window
-      window.location.href = '../sidepanel/sidepanel.html';
-    } else if (referrer && referrer.includes(chrome.runtime.getURL(''))) {
-      // Go back to previous extension page
-      window.history.back();
-    } else {
-      // Default fallback
-      window.location.href = '../sidepanel/sidepanel.html';
+    const leave =
+      !this.hasUnsavedChanges() ||
+      (await Modal.confirm(
+        'Discard unsaved changes?',
+        'Your changes to the AI provider settings have not been saved.',
+        { confirmText: 'Discard', confirmClass: 'btn-danger' }
+      ));
+    if (!leave) {
+      return;
     }
+    // Opened beside a panel that is still there.
+    if (new URLSearchParams(window.location.search).get('view') === 'tab') {
+      const tab = await chrome.tabs.getCurrent();
+      await chrome.tabs.remove(tab.id);
+      return;
+    }
+    // Carries ?view=fullscreen back to where it came from.
+    window.location.href = `../sidepanel/sidepanel.html${window.location.search}`;
   }
 }
 
-// Initialize the settings page
-// For ES modules loaded at end of body, DOM is already ready
-// But we check document.readyState to be safe
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    const settingsPage = new SettingsPage();
-    window.settingsPage = settingsPage;
-  });
-} else {
-  // DOM already loaded, initialize immediately
-  const settingsPage = new SettingsPage();
-  window.settingsPage = settingsPage;
-}
+// Module scripts are deferred, so the DOM is ready by the time this runs.
+enableTextEditing();
+window.settingsPage = new SettingsPage();

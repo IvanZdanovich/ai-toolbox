@@ -16,11 +16,18 @@ import {
   testUtils,
 } from '../support/chrome-api.mock.js';
 import { fixtures } from '../unit-examples/test-data.examples.js';
+import {
+  MAX_OUTPUT_TOKENS,
+  MAX_REQUESTS_PER_WINDOW,
+  REQUEST_TIMEOUT_MS,
+  REQUEST_WINDOW_MS,
+} from '../../chrome-extension/constraints/provider.constraints.js';
 
 // Mock storage module
 vi.mock('../../chrome-extension/shared/storage.js', async () => {
   return {
     default: {
+      onChanged: vi.fn(),
       getSettings: vi.fn().mockResolvedValue({
         apiKey: '',
         provider: 'mock',
@@ -84,6 +91,23 @@ describe('AiService: Given the AI service over a doubled network', () => {
       expect(result).toHaveProperty('provider', 'mock');
       expect(result).toHaveProperty('processedPrompt');
       expect(result).toHaveProperty('timestamp');
+    });
+
+    it('AiService: Then a variable nobody filled in takes its default', async () => {
+      const { processedPrompt } = await aiService.processTemplate(
+        {
+          prompt: '{text} in a {tone} tone, {constructor}',
+          inputs: [
+            { name: 'text', defaultValue: 'unused' },
+            { name: 'tone', defaultValue: 'formal' },
+          ],
+        },
+        { text: 'Hi' }
+      );
+
+      // {constructor} is no input, so it stays as written rather than turning
+      // into what every object inherits under that name.
+      expect(processedPrompt).toBe('Hi in a formal tone, {constructor}');
     });
 
     it('AiService: Then it replaces variables in prompt', async () => {
@@ -203,7 +227,7 @@ describe('AiService: Given the AI service over a doubled network', () => {
         ok: true,
         json: () =>
           Promise.resolve({
-            content: [{ text: 'Claude response' }],
+            content: [{ type: 'text', text: 'Claude response' }],
           }),
       });
 
@@ -267,21 +291,50 @@ describe('AiService: Given the AI service over a doubled network', () => {
       expect(results.length + errors.length).toBe(5);
     });
 
-    it('AiService: Then it rejects requests exceeding rate limit', async () => {
-      // Given: Rate limit near capacity
-      const now = Date.now();
+    it('AiService: Then the next request waits for a free slot instead of failing', async () => {
+      vi.useFakeTimers();
+      storage.getSettings.mockResolvedValue(fixtures.settings.withOpenAI);
+      await aiService.init();
+      mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: 'done' } }] }),
+      });
       aiService.requestTimestamps = Array.from(
-        { length: 20 }, // maxRequestsPerWindow
-        () => now
+        { length: MAX_REQUESTS_PER_WINDOW },
+        () => Date.now()
       );
+      const onWait = vi.fn();
 
-      // When/Then: Additional request should be rejected
-      await expect(
-        aiService.processTemplate(
-          fixtures.templates.email,
-          fixtures.userInputs.email
-        )
-      ).rejects.toThrow('Rate limit exceeded');
+      const reply = aiService.chat({
+        messages: [{ role: 'user', content: 'go' }],
+        onWait,
+      });
+      await vi.advanceTimersByTimeAsync(REQUEST_WINDOW_MS - 1);
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(onWait).toHaveBeenCalledWith(REQUEST_WINDOW_MS);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await reply).content).toBe('done');
+      vi.useRealTimers();
+    });
+
+    it('AiService: Then a run stopped while waiting sends nothing', async () => {
+      storage.getSettings.mockResolvedValue(fixtures.settings.withOpenAI);
+      await aiService.init();
+      aiService.requestTimestamps = Array.from(
+        { length: MAX_REQUESTS_PER_WINDOW },
+        () => Date.now()
+      );
+      const controller = new AbortController();
+
+      const reply = aiService.chat({
+        messages: [{ role: 'user', content: 'go' }],
+        signal: controller.signal,
+        onWait: () => setTimeout(() => controller.abort()),
+      });
+
+      await expect(reply).rejects.toThrow();
+      expect(mockFetch).not.toHaveBeenCalled();
     });
 
     it('AiService: Then it resets rate limit after window expires', async () => {
@@ -499,8 +552,40 @@ describe('AiService: Given the per-provider request adapters', () => {
         messages: [{ role: 'user', content: 'hi' }],
       });
 
-      expect(result.model).toBe('grok-4.6');
+      expect(result.model).toBe('grok-4.7');
       expect(lastRequest().url).toBe('https://api.x.ai/v1/chat/completions');
+    });
+
+    it('AiService: Then a model without tools is refused before anything is sent', async () => {
+      storage.getSettings.mockResolvedValue(settingsFor('openai'));
+      await aiService.init();
+
+      await expect(
+        aiService.chat({
+          model: 'gpt-6.1-terra',
+          messages: [{ role: 'user', content: 'go' }],
+          tools,
+        })
+      ).rejects.toThrow(/can't use tools here/);
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('AiService: Then a model taking tools only without reasoning is asked for that', async () => {
+      storage.getSettings.mockResolvedValue(settingsFor('openai'));
+      await aiService.init();
+      mockFetch.mockImplementation(async () =>
+        jsonResponse({ choices: [{ message: { content: 'hi' } }] })
+      );
+      const request = {
+        model: 'gpt-6-luna',
+        messages: [{ role: 'user', content: 'go' }],
+      };
+
+      await aiService.chat({ ...request, tools });
+      expect(lastRequest().body.reasoning_effort).toBe('none');
+
+      await aiService.chat(request);
+      expect(lastRequest().body.reasoning_effort).toBeUndefined();
     });
 
     it('AiService: Then it translates tools and parse tool calls back', async () => {
@@ -663,6 +748,230 @@ describe('AiService: Given the per-provider request adapters', () => {
           },
         ],
       });
+    });
+  });
+
+  describe('AiService: When Claude thinks between tool calls', () => {
+    const turn = [
+      { type: 'thinking', thinking: '', signature: 'sig-1' },
+      { type: 'tool_use', id: 'a', name: 'fetch_url', input: {} },
+      { type: 'tool_use', id: 'b', name: 'fetch_url', input: {} },
+    ];
+
+    async function continueAfterTools(options = {}) {
+      storage.getSettings.mockResolvedValue(settingsFor('claude'));
+      await aiService.init();
+      mockFetch
+        .mockResolvedValueOnce(
+          jsonResponse({ content: turn, stop_reason: 'tool_use' })
+        )
+        .mockResolvedValueOnce(
+          jsonResponse({ content: [{ type: 'text', text: 'ok' }] })
+        );
+
+      const messages = [{ role: 'user', content: 'go' }];
+      const reply = await aiService.chat({ messages, tools });
+      await aiService.chat({
+        messages: [
+          ...messages,
+          { role: 'assistant', ...reply },
+          { role: 'tool', toolCallId: 'a', name: 'fetch_url', content: 'A' },
+          { role: 'tool', toolCallId: 'b', name: 'fetch_url', content: 'B' },
+        ],
+        tools,
+        ...options,
+      });
+      return lastRequest().body;
+    }
+
+    it('AiService: Then its turn goes back exactly as it was sent', async () => {
+      const body = await continueAfterTools();
+
+      expect(body.messages[1]).toEqual({ role: 'assistant', content: turn });
+    });
+
+    it('AiService: Then the results of parallel calls share one message', async () => {
+      const body = await continueAfterTools();
+
+      expect(body.messages).toHaveLength(3);
+      expect(body.messages[2].content.map((r) => r.tool_use_id)).toEqual([
+        'a',
+        'b',
+      ]);
+    });
+
+    it('AiService: Then the tools stay listed when no more may be called', async () => {
+      const body = await continueAfterTools({ toolChoice: 'none' });
+
+      expect(body.tools).toHaveLength(1);
+      expect(body.tool_choice).toEqual({ type: 'none' });
+    });
+  });
+
+  describe('AiService: When Gemini signs its tool calls', () => {
+    const parts = [
+      {
+        functionCall: { id: 'n1', name: 'fetch_url', args: { url: 'a' } },
+        thoughtSignature: 'sig-1',
+      },
+      { functionCall: { id: 'n2', name: 'fetch_url', args: { url: 'b' } } },
+    ];
+
+    it('AiService: Then the signature goes back and the results share one turn', async () => {
+      storage.getSettings.mockResolvedValue(settingsFor('gemini'));
+      await aiService.init();
+      mockFetch
+        .mockResolvedValueOnce(
+          jsonResponse({ candidates: [{ content: { parts } }] })
+        )
+        .mockResolvedValueOnce(
+          jsonResponse({
+            candidates: [{ content: { parts: [{ text: 'ok' }] } }],
+          })
+        );
+
+      const messages = [{ role: 'user', content: 'go' }];
+      const reply = await aiService.chat({ messages, tools });
+      await aiService.chat({
+        messages: [
+          ...messages,
+          { role: 'assistant', ...reply },
+          ...reply.toolCalls.map(({ id, name }) => ({
+            role: 'tool',
+            toolCallId: id,
+            name,
+            content: `page ${id}`,
+          })),
+        ],
+        tools,
+        toolChoice: 'none',
+      });
+
+      const { body } = lastRequest();
+      expect(body.contents[1]).toEqual({ role: 'model', parts });
+      expect(body.contents).toHaveLength(3);
+      expect(
+        body.contents[2].parts.map(({ functionResponse }) => functionResponse)
+      ).toEqual([
+        { id: 'n1', name: 'fetch_url', response: { result: 'page n1' } },
+        { id: 'n2', name: 'fetch_url', response: { result: 'page n2' } },
+      ]);
+      expect(body.toolConfig.functionCallingConfig.mode).toBe('NONE');
+    });
+  });
+
+  describe('AiService: When a reply stops early', () => {
+    const ask = () =>
+      aiService.chat({ messages: [{ role: 'user', content: 'go' }] });
+
+    async function claudeReplies(reply) {
+      storage.getSettings.mockResolvedValue(settingsFor('claude'));
+      await aiService.init();
+      mockFetch.mockResolvedValueOnce(jsonResponse(reply));
+    }
+
+    it('AiService: Then it asks for room to think and answer in', async () => {
+      await claudeReplies({ content: [{ type: 'text', text: 'ok' }] });
+      await ask();
+
+      expect(lastRequest().body.max_tokens).toBe(MAX_OUTPUT_TOKENS);
+    });
+
+    it('AiService: Then a cut-off answer says so at its end', async () => {
+      await claudeReplies({
+        content: [{ type: 'text', text: 'Once upon' }],
+        stop_reason: 'max_tokens',
+      });
+
+      expect((await ask()).content).toMatch(/^Once upon\n\n\[Cut off/);
+    });
+
+    it('AiService: Then one that ran out before any answer is an error', async () => {
+      await claudeReplies({
+        content: [{ type: 'thinking', thinking: '', signature: 's' }],
+        stop_reason: 'max_tokens',
+      });
+
+      await expect(ask()).rejects.toThrow('length limit');
+    });
+
+    it('AiService: Then a tool call cut off half way is never run', async () => {
+      await claudeReplies({
+        content: [{ type: 'tool_use', id: 'a', name: 'fetch_url', input: {} }],
+        stop_reason: 'max_tokens',
+      });
+
+      await expect(ask()).rejects.toThrow('length limit');
+    });
+
+    it('AiService: Then a refusal is reported as one', async () => {
+      await claudeReplies({ content: [], stop_reason: 'refusal' });
+
+      await expect(ask()).rejects.toThrow('declined to answer');
+    });
+  });
+
+  describe('AiService: When a request is stopped or never answered', () => {
+    // As fetch behaves: pending until its signal fires.
+    const hang = (url, { signal }) =>
+      new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason));
+      });
+
+    beforeEach(async () => {
+      storage.getSettings.mockResolvedValue(settingsFor('claude'));
+      await aiService.init();
+      mockFetch.mockImplementation(hang);
+    });
+
+    it('AiService: Then stopping a run cancels the request in flight', async () => {
+      const controller = new AbortController();
+      const reply = aiService.processTemplate(
+        { prompt: 'go' },
+        {},
+        { signal: controller.signal }
+      );
+      await vi.waitFor(() => expect(mockFetch).toHaveBeenCalled());
+
+      controller.abort();
+
+      await expect(reply).rejects.toThrow('Cancelled');
+      expect(lastRequest().init.signal.aborted).toBe(true);
+    });
+
+    it('AiService: Then it gives up after the time limit and says so', async () => {
+      const timeout = new AbortController();
+      const within = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockReturnValue(timeout.signal);
+      const reply = aiService.chat({
+        messages: [{ role: 'user', content: 'go' }],
+      });
+      await vi.waitFor(() => expect(mockFetch).toHaveBeenCalled());
+
+      timeout.abort();
+
+      await expect(reply).rejects.toThrow('did not answer within 5 minutes');
+      expect(within).toHaveBeenCalledWith(REQUEST_TIMEOUT_MS);
+    });
+  });
+
+  describe('AiService: When the settings are changed on another page', () => {
+    it('AiService: Then the next request uses the new provider', async () => {
+      storage.getSettings.mockResolvedValue(settingsFor('claude'));
+      await aiService.init();
+      const [heard] = storage.onChanged.mock.calls[0];
+
+      storage.getSettings.mockResolvedValue(settingsFor('openai'));
+      await heard(new Set(['settings']));
+      mockFetch.mockResolvedValueOnce(
+        jsonResponse({ choices: [{ message: { content: 'hi' } }] })
+      );
+      const reply = await aiService.chat({
+        messages: [{ role: 'user', content: 'go' }],
+      });
+
+      expect(reply.provider).toBe('openai');
     });
   });
 

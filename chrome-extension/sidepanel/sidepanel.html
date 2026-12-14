@@ -55,6 +55,18 @@
           d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1m3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m0 16H8V7h11v14Z"
         />
       </symbol>
+      <symbol id="icon-undo" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62A8 8 0 0 1 20.1 16l2.37-.78A10.5 10.5 0 0 0 12.5 8Z"
+        />
+      </symbol>
+      <symbol id="icon-redo" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M18.4 10.6A10.5 10.5 0 0 0 1.53 15.22L3.9 16a8 8 0 0 1 12.72-3.62L13 16h9V7l-3.6 3.6Z"
+        />
+      </symbol>
       <symbol id="icon-export" viewBox="0 0 24 24">
         <path
           fill="currentColor"
@@ -136,11 +148,12 @@
           <h2 class="sr-only">Templates</h2>
           <div class="section-header">
             <button class="btn btn-primary btn-small" id="createTemplateBtn">
-              <svg class="icon icon--sm"><use href="#icon-add"></use></svg>New
-              Template
+              <svg class="icon icon--sm" aria-hidden="true">
+                <use href="#icon-add"></use></svg
+              >New Template
             </button>
             <div class="search-box">
-              <svg class="icon icon--sm search-box-icon">
+              <svg class="icon icon--sm search-box-icon" aria-hidden="true">
                 <use href="#icon-search"></use>
               </svg>
               <input
@@ -168,8 +181,13 @@
           </div>
 
           <div id="templatesEmpty" class="empty-state hidden">
-            <h3>No templates found</h3>
+            <h3>No templates yet</h3>
             <p>Create your first template to get started</p>
+          </div>
+
+          <div id="templatesNoMatches" class="empty-state hidden">
+            <h3>No matches for “<span class="no-matches-query"></span>”</h3>
+            <p>Press Enter in the search box to ask the AI instead</p>
           </div>
         </section>
 
@@ -184,11 +202,12 @@
           <h2 class="sr-only">Workflows</h2>
           <div class="section-header">
             <button class="btn btn-primary btn-small" id="createWorkflowBtn">
-              <svg class="icon icon--sm"><use href="#icon-add"></use></svg>New
-              Workflow
+              <svg class="icon icon--sm" aria-hidden="true">
+                <use href="#icon-add"></use></svg
+              >New Workflow
             </button>
             <div class="search-box">
-              <svg class="icon icon--sm search-box-icon">
+              <svg class="icon icon--sm search-box-icon" aria-hidden="true">
                 <use href="#icon-search"></use>
               </svg>
               <input
@@ -216,8 +235,13 @@
           </div>
 
           <div id="workflowsEmpty" class="empty-state hidden">
-            <h3>No workflows found</h3>
+            <h3>No workflows yet</h3>
             <p>Chain prompts and tool-using agents into one repeatable run</p>
+          </div>
+
+          <div id="workflowsNoMatches" class="empty-state hidden">
+            <h3>No matches for “<span class="no-matches-query"></span>”</h3>
+            <p>Press Enter in the search box to ask the AI instead</p>
           </div>
         </section>
 
@@ -235,7 +259,7 @@
               Clear All
             </button>
             <div class="search-box">
-              <svg class="icon icon--sm search-box-icon">
+              <svg class="icon icon--sm search-box-icon" aria-hidden="true">
                 <use href="#icon-search"></use>
               </svg>
               <input
@@ -263,12 +287,26 @@
           </div>
 
           <div id="historyEmpty" class="empty-state hidden">
-            <h3>No history found</h3>
-            <p>Execute templates to see your history here</p>
+            <h3>No history yet</h3>
+            <p>Create your first template to get started</p>
+          </div>
+
+          <div id="historyNoMatches" class="empty-state hidden">
+            <h3>No matches for “<span class="no-matches-query"></span>”</h3>
+            <p>Press Enter in the search box to ask the AI instead</p>
           </div>
         </section>
       </main>
 
+      <!-- Toast Container. The live region has to exist in the document before
+         any toast is inserted into it, so it is declared here rather than
+         created on first use. -->
+      <div
+        id="toastContainer"
+        class="toast-container"
+        role="status"
+        aria-live="polite"
+      ></div>
       <!-- Footer -->
       <footer class="sidepanel-footer">
         <div class="footer-content">
@@ -297,19 +335,7 @@
       </footer>
     </div>
 
-    <!-- Toast Container. The live region has to exist in the document before
-         any toast is inserted into it, so it is declared here rather than
-         created on first use. -->
-    <div
-      id="toastContainer"
-      class="toast-container"
-      role="status"
-      aria-live="polite"
-    ></div>
-
     <!-- Scripts -->
-    <script type="module" src="../shared/components/toast.js"></script>
-    <script type="module" src="../shared/components/modal.js"></script>
     <script type="module" src="sidepanel.js"></script>
   </body>
 </html>

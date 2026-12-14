@@ -4,68 +4,92 @@ import {
   DEFAULT_PROVIDER_CONFIG,
   EMPTY_API_KEYS,
   LIMITS,
-  EXTENSION_VERSION,
 } from './constants.js';
+import { splitIntoChunks } from './storage-chunks.js';
 import {
   LEGACY_PROVIDER_ALIASES,
   PROVIDERS,
   normalizeProviderId,
 } from './providers.js';
 
+// History stays on this device: 100 full results don't fit in the 100 KB that
+// sync shares between everything the user has made. The rest is synced.
+function areaNameOf(key) {
+  return key === STORAGE_KEYS.HISTORY ? 'local' : 'sync';
+}
+
+function areaOf(key) {
+  return chrome.storage[areaNameOf(key)];
+}
+
+// Chunked writes report `foo_chunk_0`/`foo_chunks`, never `foo`, so map them
+// back to the logical key.
+function logicalKeyOf(key) {
+  return key.replace(/_(?:chunks|chunk_\d+)$/, '');
+}
+
 class ChromeStorage {
   constructor() {
-    this.storage = chrome.storage.sync;
     this.cache = new Map();
+    this.lastWrite = Promise.resolve();
+    this.keepOutOfWebPages();
+  }
+
+  // Both areas are open to content scripts by default, which would put the API
+  // keys within reach of any page that compromises one.
+  keepOutOfWebPages() {
+    for (const area of [chrome.storage.sync, chrome.storage.local]) {
+      area
+        .setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+        .catch((error) => {
+          console.error('Failed to restrict storage access:', error);
+        });
+    }
   }
 
   async get(key) {
     if (this.cache.has(key)) {
-      console.debug(`Storage: Retrieved ${key} from cache`);
       return this.cache.get(key);
     }
 
-    try {
-      const result = await this.storage.get(key);
-      const value = result[key];
+    // A read overtaking a write would bring the old value back.
+    await this.lastWrite;
 
-      if (value !== undefined) {
-        this.cache.set(key, value);
-        console.debug(
-          `Storage: Retrieved ${key} from storage, cached for future use`
-        );
-      } else {
-        console.debug(`Storage: No value found for ${key}`);
-      }
-
-      return value;
-    } catch (error) {
-      console.error(`Failed to get ${key} from storage:`, error);
-      return null;
+    // A failed read throws: taken for "nothing stored", the next save would
+    // replace everything the user has with an empty list.
+    const value = await this.read(key, areaOf(key));
+    if (value !== undefined) {
+      this.cache.set(key, value);
     }
+    return value;
+  }
+
+  // The plain key wins over chunks: only one of the two is ever current.
+  async read(key, area) {
+    const result = await area.get(key);
+    return result[key] ?? (await this.readChunks(key, area));
+  }
+
+  async readChunks(key, area) {
+    const keys = await this.chunkKeys(key, area);
+    if (keys.length === 0) {
+      return undefined;
+    }
+
+    const chunks = await area.get(keys);
+    return JSON.parse(keys.map((chunkKey) => chunks[chunkKey] ?? '').join(''));
+  }
+
+  async chunkKeys(key, area) {
+    const countKey = `${key}_chunks`;
+    const { [countKey]: count = 0 } = await area.get(countKey);
+    return Array.from({ length: count }, (_, i) => `${key}_chunk_${i}`);
   }
 
   async set(key, value) {
     try {
-      const data = { [key]: value };
-
-      const serialized = JSON.stringify(data);
-      console.debug(
-        `Storage: Setting ${key}, size: ${serialized.length} bytes`
-      );
-
-      // Only one representation may exist at a time: getTemplates()/getHistory()
-      // read the plain key first, so a stale one would shadow the chunks.
-      if (serialized.length > LIMITS.STORAGE_CHUNK_SIZE) {
-        console.debug(`Storage: Using chunked storage for ${key}`);
-        await this.setChunked(key, value);
-        await this.storage.remove(key);
-      } else {
-        await this.storage.set(data);
-        await this.removeChunks(key);
-      }
-
+      await this.enqueue(() => this.write(key, value));
       this.cache.set(key, value);
-      console.debug(`Storage: Successfully saved ${key}`);
       return true;
     } catch (error) {
       console.error(`Failed to set ${key} in storage:`, error);
@@ -73,78 +97,49 @@ class ChromeStorage {
     }
   }
 
-  async setChunked(key, value) {
-    // Drop any previous chunks first so a shorter value can't leave orphans.
-    await this.removeChunks(key);
-
-    const serialized = JSON.stringify(value);
-    const chunkSize = LIMITS.STORAGE_CHUNK_SIZE;
-    const chunks = [];
-
-    for (let i = 0; i < serialized.length; i += chunkSize) {
-      chunks.push(serialized.substring(i, i + chunkSize));
-    }
-
-    const chunkData = {};
-    chunks.forEach((chunk, index) => {
-      chunkData[`${key}_chunk_${index}`] = chunk;
-    });
-
-    chunkData[`${key}_chunks`] = chunks.length;
-
-    await this.storage.set(chunkData);
+  // Writes run one at a time: each clears up after the one before it, so two
+  // at once could delete each other's chunks.
+  enqueue(write) {
+    const result = this.lastWrite.then(write);
+    this.lastWrite = result.catch(() => {});
+    return result;
   }
 
-  // Removes the chunk keys for `key`, leaving the plain key untouched.
-  async removeChunks(key) {
-    const chunkCountResult = await this.storage.get(`${key}_chunks`);
-    const chunkCount = chunkCountResult[`${key}_chunks`];
+  // Always writes the new value before removing anything. Chrome refuses an
+  // over-quota `set` whole, so a failed save leaves the old value as it was.
+  async write(key, value) {
+    const area = areaOf(key);
+    const oldChunkKeys = await this.chunkKeys(key, area);
+    const chunks =
+      area === chrome.storage.sync
+        ? splitIntoChunks(JSON.stringify(value), LIMITS.STORAGE_CHUNK_SIZE)
+        : [];
 
-    if (!chunkCount) {
+    if (chunks.length <= 1) {
+      await area.set({ [key]: value });
+      if (oldChunkKeys.length > 0) {
+        await area.remove([`${key}_chunks`, ...oldChunkKeys]);
+      }
       return;
     }
 
-    const keysToRemove = [`${key}_chunks`];
-    for (let i = 0; i < chunkCount; i++) {
-      keysToRemove.push(`${key}_chunk_${i}`);
-    }
+    const items = { [`${key}_chunks`]: chunks.length };
+    chunks.forEach((chunk, index) => {
+      items[`${key}_chunk_${index}`] = chunk;
+    });
 
-    await this.storage.remove(keysToRemove);
+    await area.set(items);
+    await area.remove([key, ...oldChunkKeys.slice(chunks.length)]);
   }
 
-  async getChunked(key) {
-    try {
-      const chunkCountResult = await this.storage.get(`${key}_chunks`);
-      const chunkCount = chunkCountResult[`${key}_chunks`];
-
-      if (!chunkCount) {
-        return null;
-      }
-
-      const chunkKeys = [];
-      for (let i = 0; i < chunkCount; i++) {
-        chunkKeys.push(`${key}_chunk_${i}`);
-      }
-
-      const chunksResult = await this.storage.get(chunkKeys);
-
-      let serialized = '';
-      for (let i = 0; i < chunkCount; i++) {
-        const chunkKey = `${key}_chunk_${i}`;
-        serialized += chunksResult[chunkKey] || '';
-      }
-
-      return JSON.parse(serialized);
-    } catch (error) {
-      console.error(`Failed to get chunked data for ${key}:`, error);
-      return null;
-    }
+  async erase(key, area) {
+    const chunkKeys = await this.chunkKeys(key, area);
+    await area.remove([key, `${key}_chunks`, ...chunkKeys]);
   }
 
   async remove(key) {
     try {
-      await this.removeChunks(key);
-      await this.storage.remove(key);
+      await this.enqueue(() => this.erase(key, areaOf(key)));
       this.cache.delete(key);
       return true;
     } catch (error) {
@@ -155,7 +150,8 @@ class ChromeStorage {
 
   async clear() {
     try {
-      await this.storage.clear();
+      await chrome.storage.sync.clear();
+      await chrome.storage.local.clear();
       this.cache.clear();
       return true;
     } catch (error) {
@@ -186,13 +182,7 @@ class ChromeStorage {
   }
 
   async getTemplates() {
-    let templates = await this.get(STORAGE_KEYS.TEMPLATES);
-
-    if (!templates) {
-      templates = await this.getChunked(STORAGE_KEYS.TEMPLATES);
-    }
-
-    return templates || [];
+    return (await this.get(STORAGE_KEYS.TEMPLATES)) || [];
   }
 
   async setTemplates(templates) {
@@ -200,13 +190,7 @@ class ChromeStorage {
   }
 
   async getWorkflows() {
-    let workflows = await this.get(STORAGE_KEYS.WORKFLOWS);
-
-    if (!workflows) {
-      workflows = await this.getChunked(STORAGE_KEYS.WORKFLOWS);
-    }
-
-    return workflows || [];
+    return (await this.get(STORAGE_KEYS.WORKFLOWS)) || [];
   }
 
   async setWorkflows(workflows) {
@@ -222,13 +206,37 @@ class ChromeStorage {
   }
 
   async getHistory() {
-    let history = await this.get(STORAGE_KEYS.HISTORY);
+    this.syncedHistoryMove ??= this.moveSyncedHistory();
+    const synced = await this.syncedHistoryMove;
 
-    if (!history) {
-      history = await this.getChunked(STORAGE_KEYS.HISTORY);
+    return (await this.get(STORAGE_KEYS.HISTORY)) || synced;
+  }
+
+  // Versions up to 1.1.0 synced the history. Anything still there is merged
+  // into this device's copy, and leaves sync only once that copy is saved.
+  // Resolves to the history left behind when it could not be.
+  async moveSyncedHistory() {
+    try {
+      const key = STORAGE_KEYS.HISTORY;
+      const synced = await this.read(key, chrome.storage.sync);
+      if (!Array.isArray(synced)) {
+        return [];
+      }
+
+      const local = (await this.get(key)) || [];
+      const known = new Set(local.map(({ id }) => id));
+      const merged = [...local, ...synced.filter(({ id }) => !known.has(id))]
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+        .slice(0, LIMITS.MAX_HISTORY_ENTRIES);
+
+      if (!(await this.set(key, merged))) {
+        return synced;
+      }
+      await this.enqueue(() => this.erase(key, chrome.storage.sync));
+    } catch (error) {
+      console.error('Failed to move synced history:', error);
     }
-
-    return history || [];
+    return [];
   }
 
   async setHistory(history) {
@@ -311,83 +319,20 @@ class ChromeStorage {
     return await this.set(STORAGE_KEYS.TEMPLATES_SEEDED, seeded);
   }
 
-  async validatePersistence() {
-    console.log('Storage: Validating data persistence...');
-
-    try {
-      const templates = await this.getTemplates();
-      const history = await this.getHistory();
-      const settings = await this.getSettings();
-
-      // Keys live under settings.apiKeys[provider]; apiKey is the legacy field.
-      const hasApiKey = !!(
-        settings?.apiKeys?.[settings?.provider] || settings?.apiKey
-      );
-
-      console.log(`Storage validation results:
-        - Templates: ${templates?.length || 0} items
-        - History: ${history?.length || 0} items
-        - Settings: Provider=${settings?.provider}, API Key=${hasApiKey ? 'Present' : 'Not set'}`);
-
-      const storageInfo = await this.getStorageInfo();
-      if (storageInfo) {
-        console.log(
-          `Storage usage: ${Math.round(storageInfo.bytesInUse / 1024)}KB / ${Math.round(storageInfo.quota / 1024)}KB (${Math.round(storageInfo.percentUsed)}%)`
-        );
-      }
-
-      return {
-        templates: templates?.length || 0,
-        history: history?.length || 0,
-        hasSettings: !!settings?.provider,
-        hasApiKey,
-        storageInfo,
-      };
-    } catch (error) {
-      console.error('Storage validation failed:', error);
-      return null;
-    }
-  }
-
-  async exportAllData() {
-    console.log('Storage: Exporting all data for backup...');
-
-    try {
-      const [templates, workflows, history, settings] = await Promise.all([
-        this.getTemplates(),
-        this.getWorkflows(),
-        this.getHistory(),
-        this.getSettings(),
-      ]);
-
-      return {
-        templates: templates || [],
-        workflows: workflows || [],
-        history: history || [],
-        settings: settings || {},
-        exportedAt: new Date().toISOString(),
-        version: EXTENSION_VERSION,
-      };
-    } catch (error) {
-      console.error('Failed to export data:', error);
-      return null;
-    }
-  }
-
+  // Calls back with the set of STORAGE_KEYS that changed, in any context.
   onChanged(callback) {
     const listener = (changes, area) => {
-      if (area === 'sync') {
-        for (const key in changes) {
-          this.cache.delete(key);
-          // Chunked writes report `foo_chunk_0`/`foo_chunks`, never `foo`,
-          // so map them back to the logical key the cache is keyed by.
-          const chunkMatch = key.match(/^(.+?)_(?:chunks|chunk_\d+)$/);
-          if (chunkMatch) {
-            this.cache.delete(chunkMatch[1]);
-          }
-        }
-        callback(changes, area);
+      const keys = new Set(
+        Object.keys(changes)
+          .map(logicalKeyOf)
+          .filter((key) => areaNameOf(key) === area)
+      );
+      if (keys.size === 0) {
+        return;
       }
+
+      keys.forEach((key) => this.cache.delete(key));
+      callback(keys);
     };
 
     chrome.storage.onChanged.addListener(listener);

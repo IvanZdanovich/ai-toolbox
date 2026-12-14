@@ -8,22 +8,23 @@ A Chrome extension that provides an AI-powered template toolbox for automating r
 - **Agentic workflows** — chain prompts, saved templates and tool-using agents into one repeatable run
 - Cloud and **local** AI providers, with per-provider model and endpoint settings
 - Side panel UI for quick access
-- Prompt and workflow history tracking
+- Prompt and workflow history tracking (kept on this device, not synced)
 - Import/Export templates and workflows
 
 ## Agentic workflows
 
 A workflow is an ordered list of steps that share one context. Three step types:
 
-| Type         | What it does                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Prompt**   | One model call.                                                                                                                |
-| **Agent**    | A tool-calling loop: the model calls tools, reads the results, and repeats until it can answer or spends its iteration budget. |
-| **Template** | Runs one of your saved templates, filling its variables from the workflow context.                                             |
+| Type                        | What it does                                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Ask the AI**              | One model call.                                                                                                        |
+| **Let an agent work on it** | A tool-calling loop: the model calls tools, reads the results, and repeats until it can answer or has used its rounds. |
+| **Run a saved template**    | Runs one of your templates, filling its variables from the workflow context.                                           |
 
-Each step writes its output under an **output key**. Later steps reference it as
-`{steps.output_key}`, or `{previous}` for the step just before. Any other
-`{placeholder}` becomes an input you fill in when you run the workflow.
+Each step's result has a **result name**. Later steps use it as
+`{steps.result_name}`, or `{previous}` for the step just before. Any other
+`{placeholder}` becomes an input you fill in when you run the workflow. The
+**Insert** buttons under a prompt write all of these for you.
 
 Tools an agent step can be given:
 
@@ -31,14 +32,15 @@ Tools an agent step can be given:
 - **Fetch a URL** — retrieves a public page or API endpoint as text
 - **Run a saved template** — reuses one of your existing prompts
 
-Tools are opt-in per step, agent loops are bounded by a per-step iteration
-budget, and a run can be stopped mid-flight. Three starter workflows (Research
+Tools are opt-in per step, agent loops are bounded by a per-step number of
+rounds, and a run can be stopped mid-flight. Three starter workflows (Research
 Brief, Page to Action Items, Draft/Critique/Revise) are seeded on first launch.
 
 ## Supported providers
 
-**Cloud:** OpenAI (GPT-6 / GPT-5.x), Anthropic Claude (Opus 5, Sonnet 5, Fable 5,
-Haiku 4.5), Google Gemini 3.x, xAI Grok 4.x, Mistral, DeepSeek, Groq, OpenRouter.
+**Cloud:** OpenAI (GPT-6.x / GPT-5.6), Anthropic Claude (Opus 5.5, Sonnet 5.5,
+Fable 5.2, Haiku 5.5), Google Gemini (4 and 3.x), xAI Grok 4.x, Mistral,
+DeepSeek, Groq, OpenRouter.
 
 **Local:** Ollama (`http://localhost:11434/v1`), llama.cpp `llama-server`
 (`http://localhost:8080/v1`), LM Studio (`http://localhost:1234/v1`), plus a
@@ -48,8 +50,10 @@ your server is actually serving.
 
 Every provider works with agent steps: tool definitions are translated to each
 API's native format (OpenAI functions, Anthropic `input_schema`, Gemini function
-declarations). You can also override the provider and model per workflow step —
-run a cheap local model for extraction and a frontier model for the final write-up.
+declarations). The exception among OpenAI's models is GPT-6.1 Terra, which has no
+tool calling on the API used here. Under **More options** a step can be given a
+provider and model of its own — run a cheap local model for extraction and a
+frontier model for the final write-up.
 
 ## Installation
 
@@ -85,8 +89,13 @@ run a cheap local model for extraction and a frontier model for the final write-
    server) and model. Use **Test** to confirm it works.
 3. **Templates** tab: pick a template, fill in the variables, click Run
 4. **Workflows** tab: pick a workflow, fill in its inputs, and watch each step
-   run — including which tools an agent step calls
+   run — including which tools an agent step calls. If a run stops or fails,
+   **Continue** goes on from that step with the earlier results, and **Restart**
+   runs everything again
 5. View results in the History tab
+
+The full screen button at the bottom opens the panel in a tab of its own, with the
+editor or run you had open.
 
 ## Development
 
@@ -135,9 +144,8 @@ UI commands and copy in `reqs/support/`, the static-analysis rules in
 `reqs/rules/`, and the architecture decisions in `reqs/adr/`. Each spec is
 named for its subject rather than filed under a copy of the app's tree.
 Boundary values are declared once in `chrome-extension/constraints/` and
-imported by the app, the examples, the specs and the rules alike;
-`reqs/adr/layout/layout.adr.md` records why that directory sits inside the
-extension rather than beside it.
+imported by the app, the examples, the specs and the rules alike; they sit
+inside the extension because the app loads them at run time.
 
 ## License
 

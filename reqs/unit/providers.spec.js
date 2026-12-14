@@ -13,6 +13,7 @@ import {
   getProvider,
   listProviders,
 } from '../../chrome-extension/shared/providers.js';
+import { providerOptionsHTML } from '../../chrome-extension/shared/components/provider-options.js';
 
 describe('Providers: Given the provider registry', () => {
   describe('Providers: When a provider id is normalised', () => {
@@ -91,5 +92,27 @@ describe('Providers: Given the provider registry', () => {
     ])('Providers: Then %s requires no API key', (id) => {
       expect(PROVIDERS[id].requiresApiKey).toBe(false);
     });
+  });
+
+  describe('Providers: When providers are offered in a dropdown', () => {
+    it('Providers: Then every one of them is in it exactly once', () => {
+      const select = document.createElement('select');
+      select.innerHTML = providerOptionsHTML(listProviders(), 'groq');
+
+      expect([...select.options].map(({ value }) => value).sort()).toEqual(
+        [...PROVIDER_IDS].sort()
+      );
+      expect(select.value).toBe('groq');
+    });
+  });
+
+  describe('Providers: When a provider has models to offer', () => {
+    it.each(listProviders().filter(({ models }) => models?.length))(
+      'Providers: Then the default of $id is one that can use tools',
+      ({ models, defaultModel, modelsWithoutTools = [] }) => {
+        expect(models).toContain(defaultModel);
+        expect(modelsWithoutTools).not.toContain(defaultModel);
+      }
+    );
   });
 });

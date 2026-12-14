@@ -2,7 +2,7 @@
  * History manager — integration.
  *
  * Primary module: chrome-extension/shared/history-manager.js, whose contract
- * is with storage.js: every mutation has to reach chrome.storage.sync in a
+ * is with storage.js: every mutation has to reach chrome.storage.local in a
  * shape the next session can read back, and the entry cap has to be applied
  * before the write rather than on display. Only the platform edge is doubled.
  *
@@ -15,7 +15,10 @@ import {
   uninstallChromeMock,
   testUtils,
 } from '../support/chrome-api.mock.js';
-import { STORAGE_KEYS } from '../../chrome-extension/constraints/storage.constraints.js';
+import {
+  STORAGE_CHUNK_SIZE,
+  STORAGE_KEYS,
+} from '../../chrome-extension/constraints/storage.constraints.js';
 import { MAX_HISTORY_ENTRIES } from '../../chrome-extension/constraints/history.constraints.js';
 import { HISTORY_STATUS } from '../../chrome-extension/shared/constants.js';
 
@@ -27,7 +30,7 @@ async function freshManager() {
 }
 
 function storedHistory() {
-  return testUtils.getStorageState()[STORAGE_KEYS.HISTORY] || [];
+  return testUtils.getStorageState('local')[STORAGE_KEYS.HISTORY] || [];
 }
 
 describe('HistoryManager: Given the history manager against the real storage module', () => {
@@ -108,37 +111,6 @@ describe('HistoryManager: Given the history manager against the real storage mod
     expect(all[0].templateName).toBe('Newer');
   });
 
-  it('HistoryManager: Then it persists an update to a recorded run', async () => {
-    const manager = await freshManager();
-    await manager.init();
-    const entry = await manager.addHistoryEntry(
-      't1',
-      'Greeter',
-      {},
-      '',
-      HISTORY_STATUS.FAILED
-    );
-
-    await manager.updateHistoryEntry(entry.id, {
-      status: HISTORY_STATUS.COMPLETED,
-      result: 'Hello Ada',
-    });
-
-    const reopened = await freshManager();
-    const stored = await reopened.getHistoryEntry(entry.id);
-    expect(stored.status).toBe(HISTORY_STATUS.COMPLETED);
-    expect(stored.result).toBe('Hello Ada');
-  });
-
-  it('HistoryManager: Then it refuses to update an entry that is no longer stored', async () => {
-    const manager = await freshManager();
-    await manager.init();
-
-    await expect(
-      manager.updateHistoryEntry('nope', { result: 'x' })
-    ).rejects.toThrow(/not found/i);
-  });
-
   it('HistoryManager: Then it removes a deleted run from storage, not just from memory', async () => {
     const manager = await freshManager();
     await manager.init();
@@ -164,20 +136,18 @@ describe('HistoryManager: Given the history manager against the real storage mod
     expect(await reopened.getAllHistory()).toHaveLength(0);
   });
 
-  it('HistoryManager: Then it carries a history too large for one sync item through chunked storage', async () => {
+  it('HistoryManager: Then it keeps a history too large for the synced quota, without syncing any of it', async () => {
     const manager = await freshManager();
     await manager.init();
-    const longResult = 'z'.repeat(2000);
-    for (let index = 0; index < 6; index++) {
-      await manager.addHistoryEntry('t1', `Run ${index}`, {}, longResult);
+    const result = 'r'.repeat(STORAGE_CHUNK_SIZE);
+    const runs = 20;
+    for (let index = 0; index < runs; index++) {
+      await manager.addHistoryEntry('t1', `Run ${index}`, {}, result);
     }
 
-    // Chunked, not plain: the plain key is removed when a value is split.
-    expect(storedHistory()).toHaveLength(0);
+    expect(testUtils.getStorageState('sync')).toEqual({});
     const reopened = await freshManager();
-    const all = await reopened.getAllHistory();
-    expect(all).toHaveLength(6);
-    expect(all[0].result).toBe(longResult);
+    expect(await reopened.getAllHistory()).toHaveLength(runs);
   });
 
   it('HistoryManager: Then it keeps every entry when several runs are recorded at once', async () => {

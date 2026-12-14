@@ -68,6 +68,21 @@
   margin-right: var(--spacing-xs);
 }
 
+.form-group {
+  margin-bottom: var(--spacing-md);
+}
+
+.form-group:last-child {
+  margin-bottom: 0;
+}
+
+.form-help {
+  margin: var(--spacing-xs) 0 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
 /* Also applied to the <h3> group captions in Settings, hence the explicit
    margin reset — a bare h3 would bring a 1em top margin with it. */
 .form-label {
@@ -82,9 +97,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: var(--spacing-xs) 0;
   margin-bottom: var(--spacing-xs);
-  margin-top: var(--spacing-sm);
 }
 
 .form-label-group .form-label {
@@ -147,7 +160,7 @@ select.form-input:hover {
 /* Light theme dropdown arrow (system preference) */
 @media (prefers-color-scheme: light) {
   select.form-input {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%236b7280'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%234b5563'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
   }
 }
 
@@ -158,14 +171,85 @@ select.form-input:hover {
   }
 }
 
-/* Manual light theme override */
-:root[data-theme='light'] select.form-input {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%236b7280'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+/* A text box with suggestions — see shared/components/model-picker.js. The
+   arrow matches the one on a <select>, so both read as dropdowns. */
+.combo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
 }
 
-/* Manual dark theme override */
-:root[data-theme='dark'] select.form-input {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%239ca3af'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+.combo .form-input {
+  padding-right: calc(var(--spacing-lg) + var(--spacing-sm));
+}
+
+.combo-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 32px;
+  height: var(--button-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.combo-toggle::before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 4px;
+  margin: 0 auto;
+  background: currentcolor;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.combo-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--spacing-xs));
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: var(--spacing-xs);
+  border: var(--border-width) solid var(--color-border-hover);
+  border-radius: var(--border-radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.combo-list.above {
+  top: auto;
+  bottom: calc(100% + var(--spacing-xs));
+}
+
+.combo-option {
+  padding: 6px var(--spacing-sm);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.combo-option[aria-selected='true'] {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary-text);
+}
+
+.combo-option[aria-selected='true']::after {
+  content: ' ✓';
+}
+
+.combo-option:hover,
+.combo-option.active {
+  background: var(--color-background-hover);
+}
+
+.combo-option.active {
+  box-shadow: inset 2px 0 0 var(--color-primary);
 }
 
 /* Option elements styling */
@@ -178,7 +262,7 @@ select.form-input option {
 
 /* Selected option in dropdown list */
 select.form-input option:checked {
-  background-color: var(--color-primary);
+  background-color: var(--color-primary-solid);
   color: white;
 }
 
@@ -199,12 +283,27 @@ select.form-input option:checked {
   transition: border-color var(--transition-fast);
 }
 
+.form-input[aria-invalid],
+.form-textarea[aria-invalid] {
+  border-color: var(--color-error);
+}
+
+/* Prompts grow with what is in them, so that they can be read whole. */
+[data-role='template-prompt'],
+[data-field='prompt'] {
+  field-sizing: content;
+  min-height: 88px;
+  max-height: 50vh;
+}
+
 .form-textarea:focus {
   border-color: var(--color-primary);
 }
 
 /* Template Cards */
 .template-card {
+  display: flex;
+  flex-direction: column;
   background-color: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--border-radius-lg);
@@ -254,7 +353,7 @@ select.form-input option:checked {
 
 .template-card:hover .template-card-title,
 .template-card-open:focus-visible {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .template-card-actions {
@@ -272,7 +371,9 @@ select.form-input option:checked {
 .template-card-meta {
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
-  margin: 0;
+
+  /* At the bottom, so cards side by side line up. */
+  margin: auto 0 0;
 }
 
 /* Modal */
@@ -319,11 +420,6 @@ select.form-input option:checked {
   animation: modal-in var(--transition-normal) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.modal-large {
-  width: 560px;
-  max-height: 95vh;
-}
-
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -336,22 +432,6 @@ select.form-input option:checked {
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
   margin: 0;
-}
-
-.modal-close {
-  background: none;
-  border: none;
-  font-size: var(--font-size-base);
-  cursor: pointer;
-  padding: var(--spacing-xs);
-  color: var(--color-text-secondary);
-  border-radius: var(--border-radius);
-  transition: all var(--transition-fast);
-}
-
-.modal-close:hover {
-  background-color: var(--color-background-hover);
-  color: var(--color-text-primary);
 }
 
 .modal-body {
@@ -371,10 +451,10 @@ select.form-input option:checked {
 }
 
 /* Toast */
+
+/* Errors stay until dismissed, so they must not lie over anything: each page
+   gives this a place in its layout. */
 .toast-container {
-  position: fixed;
-  top: var(--spacing-md);
-  right: var(--spacing-md);
   z-index: 1100;
 }
 
@@ -386,7 +466,6 @@ select.form-input option:checked {
   padding: var(--spacing-sm);
   margin-bottom: var(--spacing-sm);
   box-shadow: var(--shadow-md);
-  max-width: 300px;
   animation: slide-in var(--transition-normal) ease-out;
   cursor: pointer;
   transition: all var(--transition-fast);
@@ -430,6 +509,7 @@ select.form-input option:checked {
   font-size: var(--font-size-sm);
   margin: 0;
   flex: 1;
+  overflow-wrap: anywhere;
 }
 
 /* Replaces the decorative dot that used to hint at click-to-dismiss: the
@@ -489,69 +569,4 @@ select.form-input option:checked {
     opacity: 1;
     transform: translateX(0);
   }
-}
-
-/* ========================================
-   UTILITY CLASSES
-   ======================================== */
-
-/* Utility Classes */
-.text-center {
-  text-align: center;
-}
-
-.text-left {
-  text-align: left;
-}
-
-.text-right {
-  text-align: right;
-}
-
-.hidden {
-  display: none !important;
-}
-
-.visible {
-  display: block;
-}
-
-.flex {
-  display: flex;
-}
-
-.flex-col {
-  flex-direction: column;
-}
-
-.items-center {
-  align-items: center;
-}
-
-.justify-between {
-  justify-content: space-between;
-}
-
-.gap-sm {
-  gap: var(--spacing-sm);
-}
-
-.gap-md {
-  gap: var(--spacing-md);
-}
-
-.mb-0 {
-  margin-bottom: 0;
-}
-
-.mb-sm {
-  margin-bottom: var(--spacing-sm);
-}
-
-.mb-md {
-  margin-bottom: var(--spacing-md);
-}
-
-.mt-md {
-  margin-top: var(--spacing-md);
 }

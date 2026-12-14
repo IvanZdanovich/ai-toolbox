@@ -165,6 +165,41 @@ describe('TemplateManager: Given the template manager against the real storage m
     });
   });
 
+  describe('TemplateManager: When the library cannot be read', () => {
+    it('TemplateManager: Then nothing is saved over it', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.TEMPLATES]: [{ id: 't1', name: 'Mine', prompt: 'x' }],
+        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+      });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const manager = await freshManager();
+      const read = vi
+        .spyOn(chromeMock.storage.sync, 'get')
+        .mockRejectedValue(new Error('read failed'));
+
+      await expect(
+        manager.createTemplate({ name: 'New', prompt: 'y' })
+      ).rejects.toThrow('could not be read');
+
+      read.mockRestore();
+      expect(storedTemplates().map(({ name }) => name)).toEqual(['Mine']);
+      // And once storage answers again, so does the manager.
+      await manager.createTemplate({ name: 'New', prompt: 'y' });
+      expect(storedTemplates()).toHaveLength(2);
+    });
+  });
+
+  describe('TemplateManager: When a search is cleared', () => {
+    it('TemplateManager: Then the list handed out is the caller’s own', async () => {
+      const manager = await freshManager();
+      const before = (await manager.getAllTemplates()).length;
+
+      (await manager.searchTemplates('')).push({ id: 'x' });
+
+      expect(await manager.getAllTemplates()).toHaveLength(before);
+    });
+  });
+
   describe('TemplateManager: When the library limit is reached', () => {
     it('TemplateManager: Then it stops creating once the stored templates reach the cap', async () => {
       const manager = await freshManager();

@@ -44,7 +44,6 @@ async function bootContentScript() {
 // surfaces a user has.
 async function resetPage() {
   window.getSelection().removeAllRanges();
-  document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   // The script removes an overlay on a timer; let that land before the page is
   // cleared, so its callback cannot fire against the next case's DOM.
@@ -205,6 +204,24 @@ describe('Content: Given the content script injected into a page', () => {
       });
     });
 
+    it('Content: Then one that replaced another closes on Escape too', async () => {
+      await sendMessage({
+        action: 'showProcessingOverlay',
+        template: { name: 'T' },
+        selectedText: 'x',
+      });
+      await showResult();
+      // Past the fade of the first one, whose removal used to mark this one
+      // as closed already.
+      await new Promise((resolve) => setTimeout(resolve, 250));
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+      await vi.waitFor(() => {
+        expect(overlay()).toBeNull();
+      });
+    });
+
     it('Content: Then it closes on a click outside it', async () => {
       await showResult();
 
@@ -237,9 +254,6 @@ describe('Content: Given the content script injected into a page', () => {
         result: 'rewritten',
       });
 
-      document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-      // The script reads the selection on a short delay after mouseup.
-      await new Promise((resolve) => setTimeout(resolve, 30));
       overlay().querySelector('[data-action="insert"]').click();
 
       await vi.waitFor(() => {
@@ -281,60 +295,6 @@ describe('Content: Given the content script injected into a page', () => {
           document.querySelector('.ai-toolbox-toast').textContent
         ).toContain('X');
       });
-    });
-  });
-
-  describe('Content: When the script reports back to the worker', () => {
-    it('Content: Then it reports a new selection with the page it was made on', async () => {
-      document.body.innerHTML = '<p id="target">interesting text</p>';
-      vi.spyOn(chromeMock.runtime, 'sendMessage');
-      selectTextOf(document.getElementById('target'));
-
-      document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-
-      await vi.waitFor(() => {
-        expect(chromeMock.runtime.sendMessage).toHaveBeenCalledWith(
-          expect.objectContaining({
-            action: 'textSelected',
-            selectedText: 'interesting text',
-          })
-        );
-      });
-    });
-
-    it('Content: Then it reports the same selection only once', async () => {
-      document.body.innerHTML = '<p id="target">interesting text</p>';
-      selectTextOf(document.getElementById('target'));
-      document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      vi.spyOn(chromeMock.runtime, 'sendMessage');
-
-      document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 30));
-
-      expect(chromeMock.runtime.sendMessage).not.toHaveBeenCalled();
-    });
-
-    it('Content: Then it offers the current selection to the context menu', async () => {
-      document.body.innerHTML = '<p id="target">interesting text</p>';
-      selectTextOf(document.getElementById('target'));
-      document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      vi.spyOn(chromeMock.runtime, 'sendMessage');
-
-      document.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
-
-      expect(chromeMock.runtime.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'updateContextMenu' })
-      );
-    });
-
-    it('Content: Then it says nothing to the context menu when no text is selected', async () => {
-      vi.spyOn(chromeMock.runtime, 'sendMessage');
-
-      document.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
-
-      expect(chromeMock.runtime.sendMessage).not.toHaveBeenCalled();
     });
   });
 });

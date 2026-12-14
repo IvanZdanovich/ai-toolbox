@@ -4,13 +4,6 @@ export function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
-export function formatDate(date) {
-  if (typeof date === 'string') {
-    date = new Date(date);
-  }
-  return date.toLocaleString();
-}
-
 export function formatRelativeTime(date) {
   if (typeof date === 'string') {
     date = new Date(date);
@@ -38,38 +31,60 @@ export function formatRelativeTime(date) {
     return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
   }
 
-  return formatDate(date);
+  return date.toLocaleString();
 }
 
+// Appends a suffix, trimming the base name first so the result still fits
+// within MAX_TEMPLATE_NAME_LENGTH and passes validation.
+export function suffixName(name, suffix) {
+  const max = LIMITS.MAX_TEMPLATE_NAME_LENGTH;
+  if (name.length + suffix.length <= max) {
+    return name + suffix;
+  }
+  return name.slice(0, Math.max(0, max - suffix.length)).trim() + suffix;
+}
+
+/**
+ * Everything that keeps a template from being saved, as instructions. `field`
+ * is what to correct.
+ * @returns {Array<{message: string, field: string}>}
+ */
+export function findTemplateProblems({
+  name = '',
+  description = '',
+  prompt = '',
+}) {
+  const problems = [];
+  const limit = (field, what, text, max) => {
+    if (text.length > max) {
+      problems.push({
+        message: `Shorten the ${what} by ${text.length - max} characters, to ${max}`,
+        field,
+      });
+    }
+  };
+
+  if (name.trim().length === 0) {
+    problems.push({ message: 'Give the template a name', field: 'name' });
+  }
+  limit('name', 'name', name, LIMITS.MAX_TEMPLATE_NAME_LENGTH);
+  limit(
+    'description',
+    'description',
+    description,
+    LIMITS.MAX_TEMPLATE_DESCRIPTION_LENGTH
+  );
+  if (prompt.trim().length === 0) {
+    problems.push({ message: 'Write a prompt', field: 'prompt' });
+  }
+  limit('prompt', 'prompt', prompt, LIMITS.MAX_TEMPLATE_PROMPT_LENGTH);
+
+  return problems;
+}
+
+/** The same problems, as text alone. */
 export function validateTemplate(template) {
-  const errors = [];
-
-  if (!template.name || template.name.trim().length === 0) {
-    errors.push('Template name is required');
-  } else if (template.name.length > LIMITS.MAX_TEMPLATE_NAME_LENGTH) {
-    errors.push(
-      `Template name must be ${LIMITS.MAX_TEMPLATE_NAME_LENGTH} characters or less`
-    );
-  }
-
-  if (
-    template.description &&
-    template.description.length > LIMITS.MAX_TEMPLATE_DESCRIPTION_LENGTH
-  ) {
-    errors.push(
-      `Template description must be ${LIMITS.MAX_TEMPLATE_DESCRIPTION_LENGTH} characters or less`
-    );
-  }
-
-  if (!template.prompt || template.prompt.trim().length === 0) {
-    errors.push('Template prompt is required');
-  } else if (template.prompt.length > LIMITS.MAX_TEMPLATE_PROMPT_LENGTH) {
-    errors.push(
-      `Template prompt must be ${LIMITS.MAX_TEMPLATE_PROMPT_LENGTH} characters or less`
-    );
-  }
-
-  return errors;
+  return findTemplateProblems(template).map(({ message }) => message);
 }
 
 export function extractVariables(prompt) {
@@ -98,8 +113,17 @@ export function variablePlaceholder(variable) {
 export function replaceVariables(template, values) {
   return template.replace(/\{([^}]+)\}/g, (match, name) => {
     const key = name.trim();
-    return key in values ? String(values[key]) : match;
+    return Object.hasOwn(values, key) ? String(values[key]) : match;
   });
+}
+
+// What a template's variables start out as, for the ones that have a default.
+export function defaultInputs(template) {
+  return Object.fromEntries(
+    (template.inputs || [])
+      .filter((input) => input.defaultValue)
+      .map((input) => [input.name, input.defaultValue])
+  );
 }
 
 export function sanitizeText(text) {
@@ -128,27 +152,28 @@ export function truncateText(text, maxLength = 100) {
 
 export function debounce(func, wait) {
   let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
+  const debounced = (...args) => {
     clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
+    timeout = setTimeout(() => func(...args), wait);
   };
+  debounced.cancel = () => clearTimeout(timeout);
+  return debounced;
 }
 
-export function throttle(func, limit) {
-  let inThrottle;
-  return function () {
-    const args = arguments;
-    const context = this;
-    if (!inThrottle) {
-      func.apply(context, args);
-      inThrottle = true;
-      setTimeout(() => (inThrottle = false), limit);
-    }
-  };
+// Waits, or rejects as soon as `signal` is aborted.
+export function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
 }
 
 export function copyToClipboard(text) {

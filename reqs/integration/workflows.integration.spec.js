@@ -382,17 +382,16 @@ describe('Workflows: Given a user hitting failures mid-flow', () => {
       const retryResult = await aiService.processTemplate(template, inputs);
       expect(retryResult.result).toBeDefined();
 
-      // Update history entry
-      const updatedEntry = await historyManager.updateHistoryEntry(
-        failedEntry.id,
-        {
-          status: 'completed',
-          result: retryResult.result,
-          duration: retryResult.duration,
-        }
+      const retriedEntry = await historyManager.addHistoryEntry(
+        template.id,
+        template.name,
+        inputs,
+        retryResult.result,
+        'completed',
+        retryResult.duration
       );
 
-      expect(updatedEntry.status).toBe('completed');
+      expect(retriedEntry.status).toBe('completed');
     });
   });
 
@@ -415,31 +414,6 @@ describe('Workflows: Given a user hitting failures mid-flow', () => {
       // Should be usable
       const templates = await newTemplateManager.getAllTemplates();
       expect(Array.isArray(templates)).toBe(true);
-    });
-  });
-
-  describe('Workflows: When the provider rate limit is hit', () => {
-    it('Workflows: Then it handles rate limits and recover', async () => {
-      await aiService.init();
-
-      // Fill up rate limit
-      const now = Date.now();
-      aiService.requestTimestamps = Array.from({ length: 20 }, () => now);
-
-      const template = fixtures.templates.email;
-      const inputs = fixtures.userInputs.email;
-
-      // Should be rate limited
-      await expect(aiService.processTemplate(template, inputs)).rejects.toThrow(
-        'Rate limit'
-      );
-
-      // Simulate time passing (clear old timestamps)
-      aiService.requestTimestamps = [];
-
-      // Should work now
-      const result = await aiService.processTemplate(template, inputs);
-      expect(result.result).toBeDefined();
     });
   });
 });

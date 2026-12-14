@@ -37,7 +37,6 @@ const promptStep = (overrides = {}) => ({
 
 describe('WorkflowManager: Given the workflow manager over a doubled storage', () => {
   let workflowManager;
-  let extractWorkflowVariables;
   let storage;
 
   beforeEach(async () => {
@@ -56,7 +55,6 @@ describe('WorkflowManager: Given the workflow manager over a doubled storage', (
     const module =
       await import('../../chrome-extension/shared/workflow-manager.js');
     workflowManager = module.default;
-    extractWorkflowVariables = module.extractWorkflowVariables;
 
     workflowManager.workflows = [];
     workflowManager.initialized = false;
@@ -137,7 +135,7 @@ describe('WorkflowManager: Given the workflow manager over a doubled storage', (
     it('WorkflowManager: Then it rejects a workflow without a name', async () => {
       await expect(
         workflowManager.createWorkflow({ name: '', steps: [promptStep()] })
-      ).rejects.toThrow('name is required');
+      ).rejects.toThrow('Give the workflow a name');
     });
 
     it('WorkflowManager: Then it rejects duplicate output keys', async () => {
@@ -146,7 +144,7 @@ describe('WorkflowManager: Given the workflow manager over a doubled storage', (
           name: 'Flow',
           steps: [promptStep(), promptStep({ name: 'Second' })],
         })
-      ).rejects.toThrow('duplicate output key');
+      ).rejects.toThrow('choose another result name');
     });
 
     it('WorkflowManager: Then it rejects an agent step with no tools enabled', async () => {
@@ -207,7 +205,7 @@ describe('WorkflowManager: Given the workflow manager over a doubled storage', (
             },
           ],
         })
-      ).rejects.toThrow('max iterations');
+      ).rejects.toThrow('rounds of tool use');
     });
 
     it('WorkflowManager: Then it rejects a workflow with more than the allowed number of steps', async () => {
@@ -219,27 +217,6 @@ describe('WorkflowManager: Given the workflow manager over a doubled storage', (
           ),
         })
       ).rejects.toThrow(`at most ${MAX_WORKFLOW_STEPS} steps`);
-    });
-  });
-
-  describe('WorkflowManager: When input variables are extracted', () => {
-    it('WorkflowManager: Then it treats plain placeholders as run inputs', () => {
-      const variables = extractWorkflowVariables({
-        steps: [
-          { prompt: 'Research {topic} for {audience}' },
-          { prompt: 'Rewrite {steps.findings} for {audience}' },
-        ],
-      });
-
-      expect(variables).toEqual(['topic', 'audience']);
-    });
-
-    it('WorkflowManager: Then it does not treat step references as inputs', () => {
-      const variables = extractWorkflowVariables({
-        steps: [{ prompt: 'Polish {previous} using {steps.critique}' }],
-      });
-
-      expect(variables).toEqual([]);
     });
   });
 
@@ -265,7 +242,7 @@ describe('WorkflowManager: Given the workflow manager over a doubled storage', (
     it('WorkflowManager: Then it rejects an update that breaks validation', async () => {
       await expect(
         workflowManager.updateWorkflow(existing.id, { name: '' })
-      ).rejects.toThrow('name is required');
+      ).rejects.toThrow('Give the workflow a name');
 
       const unchanged = await workflowManager.getWorkflow(existing.id);
       expect(unchanged.name).toBe('Flow');

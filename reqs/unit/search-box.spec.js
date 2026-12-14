@@ -94,13 +94,21 @@ describe('SearchBox: Given the search box mounted over a list of entries', () =>
       expect(input.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('SearchBox: Then it stays closed when nothing matches', async () => {
+    it('SearchBox: Then it says that Enter asks the AI, matches or not', async () => {
       onSearch.mockResolvedValue([]);
 
       await type('nothing matches this');
 
-      expect(dropdown.classList.contains('hidden')).toBe(true);
-      expect(dropdown.innerHTML).toBe('');
+      expect(dropdown.classList.contains('hidden')).toBe(false);
+      expect(dropdown.textContent).toContain('Ask AI: “nothing matches this”');
+    });
+
+    it('SearchBox: Then it says so at once, without waiting for the search', () => {
+      input.value = 'email';
+      input.dispatchEvent(new Event('input'));
+
+      expect(dropdown.querySelector('.search-dropdown-ask')).not.toBeNull();
+      expect(onSearch).not.toHaveBeenCalled();
     });
 
     it('SearchBox: Then it escapes entry text rather than render it as markup', async () => {
@@ -151,6 +159,25 @@ describe('SearchBox: Given the search box mounted over a list of entries', () =>
       expect(onSelect).not.toHaveBeenCalled();
       expect(input.value).toBe('');
       expect(dropdown.classList.contains('hidden')).toBe(true);
+    });
+
+    it('SearchBox: Then the “Ask AI” row does the same when clicked', async () => {
+      await type('how?');
+      dropdown
+        .querySelector('.search-dropdown-ask')
+        .dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+
+      expect(onAsk).toHaveBeenCalledWith('how?');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('SearchBox: Then no search still waiting narrows the list afterwards', async () => {
+      input.value = 'quick question';
+      input.dispatchEvent(new Event('input'));
+      pressEnter();
+      await vi.advanceTimersByTimeAsync(1000);
+
+      expect(onSearch.mock.calls).toEqual([['']]);
     });
 
     it('SearchBox: Then it does nothing on Enter with a blank box', async () => {

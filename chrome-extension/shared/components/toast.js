@@ -20,16 +20,21 @@ class Toast {
       return;
     }
 
-    // Set default durations based on type
+    // Errors and warnings stay until dismissed: they say what went wrong and
+    // what to do about it, which not everyone can read against a clock.
     if (duration === null) {
-      const defaultDurations = {
-        success: 3000,
-        error: 5000,
-        warning: 5000,
-        info: 3000,
-      };
-      duration = defaultDurations[type] || 5000;
+      duration = type === 'error' || type === 'warning' ? 0 : 3000;
     }
+
+    // The same thing said again takes the place of the first: errors stay until
+    // dismissed, and trying again would pile them up.
+    this.container.querySelectorAll('.toast-message').forEach((shown) => {
+      if (shown.textContent === String(message)) {
+        const toast = shown.closest('.toast');
+        this.toasts.delete(toast.dataset.toastId);
+        toast.remove();
+      }
+    });
 
     const id = generateId();
     const toast = this.createToastElement(id, message, type);
@@ -149,28 +154,6 @@ class Toast {
     );
 
     animation.onfinish = callback;
-  }
-
-  clear() {
-    this.toasts.forEach((toast, id) => {
-      this.hide(id);
-    });
-  }
-
-  success(message, duration) {
-    return this.show(message, 'success', duration);
-  }
-
-  error(message, duration) {
-    return this.show(message, 'error', duration);
-  }
-
-  warning(message, duration) {
-    return this.show(message, 'warning', duration);
-  }
-
-  info(message, duration) {
-    return this.show(message, 'info', duration);
   }
 }
 

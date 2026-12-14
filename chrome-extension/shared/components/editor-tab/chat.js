@@ -18,7 +18,6 @@ export function chatSectionHTML(title = 'Continue the conversation') {
         aria-label="Conversation"
       ></div>
       <form data-role="chat-form" class="chat-form">
-        <label class="sr-only" data-role="chat-input-label">Your message</label>
         <textarea
           data-role="chat-input"
           class="form-textarea chat-input"
@@ -52,7 +51,9 @@ export const chatMethods = {
   // produced (system prompt + rendered prompt/inputs + the run's output),
   // so the first follow-up reply already has full context.
   initChatThread(seedMessages) {
+    this.chatController?.abort();
     this.conversation = [...seedMessages];
+    this.q('[data-role="chat-thread"]').replaceChildren();
     this.q('[data-role="chat-section"]').classList.remove('hidden');
     this.renderChatThread();
 
@@ -74,20 +75,26 @@ export const chatMethods = {
     });
   },
 
+  // Adds and removes only what changed: the thread is a live region, and
+  // rewriting it would read the whole conversation out again on every message.
   renderChatThread() {
     const thread = this.q('[data-role="chat-thread"]');
-    thread.innerHTML = this.conversation
-      .filter(
-        (message) => message.role === 'user' || message.role === 'assistant'
-      )
-      .map(
-        (message) => `
-      <div class="chat-message chat-message--${message.role}">
-        <span class="chat-message-role">${message.role === 'user' ? 'You' : 'Assistant'}</span>
-        <p class="chat-message-content">${sanitizeText(message.content)}</p>
-      </div>`
-      )
-      .join('');
+    const messages = this.conversation.filter(
+      ({ role }) => role === 'user' || role === 'assistant'
+    );
+
+    while (thread.children.length > messages.length) {
+      thread.lastElementChild.remove();
+    }
+    messages.slice(thread.children.length).forEach(({ role, content }) => {
+      thread.insertAdjacentHTML(
+        'beforeend',
+        `<div class="chat-message chat-message--${role}">
+          <span class="chat-message-role">${role === 'user' ? 'You' : 'Assistant'}</span>
+          <p class="chat-message-content">${sanitizeText(content)}</p>
+        </div>`
+      );
+    });
     thread.scrollTop = thread.scrollHeight;
   },
 
@@ -110,36 +117,46 @@ export const chatMethods = {
     sendBtn.disabled = true;
     sendBtn.textContent = 'Sending…';
 
+    // A rerun starts a new thread while the old one may still be waiting; its
+    // reply belongs to the old one and is dropped.
+    const conversation = this.conversation;
+    const controller = new AbortController();
+    this.chatController = controller;
+
     try {
       // A copy, not the live array — the thread keeps mutating while the
       // request is in flight.
       const { content } = await aiService.chat({
-        messages: [...this.conversation],
+        messages: [...conversation],
+        signal: controller.signal,
       });
-      if (!this.root) {
+      if (controller.signal.aborted) {
         return;
       }
-      this.conversation.push({
+      conversation.push({
         role: 'assistant',
         content: content || 'No response generated',
       });
       this.renderChatThread();
     } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
       console.error('Chat follow-up failed:', error);
       Toast.show(error.message, 'error');
       // Drop the unanswered message and hand the text back, so a retry starts
       // from the same state the user was in before sending.
-      this.conversation.pop();
-      if (this.root) {
-        this.renderChatThread();
-        input.value = text;
-      }
+      conversation.pop();
+      this.renderChatThread();
+      input.value = text;
     } finally {
       this.chatPending = false;
       if (this.root) {
         sendBtn.disabled = false;
         sendBtn.textContent = 'Send';
-        input.focus();
+        if (!controller.signal.aborted) {
+          input.focus();
+        }
       }
     }
   },

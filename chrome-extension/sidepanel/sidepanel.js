@@ -4,40 +4,57 @@ import {
   historyManager,
   aiService,
   storage,
-  IconHelper,
-  formatRelativeTime,
-  truncateText,
   debounce,
-  copyToClipboard,
-  sanitizeText,
+  onRunRequested,
+  selectionInputs,
   EVENTS,
-  WORKFLOW_STEP_TYPES,
 } from '../shared/index.js';
 import {
   Toast,
-  Modal,
-  EditorTab,
   createSearchBox,
+  enableTextEditing,
 } from '../shared/components/index.js';
+import { EditorTabs } from './editor-tabs.js';
+import { clearHistory, copyResult, deleteEntry } from './entry-actions.js';
+import { ListView } from './list-view.js';
+import { LISTS } from './lists.js';
+import { enableArrowKeys, selectTab } from './tab-list.js';
+
+const pageParams = new URLSearchParams(window.location.search);
+const isFullScreen = pageParams.get('view') === 'fullscreen';
 
 class SidePanelApp {
   constructor() {
     this.currentSection = 'templates';
+    // The list to come back to when the last editor tab closes.
+    this.lastList = 'templates';
     this.templates = [];
     this.workflows = [];
     this.history = [];
     this.settings = null;
-    this.searchTimeout = null;
 
-    // Open template/workflow editor tabs, keyed by uid.
-    this.editorTabs = new Map();
+    // What each list is narrowed down to.
+    this.queries = { templates: '', workflows: '', history: '' };
+    this.views = Object.fromEntries(
+      Object.entries(LISTS).map(([list, { entryHTML }]) => [
+        list,
+        new ListView(list, entryHTML),
+      ])
+    );
+
+    this.editorTabs = new EditorTabs({
+      row: document.getElementById('editorTabsRow'),
+      content: document.querySelector('.sidepanel-content'),
+      onSelect: (uid) => this.switchSection(uid ?? this.lastList),
+    });
 
     this.init();
   }
 
   async init() {
     try {
-      console.log('SidePanelApp: Starting initialization...');
+      // First, so that Settings can be opened even if nothing else loads.
+      this.setupEventListeners();
 
       await Promise.all([
         templateManager.init(),
@@ -45,79 +62,83 @@ class SidePanelApp {
         historyManager.init(),
         aiService.init(),
       ]);
+      await Promise.all(Object.keys(LISTS).map((list) => this.load(list)));
+      this.settings = await storage.getSettings();
 
-      await this.loadData();
       await this.restoreUIState();
-      this.setupEventListeners();
+      this.openFromAddress();
       this.setupExternalChangeListener();
-      this.render();
-
-      // Validate storage persistence
-      const validation = await storage.validatePersistence();
-      if (validation) {
-        console.log('SidePanelApp: Storage validation completed', validation);
-      }
-
-      console.log('SidePanelApp initialized successfully');
+      await this.answerRunRequests();
     } catch (error) {
       console.error('Failed to initialize SidePanelApp:', error);
       Toast.show('Failed to initialize application', 'error');
     }
   }
 
-  async loadData() {
-    try {
-      this.templates = await templateManager.getAllTemplates();
-      this.workflows = await workflowManager.getAllWorkflows();
-      this.history = await historyManager.getAllHistory();
-      this.settings = await storage.getSettings();
-    } catch (error) {
-      console.error('Failed to load data:', error);
-      throw error;
-    }
+  // Re-reads one list, still narrowed to what is in its search box.
+  async load(list) {
+    this[list] = await LISTS[list].search(this.queries[list]);
+    this.render(list);
   }
 
-  // Templates/workflows are now created and edited in their own tab, so this
-  // page must pick up changes made there rather than only in its own modals.
+  // Templates/workflows can change in another window or on another device, so
+  // the lists follow storage rather than only this page's own actions.
   setupExternalChangeListener() {
+    const changed = new Set();
     const reload = debounce(async () => {
-      try {
-        await Promise.all([
-          templateManager.refresh(),
-          workflowManager.refresh(),
-          historyManager.refresh(),
-        ]);
-        await this.loadData();
-        this.render();
-      } catch (error) {
-        console.error('Failed to reload after external change:', error);
+      const lists = [...changed];
+      changed.clear();
+      for (const list of lists) {
+        try {
+          await LISTS[list].manager.refresh();
+          await this.load(list);
+        } catch (error) {
+          console.error(`Failed to reload ${list}:`, error);
+        }
       }
     }, 150);
 
-    storage.onChanged(reload);
+    storage.onChanged((keys) => {
+      const lists = Object.keys(LISTS).filter((list) =>
+        keys.has(LISTS[list].storageKey)
+      );
+      if (lists.length > 0) {
+        lists.forEach((list) => changed.add(list));
+        reload();
+      }
+    });
+  }
+
+  // A right-click on a page can ask for a template that needs more than the
+  // selection. The full-screen page leaves those to the panel beside the page.
+  async answerRunRequests() {
+    if (isFullScreen) {
+      return;
+    }
+    await onRunRequested(async ({ templateId, selectedText }) => {
+      const template = await templateManager.getTemplate(templateId);
+      this.editorTabs.add(
+        'template',
+        'run',
+        templateId,
+        template && selectionInputs(template, selectedText)
+      );
+    });
   }
 
   async restoreUIState() {
     try {
-      const result = await chrome.storage.local.get(['last_active_section']);
-
-      // Restore the last active section
-      const lastSection = result.last_active_section;
-      if (
-        lastSection &&
-        ['templates', 'workflows', 'history'].includes(lastSection)
-      ) {
+      const { last_active_section: section } = await chrome.storage.local.get([
+        'last_active_section',
+      ]);
+      if (Object.hasOwn(LISTS, section ?? '')) {
         // Applied through switchSection rather than assigned: setting
         // currentSection alone left the panel showing Templates while
         // believing it was on the restored section, so the first click on
         // that section's tab was swallowed by switchSection's early return
         // and the panel looked frozen.
-        this.switchSection(lastSection);
-        console.log('SidePanelApp: Restored last active section:', lastSection);
+        this.switchSection(section);
       }
-
-      // Mark that we're now on the sidepanel
-      await chrome.storage.local.set({ last_active_page: 'sidepanel' });
     } catch (error) {
       console.error('Failed to restore UI state:', error);
       // Keep default section if restore fails
@@ -125,312 +146,95 @@ class SidePanelApp {
   }
 
   setupEventListeners() {
-    // Navigation tabs
-    document.querySelectorAll('.nav-tab').forEach((tab) => {
-      tab.addEventListener('click', (e) => {
-        this.switchSection(e.target.dataset.section);
-      });
+    const onClick = (id, handler) =>
+      document.getElementById(id).addEventListener('click', handler);
+
+    document.querySelectorAll('.nav-tabs .nav-tab').forEach((tab) => {
+      tab.addEventListener('click', () =>
+        this.switchSection(tab.dataset.section)
+      );
     });
+    enableArrowKeys(document.querySelector('.nav-tabs'));
+    enableArrowKeys(document.getElementById('editorTabsRow'));
 
-    // Footer buttons
-    document.getElementById('settingsBtn').addEventListener('click', () => {
-      this.openSettingsPage();
-    });
-
-    const expandBtn = document.getElementById('expandBtn');
-    if (
-      new URLSearchParams(window.location.search).get('view') === 'fullscreen'
-    ) {
-      expandBtn.classList.add('hidden');
-    } else {
-      expandBtn.addEventListener('click', () => {
-        this.openFullScreen();
-      });
-    }
-
-    // Template section
+    onClick('settingsBtn', () => this.openSettingsPage());
+    onClick('expandBtn', () => this.openFullScreen());
     document
-      .getElementById('createTemplateBtn')
-      .addEventListener('click', () => {
-        this.openEditor('template', 'edit');
-      });
+      .getElementById('expandBtn')
+      .classList.toggle('hidden', isFullScreen);
 
-    this.setupSearchBox('templateSearch', 'templateSearchDropdown', {
-      onSearch: async (query) => {
-        await this.searchTemplates(query);
-        return this.templates.map((template) => ({
-          id: template.id,
-          title: template.name,
-          meta: template.description || '',
-        }));
-      },
-      onSelect: (id) => this.openEditor('template', 'run', id),
+    onClick('createTemplateBtn', () => this.editorTabs.add('template', 'edit'));
+    onClick('createWorkflowBtn', () => this.editorTabs.add('workflow', 'edit'));
+    onClick('clearHistoryBtn', clearHistory);
+
+    Object.keys(LISTS).forEach((list) => {
+      this.setupSearchBox(list);
+      document
+        .getElementById(`${list}List`)
+        .addEventListener('click', (e) => this.handleListClick(list, e));
     });
-
-    // Workflows section
-    document
-      .getElementById('createWorkflowBtn')
-      .addEventListener('click', () => {
-        this.openEditor('workflow', 'edit');
-      });
-
-    this.setupSearchBox('workflowSearch', 'workflowSearchDropdown', {
-      onSearch: async (query) => {
-        await this.searchWorkflows(query);
-        return this.workflows.map((workflow) => ({
-          id: workflow.id,
-          title: workflow.name,
-          meta: workflow.description || '',
-        }));
-      },
-      onSelect: (id) => this.openEditor('workflow', 'run', id),
-    });
-
-    // History section
-    this.setupSearchBox('historySearch', 'historySearchDropdown', {
-      onSearch: async (query) => {
-        await this.searchHistory(query);
-        return this.history.map((entry) => ({
-          id: entry.id,
-          title: entry.templateName,
-          meta: formatRelativeTime(entry.timestamp),
-        }));
-      },
-      onSelect: (id) => {
-        const entry = this.history.find((h) => h.id === id);
-        if (entry) {
-          this.rerunFromHistory(entry);
-        }
-      },
-    });
-
-    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
-      this.clearHistory();
-    });
-
     this.setupManagerEventListeners();
 
-    this.setupTabListKeyboardNav(document.querySelector('.nav-tabs'));
-    this.setupTabListKeyboardNav(document.getElementById('editorTabsRow'));
-  }
-
-  // Standard ARIA tabs roving-focus behavior: arrow keys move focus between
-  // tabs in a tablist and activate the newly focused one; Home/End jump to
-  // the first/last tab. Delegated on the container so it keeps working as
-  // editor tabs are added and removed.
-  setupTabListKeyboardNav(container) {
-    container.addEventListener('keydown', (e) => {
-      const tabs = Array.from(container.querySelectorAll('[role="tab"]'));
-      const currentIndex = tabs.indexOf(document.activeElement);
-      if (currentIndex === -1) {
-        return;
-      }
-
-      let newIndex;
-      if (e.key === 'ArrowRight') {
-        newIndex = (currentIndex + 1) % tabs.length;
-      } else if (e.key === 'ArrowLeft') {
-        newIndex = (currentIndex - 1 + tabs.length) % tabs.length;
-      } else if (e.key === 'Home') {
-        newIndex = 0;
-      } else if (e.key === 'End') {
-        newIndex = tabs.length - 1;
-      } else {
-        return;
-      }
-
-      e.preventDefault();
-      const nextTab = tabs[newIndex];
-      nextTab.focus();
-      nextTab.click();
-    });
-  }
-
-  setupSearchBox(inputId, dropdownId, { onSearch, onSelect }) {
-    createSearchBox({
-      input: document.getElementById(inputId),
-      dropdown: document.getElementById(dropdownId),
-      onSearch,
-      onSelect,
-      onAsk: (text) => this.openEditor('chat', null, null, text),
-    });
-  }
-
-  // Opens a template/workflow editor or runner as its own tab in the second
-  // row below the main nav, so several — including several for the same
-  // template/workflow — can be open and switched between at once, instead of
-  // one modal blocking everything else.
-  openEditor(type, mode, id = null, prefillInputs = null) {
-    const tab = new EditorTab({
-      type,
-      mode,
-      id,
-      prefillInputs,
-      templates: this.templates,
-      onTitleChange: (t) => this.updateEditorTabLabel(t),
-    });
-
-    const sectionEl = tab.render();
-    document.querySelector('.sidepanel-content').appendChild(sectionEl);
-
-    const navTab = document.createElement('button');
-    navTab.className = 'nav-tab nav-tab-editor';
-    navTab.id = `tab-${tab.uid}`;
-    navTab.dataset.section = tab.uid;
-    navTab.setAttribute('role', 'tab');
-    navTab.setAttribute('aria-selected', 'false');
-    navTab.setAttribute('aria-controls', tab.uid);
-    navTab.tabIndex = -1;
-    // The × is a pointer affordance only: a real button nested inside this
-    // role="tab" button would be invalid markup, and its `title` leaked into
-    // the tab's accessible name ("1 Create Template Close"). Keyboard users
-    // close the focused tab with Delete/Backspace, advertised via
-    // aria-keyshortcuts and the tab's tooltip.
-    navTab.setAttribute('aria-keyshortcuts', 'Delete');
-    navTab.title = `${tab.title} — press Delete to close`;
-    navTab.innerHTML = `
-      <span class="nav-tab-order" aria-hidden="true"></span>
-      <span class="nav-tab-label">${sanitizeText(tab.title)}</span>
-      <span class="nav-tab-close" aria-hidden="true">${IconHelper.iconHTML('close', 'xs')}</span>
-    `;
-    navTab.addEventListener('click', (e) => {
-      if (e.target.closest('.nav-tab-close')) {
-        e.stopPropagation();
-        this.closeEditorTab(tab.uid);
-        return;
-      }
-      this.switchSection(tab.uid);
-    });
-    navTab.addEventListener('keydown', (e) => {
-      if (e.key === 'Delete' || e.key === 'Backspace') {
+    window.addEventListener('beforeunload', (e) => {
+      if (this.editorTabs.hasUnsavedChanges()) {
         e.preventDefault();
-        this.closeEditorTab(tab.uid);
       }
     });
-    document.getElementById('editorTabsRow').appendChild(navTab);
+  }
 
-    this.editorTabs.set(tab.uid, { tab, navTab, sectionEl });
-    this.renumberEditorTabs();
-
-    this.switchSection(tab.uid);
-
-    // Without this, opening an editor leaves focus on <body> and a keyboard
-    // user has to tab in from the top of the panel to reach the form. Waits
-    // on `ready` because the fields do not exist until the tab has loaded
-    // its template/workflow, and skips anything hidden — the header's
-    // Duplicate/Export buttons start that way and cannot take focus.
-    tab.ready.then(() => {
-      const firstField = [
-        ...sectionEl.querySelectorAll('input, textarea, select, button'),
-      ].find((element) => element.offsetParent !== null);
-      (firstField || navTab).focus();
+  setupSearchBox(list) {
+    const { prefix, meta } = LISTS[list];
+    createSearchBox({
+      input: document.getElementById(`${prefix}Search`),
+      dropdown: document.getElementById(`${prefix}SearchDropdown`),
+      onSearch: async (query) => {
+        this.queries[list] = query.trim();
+        await this.load(list);
+        return this[list].map((entry) => ({
+          id: entry.id,
+          title: entry.name ?? entry.templateName,
+          meta: meta(entry),
+        }));
+      },
+      onSelect: (id) => this.openEntry(list, id),
+      onAsk: (text) => this.editorTabs.add('chat', null, null, text),
     });
-  }
-
-  updateEditorTabLabel(tab) {
-    const entry = this.editorTabs.get(tab.uid);
-    if (entry) {
-      entry.navTab.querySelector('.nav-tab-label').textContent = tab.title;
-      entry.navTab.title = `${tab.title} — press Delete to close`;
-    }
-  }
-
-  // Keeps each open editor tab's badge showing its left-to-right position,
-  // and shows/hides the row itself depending on whether any are open.
-  renumberEditorTabs() {
-    const row = document.getElementById('editorTabsRow');
-    row.classList.toggle('hidden', this.editorTabs.size === 0);
-
-    let index = 0;
-    row.querySelectorAll('.nav-tab-editor').forEach((navTab) => {
-      index += 1;
-      navTab.querySelector('.nav-tab-order').textContent = index;
-    });
-  }
-
-  closeEditorTab(uid) {
-    const entry = this.editorTabs.get(uid);
-    if (!entry) {
-      return;
-    }
-
-    // Where focus should land once this tab's DOM is gone: the neighbouring
-    // editor tab if there is one, otherwise the main nav. Read before the
-    // removal, since afterwards the element has no siblings to ask.
-    const neighbour =
-      entry.navTab.nextElementSibling || entry.navTab.previousElementSibling;
-    const hadFocus = entry.navTab.contains(document.activeElement);
-
-    entry.tab.destroy();
-    entry.navTab.remove();
-    entry.sectionEl.remove();
-    this.editorTabs.delete(uid);
-    this.renumberEditorTabs();
-
-    if (this.currentSection === uid) {
-      this.switchSection('templates');
-    }
-
-    if (hadFocus) {
-      (
-        neighbour || document.getElementById(`tab-${this.currentSection}`)
-      )?.focus();
-    }
   }
 
   setupManagerEventListeners() {
-    // Template manager events
-    templateManager.on(EVENTS.TEMPLATE_CREATED, (template) => {
-      this.templates.push(template);
-      this.renderTemplates();
-      Toast.show('Template created successfully', 'success');
-    });
-
-    templateManager.on(EVENTS.TEMPLATE_UPDATED, (template) => {
-      const index = this.templates.findIndex((t) => t.id === template.id);
-      if (index !== -1) {
-        this.templates[index] = template;
-        this.renderTemplates();
-      }
-      Toast.show('Template updated successfully', 'success');
-    });
-
-    templateManager.on(EVENTS.TEMPLATE_DELETED, (template) => {
-      this.templates = this.templates.filter((t) => t.id !== template.id);
-      this.renderTemplates();
-      Toast.show('Template deleted successfully', 'success');
-    });
-
-    // Workflow manager events
-    workflowManager.on(EVENTS.WORKFLOW_CREATED, (workflow) => {
-      this.workflows.push(workflow);
-      this.renderWorkflows();
-      Toast.show('Workflow created successfully', 'success');
-    });
-
-    workflowManager.on(EVENTS.WORKFLOW_UPDATED, (workflow) => {
-      const index = this.workflows.findIndex((w) => w.id === workflow.id);
-      if (index !== -1) {
-        this.workflows[index] = workflow;
-        this.renderWorkflows();
-      }
-      Toast.show('Workflow updated successfully', 'success');
-    });
-
-    workflowManager.on(EVENTS.WORKFLOW_DELETED, (workflow) => {
-      this.workflows = this.workflows.filter((w) => w.id !== workflow.id);
-      this.renderWorkflows();
-      Toast.show('Workflow deleted successfully', 'success');
-    });
-
-    // History manager events
-    historyManager.on(EVENTS.HISTORY_UPDATED, () => {
-      this.loadData().then(() => {
-        if (this.currentSection === 'history') {
-          this.renderHistory();
+    const follow = (manager, event, list, message) =>
+      manager.on(event, () => {
+        this.load(list).catch((error) => {
+          console.error(`Failed to reload ${list}:`, error);
+        });
+        if (message) {
+          Toast.show(message, 'success');
         }
       });
-    });
+
+    for (const [manager, list, noun, created, updated, deleted] of [
+      [
+        templateManager,
+        'templates',
+        'Template',
+        EVENTS.TEMPLATE_CREATED,
+        EVENTS.TEMPLATE_UPDATED,
+        EVENTS.TEMPLATE_DELETED,
+      ],
+      [
+        workflowManager,
+        'workflows',
+        'Workflow',
+        EVENTS.WORKFLOW_CREATED,
+        EVENTS.WORKFLOW_UPDATED,
+        EVENTS.WORKFLOW_DELETED,
+      ],
+    ]) {
+      follow(manager, created, list, `${noun} created successfully`);
+      follow(manager, updated, list, `${noun} updated successfully`);
+      follow(manager, deleted, list, `${noun} deleted successfully`);
+    }
+    follow(historyManager, EVENTS.HISTORY_UPDATED, 'history');
   }
 
   switchSection(section) {
@@ -438,437 +242,129 @@ class SidePanelApp {
       return;
     }
 
-    document.querySelectorAll('.nav-tab').forEach((tab) => {
-      const isActive = tab.dataset.section === section;
-      tab.classList.toggle('active', isActive);
-      tab.setAttribute('aria-selected', String(isActive));
-      tab.tabIndex = isActive ? 0 : -1;
-    });
-
+    this.currentSection = section;
+    selectTab(document.querySelector('.nav-tabs'), section);
+    selectTab(document.getElementById('editorTabsRow'), section);
     document.querySelectorAll('.section').forEach((sec) => {
       sec.classList.toggle('active', sec.id === section);
     });
 
-    this.currentSection = section;
-
-    // Save current section to storage for persistence
-    chrome.storage.local.set({ last_active_section: section });
-
-    if (section === 'templates') {
-      this.renderTemplates();
-    } else if (section === 'workflows') {
-      this.renderWorkflows();
-    } else if (section === 'history') {
-      this.renderHistory();
+    if (Object.hasOwn(LISTS, section)) {
+      this.lastList = section;
+      // Reopening the panel starts here; editor tabs don't outlive the page.
+      chrome.storage.local.set({ last_active_section: section });
+      // Brings "5 minutes ago" up to date.
+      this.render(section);
     }
   }
 
-  render() {
-    this.renderTemplates();
-    this.renderWorkflows();
-    this.renderHistory();
+  render(list) {
+    this.views[list].show(this[list], this.queries[list]);
   }
 
-  renderTemplates() {
-    const container = document.getElementById('templatesList');
-    const emptyState = document.getElementById('templatesEmpty');
-
-    if (this.templates.length === 0) {
-      container.innerHTML = '';
-      emptyState.classList.remove('hidden');
+  // Clicks anywhere on a template or workflow card open it, except beside its
+  // edit and delete buttons. Enter on the card's title arrives here as a click.
+  async handleListClick(list, e) {
+    const id = e.target.closest('[data-id]')?.dataset.id;
+    const action = e.target.closest('[data-action]')?.dataset.action;
+    const entry = this[list].find((candidate) => candidate.id === id);
+    if (!entry) {
       return;
     }
 
-    emptyState.classList.add('hidden');
-
-    container.innerHTML = this.templates
-      .map(
-        (template) => `
-      <div class="template-card" data-template-id="${template.id}">
-        <div class="template-card-header">
-          <h3 class="template-card-title">
-            <button type="button" class="template-card-open">${sanitizeText(template.name)}</button>
-          </h3>
-          <div class="template-card-actions">
-            <button class="action-btn edit" data-action="edit" title="Edit template" aria-label="Edit template ${sanitizeText(template.name)}">
-              ${IconHelper.iconHTML('edit', 'sm')}
-            </button>
-            <button class="action-btn delete" data-action="delete" title="Delete template" aria-label="Delete template ${sanitizeText(template.name)}">
-              ${IconHelper.iconHTML('delete', 'sm', 'error')}
-            </button>
-          </div>
-        </div>
-        ${template.description ? `<p class="template-card-description">${sanitizeText(template.description)}</p>` : ''}
-        <p class="template-card-meta">
-          Variables: ${template.inputs.length} • 
-          Created: ${formatRelativeTime(template.createdAt)}
-        </p>
-      </div>
-    `
-      )
-      .join('');
-
-    this.setupTemplateCardEventListeners(container);
+    switch (action) {
+      case 'edit':
+        this.editorTabs.add(LISTS[list].prefix, 'edit', id);
+        break;
+      case 'delete':
+        await deleteEntry(list, entry);
+        break;
+      case 'copy':
+        copyResult(entry);
+        break;
+      case 'rerun':
+        await this.openEntry(list, id);
+        break;
+      default:
+        if (list !== 'history' && !e.target.closest('.template-card-actions')) {
+          await this.openEntry(list, id);
+        }
+    }
   }
 
-  renderHistory() {
-    const container = document.getElementById('historyList');
-    const emptyState = document.getElementById('historyEmpty');
-
-    if (this.history.length === 0) {
-      container.innerHTML = '';
-      emptyState.classList.remove('hidden');
+  // Opens the run form for a template or workflow, or for what a history entry
+  // ran, filled in with what it ran on.
+  async openEntry(list, id) {
+    if (list !== 'history') {
+      this.editorTabs.add(LISTS[list].prefix, 'run', id);
       return;
     }
 
-    emptyState.classList.add('hidden');
-
-    container.innerHTML = this.history
-      .map(
-        (entry) => `
-      <div class="history-entry" data-entry-id="${entry.id}">
-        <div class="history-entry-header">
-          <h4 class="history-entry-title">${sanitizeText(entry.templateName)}</h4>
-          <div class="history-entry-time">
-            <span class="status-badge ${entry.status}">${entry.status}</span>
-            ${formatRelativeTime(entry.timestamp)}
-          </div>
-        </div>
-        ${
-          Object.keys(entry.inputs).length > 0
-            ? `
-          <div class="history-entry-inputs">
-            ${Object.entries(entry.inputs)
-              .map(
-                ([key, value]) =>
-                  `<strong>${sanitizeText(key)}:</strong> ${sanitizeText(truncateText(String(value), 50))}`
-              )
-              .join(' • ')}
-          </div>
-        `
-            : ''
-        }
-        <div class="history-entry-result">
-          ${entry.result ? sanitizeText(truncateText(entry.result, 150)) : 'No result'}
-        </div>
-        <div class="history-entry-actions">
-          ${
-            entry.result
-              ? '<button class="btn btn-small btn-secondary" data-action="copy">Copy Result</button>'
-              : ''
-          }
-          <button class="btn btn-small btn-secondary" data-action="rerun">Rerun</button>
-          <button class="btn btn-small btn-secondary" data-action="delete" title="Delete entry" aria-label="Delete entry">${IconHelper.iconHTML('delete', 'sm')}</button>
-        </div>
-      </div>
-    `
-      )
-      .join('');
-
-    this.setupHistoryEventListeners(container);
-  }
-
-  setupTemplateCardEventListeners(container) {
-    container.querySelectorAll('.template-card').forEach((card) => {
-      // Keyboard activation arrives here too: Enter/Space on the title's
-      // .template-card-open button fires a click that bubbles up to the card.
-      card.addEventListener('click', (e) => {
-        if (!e.target.closest('.template-card-actions')) {
-          this.openEditor('template', 'run', card.dataset.templateId);
-        }
-      });
-
-      card.querySelectorAll('.action-btn').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const action = btn.dataset.action;
-          const templateId = card.dataset.templateId;
-
-          switch (action) {
-            case 'edit':
-              this.openEditor('template', 'edit', templateId);
-              break;
-            case 'delete':
-              this.deleteTemplate(templateId);
-              break;
-          }
-        });
-      });
-    });
-  }
-
-  renderWorkflows() {
-    const container = document.getElementById('workflowsList');
-    const emptyState = document.getElementById('workflowsEmpty');
-
-    if (this.workflows.length === 0) {
-      container.innerHTML = '';
-      emptyState.classList.remove('hidden');
+    const entry = this.history.find((candidate) => candidate.id === id);
+    if (!entry) {
       return;
     }
-
-    emptyState.classList.add('hidden');
-
-    container.innerHTML = this.workflows
-      .map((workflow) => {
-        const agentSteps = workflow.steps.filter(
-          (step) => step.type === WORKFLOW_STEP_TYPES.AGENT
-        ).length;
-
-        return `
-      <div class="template-card workflow-card" data-workflow-id="${workflow.id}">
-        <div class="template-card-header">
-          <h3 class="template-card-title">
-            <button type="button" class="template-card-open">${sanitizeText(workflow.name)}</button>
-          </h3>
-          <div class="template-card-actions">
-            <button class="action-btn edit" data-action="edit" title="Edit workflow" aria-label="Edit workflow ${sanitizeText(workflow.name)}">${IconHelper.iconHTML('edit', 'sm')}</button>
-            <button class="action-btn delete" data-action="delete" title="Delete workflow" aria-label="Delete workflow ${sanitizeText(workflow.name)}">${IconHelper.iconHTML('delete', 'sm', 'error')}</button>
-          </div>
-        </div>
-        ${workflow.description ? `<p class="template-card-description">${sanitizeText(workflow.description)}</p>` : ''}
-        <div class="workflow-card-steps">
-          ${workflow.steps
-            .map(
-              (step) =>
-                `<span class="step-chip step-chip-${step.type}" title="${sanitizeText(step.name)}">${sanitizeText(step.name)}</span>`
-            )
-            .join('<span class="step-arrow">→</span>')}
-        </div>
-        <p class="template-card-meta">
-          ${workflow.steps.length} step${workflow.steps.length === 1 ? '' : 's'}${agentSteps > 0 ? ` • ${agentSteps} agent` : ''} •
-          Created: ${formatRelativeTime(workflow.createdAt)}
-        </p>
-      </div>
-    `;
-      })
-      .join('');
-
-    this.setupWorkflowCardEventListeners(container);
-  }
-
-  setupWorkflowCardEventListeners(container) {
-    container.querySelectorAll('.workflow-card').forEach((card) => {
-      const workflowId = card.dataset.workflowId;
-
-      card.addEventListener('click', (e) => {
-        if (!e.target.closest('.template-card-actions')) {
-          this.openEditor('workflow', 'run', workflowId);
-        }
-      });
-
-      card.querySelectorAll('.action-btn').forEach((btn) => {
-        btn.addEventListener('click', async (e) => {
-          e.stopPropagation();
-
-          try {
-            switch (btn.dataset.action) {
-              case 'edit':
-                this.openEditor('workflow', 'edit', workflowId);
-                break;
-              case 'delete':
-                await this.deleteWorkflow(workflowId);
-                break;
-            }
-          } catch (error) {
-            console.error('Workflow action failed:', error);
-            Toast.show(error.message, 'error');
-          }
-        });
-      });
-    });
-  }
-
-  async searchWorkflows(query) {
-    try {
-      this.workflows = await workflowManager.searchWorkflows(query);
-      this.renderWorkflows();
-    } catch (error) {
-      console.error('Workflow search failed:', error);
-      Toast.show('Workflow search failed', 'error');
-    }
-  }
-
-  async deleteWorkflow(workflowId) {
-    const name = this.workflows.find((w) => w.id === workflowId)?.name;
-    const confirmed = await Modal.confirm(
-      'Delete Workflow',
-      `Are you sure you want to delete ${name ? `“${name}”` : 'this workflow'}? This action cannot be undone.`,
-      {
-        confirmText: 'Delete',
-        confirmClass: 'btn-danger',
-      }
-    );
-
-    if (confirmed) {
-      await workflowManager.deleteWorkflow(workflowId);
-    }
-  }
-
-  setupHistoryEventListeners(container) {
-    container.querySelectorAll('.history-entry').forEach((entry) => {
-      entry.querySelectorAll('[data-action]').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const action = btn.dataset.action;
-          const entryId = entry.dataset.entryId;
-          const historyEntry = this.history.find((h) => h.id === entryId);
-
-          switch (action) {
-            case 'copy':
-              if (historyEntry && historyEntry.result) {
-                copyToClipboard(historyEntry.result)
-                  .then(() => {
-                    Toast.show('Result copied to clipboard', 'success');
-                  })
-                  .catch(() => {
-                    Toast.show('Failed to copy result', 'error');
-                  });
-              }
-              break;
-            case 'rerun':
-              if (historyEntry) {
-                this.rerunFromHistory(historyEntry);
-              }
-              break;
-            case 'delete':
-              this.deleteHistoryEntry(entryId);
-              break;
-          }
-        });
-      });
-    });
-  }
-
-  async searchTemplates(query) {
-    try {
-      const results = await templateManager.searchTemplates(query);
-      this.templates = results;
-      this.renderTemplates();
-    } catch (error) {
-      console.error('Search failed:', error);
-      Toast.show('Search failed', 'error');
-    }
-  }
-
-  async searchHistory(query) {
-    try {
-      const results = await historyManager.searchHistory(query);
-      this.history = results;
-      this.renderHistory();
-    } catch (error) {
-      console.error('History search failed:', error);
-      Toast.show('History search failed', 'error');
-    }
-  }
-
-  async deleteTemplate(templateId) {
-    const name = this.templates.find((t) => t.id === templateId)?.name;
-    const confirmed = await Modal.confirm(
-      'Delete Template',
-      `Are you sure you want to delete ${name ? `“${name}”` : 'this template'}? This action cannot be undone.`,
-      {
-        confirmText: 'Delete',
-        confirmClass: 'btn-danger',
-      }
-    );
-
-    if (confirmed) {
-      try {
-        await templateManager.deleteTemplate(templateId);
-      } catch (error) {
-        console.error('Failed to delete template:', error);
-        Toast.show(`Failed to delete template: ${error.message}`, 'error');
-      }
-    }
-  }
-
-  async rerunFromHistory(historyEntry) {
-    const template = await templateManager.getTemplate(historyEntry.templateId);
-    if (template) {
-      this.openEditor(
-        'template',
-        'run',
-        historyEntry.templateId,
-        historyEntry.inputs
+    const { templateId, templateName, inputs } = entry;
+    if (await templateManager.getTemplate(templateId)) {
+      this.editorTabs.add('template', 'run', templateId, inputs);
+    } else if (await workflowManager.getWorkflow(templateId)) {
+      this.editorTabs.add('workflow', 'run', templateId, inputs);
+    } else {
+      Toast.show(
+        `“${templateName}” has been deleted, so it can't be run again`,
+        'warning'
       );
     }
   }
 
-  async deleteHistoryEntry(entryId) {
-    const confirmed = await Modal.confirm(
-      'Delete History Entry',
-      'Are you sure you want to delete this history entry?'
-    );
-
-    if (confirmed) {
-      try {
-        await historyManager.deleteHistoryEntry(entryId);
-      } catch (error) {
-        console.error('Failed to delete history entry:', error);
-        Toast.show('Failed to delete history entry', 'error');
-      }
-    }
-  }
-
-  async clearHistory() {
-    const confirmed = await Modal.confirm(
-      'Clear All History',
-      'Are you sure you want to clear all history? This cannot be undone.',
-      {
-        confirmText: 'Clear All',
-        confirmClass: 'btn-danger',
-      }
-    );
-
-    if (confirmed) {
-      try {
-        const clearedCount = await historyManager.clearHistory();
-        Toast.show(`Cleared ${clearedCount} history entries`, 'success');
-      } catch (error) {
-        console.error('Failed to clear history:', error);
-        Toast.show('Failed to clear history', 'error');
-      }
-    }
-  }
-
-  // Opens the side panel UI as a full browser tab
+  // Opens the side panel UI as a full browser tab, on whatever is open here.
   openFullScreen() {
+    const tab = this.editorTabs.get(this.currentSection);
+    const params = new URLSearchParams({ view: 'fullscreen' });
+    if (tab?.id) {
+      params.set('type', tab.type);
+      params.set('mode', tab.mode);
+      params.set('id', tab.id);
+      if (tab.hasUnsavedChanges()) {
+        Toast.show(
+          'Full screen shows the saved version. Your unsaved changes are still here.',
+          'warning'
+        );
+      }
+    }
     chrome.tabs.create({
-      url: chrome.runtime.getURL('sidepanel/sidepanel.html?view=fullscreen'),
+      url: chrome.runtime.getURL(`sidepanel/sidepanel.html?${params}`),
     });
   }
 
-  // Settings methods
-  async openSettingsPage() {
-    try {
-      // Save current state
-      await chrome.storage.local.set({ last_active_page: 'settings' });
+  // The other end of openFullScreen().
+  openFromAddress() {
+    const { type, mode, id } = Object.fromEntries(pageParams);
+    if (
+      isFullScreen &&
+      ['template', 'workflow'].includes(type) &&
+      ['edit', 'run'].includes(mode) &&
+      id
+    ) {
+      this.editorTabs.add(type, mode, id);
+    }
+  }
 
-      // Ask background script to update the sidepanel path
-      await chrome.runtime.sendMessage({
-        action: 'setSidePanelPath',
-        path: 'settings/settings.html?from=sidepanel',
-      });
-
-      // Navigate to settings
-      window.location.href = chrome.runtime.getURL(
-        'settings/settings.html?from=sidepanel'
-      );
-    } catch (error) {
-      console.error('Failed to open settings page:', error);
-      // Fall back to simple navigation
-      window.location.href = chrome.runtime.getURL(
-        'settings/settings.html?from=sidepanel'
-      );
+  // In place of the panel, unless that would close what is open in it: a run
+  // that failed over a wrong key can then be continued with the right one.
+  openSettingsPage() {
+    const url = chrome.runtime.getURL('settings/settings.html');
+    if (this.editorTabs.open.size > 0) {
+      chrome.tabs.create({ url: `${url}?view=tab` });
+    } else {
+      window.location.href = `${url}${isFullScreen ? '?view=fullscreen' : ''}`;
     }
   }
 }
 
 // Initialize the app when the sidepanel loads
 document.addEventListener('DOMContentLoaded', () => {
-  const app = new SidePanelApp();
-
-  // Expose app for debugging
-  window.aiToolboxSidePanel = app;
+  enableTextEditing();
+  // Exposed for debugging
+  window.aiToolboxSidePanel = new SidePanelApp();
 });

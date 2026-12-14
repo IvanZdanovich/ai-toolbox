@@ -36,6 +36,7 @@ const browserGlobals = {
   Blob: 'readonly',
   FileReader: 'readonly',
   AbortController: 'readonly',
+  AbortSignal: 'readonly',
   DOMParser: 'readonly',
   structuredClone: 'readonly',
   location: 'readonly',

@@ -80,6 +80,10 @@ body {
   padding: 0 var(--spacing-sm);
   justify-content: space-between;
   box-sizing: border-box;
+
+  /* In line with the sections below it once the window is wider than they are. */
+  max-width: 800px;
+  margin: 0 auto;
 }
 
 .back-btn {
@@ -99,7 +103,7 @@ body {
 
 .back-btn:hover {
   background-color: var(--color-background-hover);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 .header-text {
@@ -150,45 +154,29 @@ body {
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--border-radius-lg);
   padding: var(--spacing-sm);
-  transition: all var(--transition-fast);
-  transform: translateY(0);
-  animation: slide-in-up var(--transition-normal) ease-out;
-}
 
-.settings-section:hover {
-  border-color: var(--color-primary);
-  box-shadow: var(--shadow-lg);
-  background-color: var(--color-background);
-  transform: translateY(-1px);
+  /* A gap, unlike margins, leaves nothing behind where a group is hidden. */
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  animation: slide-in-up var(--transition-normal) ease-out;
 }
 
 .section-title {
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
-  margin: 0 0 var(--spacing-md) 0;
+  margin: 0;
   line-height: 1.2;
+}
+
+.settings-section .form-group {
+  margin: 0;
 }
 
 /* ========================================
    FORM ELEMENTS (Settings-specific overrides)
    ======================================== */
-
-.form-group {
-  margin-bottom: var(--spacing-sm);
-}
-
-.form-group:last-child {
-  margin-bottom: 0;
-}
-
-.form-help {
-  margin: var(--spacing-xs) 0 0 0;
-  font-size: var(--font-size-xs);
-  font-style: italic;
-  color: var(--color-text-secondary);
-  line-height: 1.4;
-}
 
 .provider-description {
   margin-top: var(--spacing-xs);
@@ -202,7 +190,6 @@ body {
   border-top: none;
   border-right: none;
   border-bottom: none;
-  font-style: italic;
   display: none; /* Hidden by default */
 }
 
@@ -213,7 +200,7 @@ body {
 .api-key-input-group {
   display: flex;
   gap: var(--spacing-sm);
-  align-items: flex-end;
+  align-items: flex-start;
 }
 
 .api-key-input-group .form-input {
@@ -225,8 +212,13 @@ body {
   height: var(--button-height);
 }
 
+.form-label-row {
+  display: flex;
+  align-items: baseline;
+}
+
 .help-link {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: none;
   font-size: var(--font-size-xs);
   margin-left: var(--spacing-sm);
@@ -242,13 +234,16 @@ body {
    ======================================== */
 
 .connection-status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
   padding: var(--spacing-sm);
   border-radius: var(--border-radius);
-  margin-top: var(--spacing-md);
   font-size: var(--font-size-sm);
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .connection-status::before {
@@ -257,6 +252,9 @@ body {
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
+
+  /* In line with the first line of the text. */
+  margin-top: 0.45em;
 }
 
 .connection-status.success {
@@ -273,11 +271,6 @@ body {
   background-color: var(--color-background);
   border: var(--border-width) solid var(--color-error);
   color: var(--color-error);
-  overflow-wrap: break-word;
-  word-break: break-all;
-  white-space: pre-wrap;
-  max-width: 100%;
-  overflow: hidden;
 }
 
 .connection-status.error::before {
@@ -331,11 +324,6 @@ body {
 
 .storage-bar-fill.error {
   background-color: var(--color-error);
-  overflow-wrap: break-word;
-  word-break: break-all;
-  white-space: pre-wrap;
-  max-width: 100%;
-  overflow: hidden;
 }
 
 .storage-text {
@@ -355,17 +343,12 @@ body {
 
 .support-item {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--spacing-sm);
-  background-color: var(--color-background);
-  border-radius: var(--border-radius);
-  border: var(--border-width) solid var(--color-border);
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
 }
 
 .support-text {
-  flex: 1;
-  padding-bottom: var(--spacing-sm);
+  flex: 1 1 180px;
 }
 
 .support-text p {
@@ -377,8 +360,8 @@ body {
 .support-links,
 .github-links {
   display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
 }
 
 .support-link {
@@ -420,15 +403,8 @@ body {
 }
 
 .qr-code {
-  width: 150px;
-  height: 150px;
-  border-radius: var(--border-radius);
-  border: var(--border-width) solid var(--color-border);
-}
-
-.github-support {
-  padding: var(--spacing-sm);
-  background-color: var(--color-background);
+  width: 120px;
+  height: 120px;
   border-radius: var(--border-radius);
   border: var(--border-width) solid var(--color-border);
 }
@@ -438,14 +414,6 @@ body {
   font-size: var(--font-size-sm);
   color: var(--color-text-primary);
   font-weight: var(--font-weight-medium);
-}
-
-/* ========================================
-   UTILITIES
-   ======================================== */
-
-.hidden {
-  display: none !important;
 }
 
 /* ========================================
@@ -462,4 +430,18 @@ body {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* ========================================
+   MESSAGES
+   ======================================== */
+
+/* Last on the page and kept in view: scrolled to the end, nothing is behind. */
+.toast-container {
+  position: sticky;
+  bottom: 0;
+  box-sizing: border-box;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 0 var(--spacing-sm);
 }

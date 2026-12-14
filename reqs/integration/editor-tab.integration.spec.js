@@ -23,12 +23,14 @@ import {
   testUtils,
 } from '../support/chrome-api.mock.js';
 import { STORAGE_KEYS } from '../../chrome-extension/constraints/storage.constraints.js';
+import { MAX_TEMPLATE_PROMPT_LENGTH } from '../../chrome-extension/constraints/template.constraints.js';
 
 const EDITOR_TAB =
   '../../chrome-extension/shared/components/editor-tab/index.js';
 const TEMPLATE_MANAGER = '../../chrome-extension/shared/template-manager.js';
 const WORKFLOW_MANAGER = '../../chrome-extension/shared/workflow-manager.js';
 const HISTORY_MANAGER = '../../chrome-extension/shared/history-manager.js';
+const TEXT_EDITING = '../../chrome-extension/shared/components/text-editing.js';
 const AI_SERVICE = '../../chrome-extension/shared/ai-service.js';
 
 let chatReplies;
@@ -66,6 +68,16 @@ function installFetchDouble() {
   return globalThis.fetch;
 }
 
+// As a provider that takes forever: pending until the request is cancelled.
+function neverAnswer() {
+  globalThis.fetch = vi.fn(
+    (url, { signal }) =>
+      new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason));
+      })
+  );
+}
+
 // The toast singleton grabs #toastContainer when it is first imported, so the
 // page's container has to exist before the module graph is loaded.
 async function loadModules() {
@@ -77,12 +89,14 @@ async function loadModules() {
     workflowManager,
     historyManager,
     aiService,
+    textEditing,
   ] = await Promise.all([
     import(EDITOR_TAB).then((m) => m.default),
     import(TEMPLATE_MANAGER).then((m) => m.default),
     import(WORKFLOW_MANAGER).then((m) => m.default),
     import(HISTORY_MANAGER).then((m) => m.default),
     import(AI_SERVICE).then((m) => m.default),
+    import(TEXT_EDITING),
   ]);
   await aiService.init();
   modules = {
@@ -91,6 +105,7 @@ async function loadModules() {
     workflowManager,
     historyManager,
     aiService,
+    textEditing,
   };
   return modules;
 }
@@ -422,6 +437,20 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       });
     });
 
+    it('EditorTab: Then an imported step id holding markup stays text, and its row still updates', async () => {
+      const { tab } = await openWorkflowRun([
+        promptStep({ id: '"><img id="injected">' }),
+      ]);
+      chatReplies.push('output');
+
+      submit(tab, 'run-form');
+
+      await vi.waitFor(() => {
+        expect(tab.q('.run-step-status').dataset.status).toBe('completed');
+      });
+      expect(document.getElementById('injected')).toBeNull();
+    });
+
     it('EditorTab: Then it shows the last step’s output as the run result', async () => {
       const { tab } = await openWorkflowRun([promptStep()]);
       chatReplies.push('the finished piece');
@@ -509,6 +538,681 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       tab.destroy();
 
       expect(controller.signal.aborted).toBe(true);
+    });
+
+    it('EditorTab: Then a run stopped by closing the tab is noted as cancelled', async () => {
+      const { tab } = await openWorkflowRun([promptStep()]);
+      neverAnswer();
+      submit(tab, 'run-form');
+      await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+
+      tab.destroy();
+
+      await vi.waitFor(async () => {
+        const [entry] = await modules.historyManager.getAllHistory();
+        expect(entry?.status).toBe('cancelled');
+      });
+      expect(document.getElementById('toastContainer').children).toHaveLength(
+        0
+      );
+    });
+
+    it('EditorTab: Then a template step’s inputs are asked for, defaults filled in', async () => {
+      const template = await modules.templateManager.createTemplate({
+        name: 'Translate',
+        prompt: 'Translate {text} into {language}',
+        inputs: [
+          { name: 'text', label: 'Text' },
+          { name: 'language', label: 'Target', defaultValue: 'Spanish' },
+        ],
+      });
+      const { tab } = await openWorkflowRun([
+        promptStep({ type: 'template', prompt: '', templateId: template.id }),
+      ]);
+
+      await vi.waitFor(() =>
+        expect(tab.q('[name="language"]')?.value).toBe('Spanish')
+      );
+      expect(tab.q('[name="text"]').value).toBe('');
+    });
+
+    it('EditorTab: Then a rerun starts from what the last run was given', async () => {
+      const { tab } = await openWorkflowRun([promptStep()], {
+        prefillInputs: { topic: 'otters' },
+      });
+
+      await vi.waitFor(() =>
+        expect(tab.q('[name="topic"]')?.value).toBe('otters')
+      );
+    });
+  });
+
+  describe('EditorTab: When a workflow run was interrupted', () => {
+    const steps = [
+      promptStep(),
+      promptStep({
+        name: 'Polish',
+        outputKey: 'polish',
+        prompt: 'Polish {previous} for {audience}',
+      }),
+    ];
+    const button = (tab, what) => tab.q(`[data-role="run-${what}-btn"]`);
+    const shown = (tab, what) =>
+      !button(tab, what).classList.contains('hidden');
+    const prompts = () =>
+      chatRequests.map(({ messages }) => messages.at(-1).content);
+    const result = (tab) =>
+      tab.q('[data-role="run-result-content"]').textContent;
+
+    function typeInput(tab, name, value) {
+      fill(tab, name, value);
+      tab
+        .q(`[name="${name}"]`)
+        .dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // The second step has no reply queued, so it fails.
+    async function openFailedRun() {
+      const workflow = await modules.workflowManager.createWorkflow({
+        name: 'Two step',
+        steps,
+      });
+      const tab = await openTab({
+        type: 'workflow',
+        mode: 'run',
+        id: workflow.id,
+      });
+      expect(shown(tab, 'continue')).toBe(false);
+      expect(button(tab, 'start').textContent).toBe('Run Workflow');
+      fill(tab, 'topic', 'otters');
+      chatReplies.push('draft');
+      submit(tab, 'run-form');
+      await vi.waitFor(() => expect(shown(tab, 'continue')).toBe(true));
+      chatRequests.length = 0;
+      return { workflow, tab };
+    }
+
+    it('EditorTab: Then Continue runs only what is left', async () => {
+      const { tab } = await openFailedRun();
+      expect(button(tab, 'continue').textContent).toBe('Continue from step 2');
+      chatReplies.push('polished');
+
+      button(tab, 'continue').click();
+
+      expect(shown(tab, 'continue')).toBe(false);
+      await vi.waitFor(() => expect(result(tab)).toBe('polished'));
+      expect(prompts()).toEqual(['Polish draft for ']);
+      expect(
+        [...tab.qa('.run-step-status')].map(({ dataset }) => dataset.status)
+      ).toEqual(['completed', 'completed']);
+      await vi.waitFor(() => expect(button(tab, 'start').disabled).toBe(false));
+      expect(shown(tab, 'continue')).toBe(false);
+    });
+
+    it('EditorTab: Then Restart runs every step again', async () => {
+      const { tab } = await openFailedRun();
+      expect(button(tab, 'start').textContent).toBe('Restart');
+      chatReplies.push('new draft', 'polished');
+
+      submit(tab, 'run-form');
+
+      await vi.waitFor(() => expect(result(tab)).toBe('polished'));
+      expect(prompts()).toEqual([
+        'Write about otters',
+        'Polish new draft for ',
+      ]);
+    });
+
+    it('EditorTab: Then it can’t continue with an input the finished steps didn’t have', async () => {
+      const { tab } = await openFailedRun();
+
+      typeInput(tab, 'topic', 'beavers');
+      expect(shown(tab, 'continue')).toBe(false);
+      expect(tab.q('[data-role="run-continue-note"]').textContent).toContain(
+        'Topic'
+      );
+
+      typeInput(tab, 'topic', 'otters');
+      expect(shown(tab, 'continue')).toBe(true);
+
+      // Only the step still to come uses this one.
+      typeInput(tab, 'audience', 'children');
+      expect(shown(tab, 'continue')).toBe(true);
+    });
+
+    it('EditorTab: Then Continue uses the failed step as edited since', async () => {
+      const { workflow, tab } = await openFailedRun();
+      await modules.workflowManager.updateWorkflow(workflow.id, {
+        steps: [
+          workflow.steps[0],
+          { ...workflow.steps[1], prompt: 'Shorten {previous}' },
+        ],
+      });
+      await vi.waitFor(() => expect(tab.q('[name="audience"]')).toBeNull());
+      expect(tab.q('[name="topic"]').value).toBe('otters');
+      chatReplies.push('short');
+
+      button(tab, 'continue').click();
+
+      await vi.waitFor(() => expect(result(tab)).toBe('short'));
+      expect(prompts()).toEqual(['Shorten draft']);
+    });
+
+    it('EditorTab: Then a finished step edited since leaves only Restart', async () => {
+      const { workflow, tab } = await openFailedRun();
+
+      await modules.workflowManager.updateWorkflow(workflow.id, {
+        steps: [
+          { ...workflow.steps[0], prompt: 'Sing about {topic}' },
+          workflow.steps[1],
+        ],
+      });
+
+      await vi.waitFor(() => expect(shown(tab, 'continue')).toBe(false));
+      expect(button(tab, 'start').textContent).toBe('Restart');
+    });
+
+    it('EditorTab: Then a stopped step is not shown as failed, and can be continued', async () => {
+      const workflow = await modules.workflowManager.createWorkflow({
+        name: 'Two step',
+        steps,
+      });
+      const tab = await openTab({
+        type: 'workflow',
+        mode: 'run',
+        id: workflow.id,
+      });
+      chatReplies.push('draft');
+      const answer = globalThis.fetch;
+      neverAnswer();
+      globalThis.fetch.mockImplementationOnce(answer);
+      submit(tab, 'run-form');
+      await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(2));
+
+      button(tab, 'stop').focus();
+      button(tab, 'stop').click();
+
+      await vi.waitFor(() => expect(shown(tab, 'continue')).toBe(true));
+      expect(document.activeElement).toBe(button(tab, 'continue'));
+      expect(tab.qa('.run-step-status')[1].dataset.status).toBe('pending');
+    });
+  });
+
+  describe('EditorTab: When a template run is stopped', () => {
+    it('EditorTab: Then it says so, and is ready to run again', async () => {
+      const template = await modules.templateManager.createTemplate({
+        name: 'Greeter',
+        prompt: 'Say hello',
+      });
+      const tab = await openTab({
+        type: 'template',
+        mode: 'run',
+        id: template.id,
+      });
+      neverAnswer();
+      submit(tab, 'execute-form');
+      await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+
+      tab.q('[data-role="execute-stop-btn"]').click();
+
+      await vi.waitFor(() =>
+        expect(tab.q('.error-message').textContent).toBe('Run stopped.')
+      );
+      expect(tab.q('[data-role="execute-run-btn"]').disabled).toBe(false);
+      const [entry] = await modules.historyManager.getAllHistory();
+      expect(entry.status).toBe('cancelled');
+    });
+  });
+
+  describe('EditorTab: When a template is edited', () => {
+    const variable = (tab, name, field) =>
+      tab.q(`[data-variable="${name}"] [data-field="${field}"]`);
+
+    function type(tab, role, value) {
+      const field = tab.q(`[data-role="${role}"]`);
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    async function openEditor() {
+      const tab = await openTab({ type: 'template', mode: 'edit' });
+      type(tab, 'template-name', 'Greeter');
+      type(tab, 'template-prompt', 'Greet {who}');
+      variable(tab, 'who', 'label').value = 'Person';
+      variable(tab, 'who', 'defaultValue').value = 'Ada';
+      return tab;
+    }
+
+    it('EditorTab: Then changing the prompt keeps what was typed about its variables', async () => {
+      const tab = await openEditor();
+
+      type(tab, 'template-prompt', 'Greet {who} {how}');
+      expect(variable(tab, 'who', 'label').value).toBe('Person');
+
+      // Retyping the name passes through other names on the way back.
+      type(tab, 'template-prompt', 'Greet {wh} {how}');
+      type(tab, 'template-prompt', 'Greet {who} {how}');
+      expect(variable(tab, 'who', 'defaultValue').value).toBe('Ada');
+    });
+
+    it('EditorTab: Then submitting twice creates it once', async () => {
+      const tab = await openEditor();
+
+      submit(tab, 'template-form');
+      submit(tab, 'template-form');
+
+      await vi.waitFor(() => expect(tab.title).toBe('Edit: Greeter'));
+      expect(await modules.templateManager.getAllTemplates()).toHaveLength(1);
+    });
+
+    it('EditorTab: Then everything missing is listed, and drops off once corrected', async () => {
+      const tab = await openTab({ type: 'template', mode: 'edit' });
+      const summary = tab.q('[data-role="form-problems"]');
+      const listed = () =>
+        [...summary.querySelectorAll('button')].map((b) => b.textContent);
+
+      submit(tab, 'template-form');
+      expect(document.activeElement).toBe(summary);
+      expect(listed()).toEqual(['Give the template a name', 'Write a prompt']);
+
+      summary.querySelectorAll('button')[1].click();
+      const prompt = tab.q('[data-role="template-prompt"]');
+      expect(document.activeElement).toBe(prompt);
+      expect(prompt.getAttribute('aria-invalid')).toBe('true');
+
+      type(tab, 'template-prompt', 'Hello');
+      expect(listed()).toEqual(['Give the template a name']);
+      expect(prompt.hasAttribute('aria-invalid')).toBe(false);
+
+      type(tab, 'template-name', 'Greeter');
+      expect(summary.classList.contains('hidden')).toBe(true);
+    });
+
+    it('EditorTab: Then a prompt that is too long is kept whole and refused', async () => {
+      const tab = await openEditor();
+      const prompt = tab.q('[data-role="template-prompt"]');
+      expect(prompt.hasAttribute('maxlength')).toBe(false);
+
+      type(tab, 'template-prompt', 'x'.repeat(MAX_TEMPLATE_PROMPT_LENGTH + 5));
+      submit(tab, 'template-form');
+
+      expect(tab.q('[data-role="prompt-length"]').textContent).toContain(
+        '5 characters too long'
+      );
+      expect(tab.q('[data-role="form-problems"]').textContent).toContain(
+        'by 5 characters'
+      );
+      expect(await modules.templateManager.getAllTemplates()).toHaveLength(0);
+    });
+
+    it('EditorTab: Then an opened variable stays open while the prompt changes', async () => {
+      const tab = await openEditor();
+      tab.q('[data-variable="who"]').open = true;
+
+      type(tab, 'template-prompt', 'Greet {who} {how}');
+
+      expect(tab.q('[data-variable="who"]').open).toBe(true);
+      expect(tab.q('[data-variable="how"]').open).toBe(false);
+    });
+
+    it('EditorTab: Then duplicating opens the copy', async () => {
+      const onOpen = vi.fn();
+      const template = await modules.templateManager.createTemplate({
+        name: 'Greeter',
+        prompt: 'Hi',
+      });
+      const tab = await openTab({
+        type: 'template',
+        mode: 'edit',
+        id: template.id,
+        onOpen,
+      });
+
+      tab.q('[data-role="editor-duplicate-btn"]').click();
+
+      await vi.waitFor(() => expect(onOpen).toHaveBeenCalledOnce());
+      const [, copy] = await modules.templateManager.getAllTemplates();
+      expect(onOpen).toHaveBeenCalledWith('template', 'edit', copy.id);
+    });
+
+    it('EditorTab: Then a generated prompt can be undone', async () => {
+      const tab = await openEditor();
+      chatReplies.push('Say hi to {person}');
+      const prompt = tab.q('[data-role="template-prompt"]');
+
+      tab.q('[data-role="generate-prompt-btn"]').click();
+      await vi.waitFor(() => expect(prompt.value).toBe('Say hi to {person}'));
+      modules.textEditing.undo(prompt);
+
+      expect(prompt.value).toBe('Greet {who}');
+      expect(variable(tab, 'who', 'label').value).toBe('Person');
+    });
+
+    it('EditorTab: Then a generated description can be undone', async () => {
+      const tab = await openEditor();
+      const description = tab.q('[data-role="template-description"]');
+      const undoButton = tab.q('[data-role="undo-description-btn"]');
+      description.value = 'Mine';
+      chatReplies.push('Generated');
+
+      tab.q('[data-role="generate-description-btn"]').click();
+      await vi.waitFor(() => expect(description.value).toBe('Generated'));
+      undoButton.click();
+
+      expect(description.value).toBe('Mine');
+      expect(undoButton.classList.contains('hidden')).toBe(true);
+    });
+
+    it('EditorTab: Then the demo provider writes nothing into the template', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.SETTINGS]: { provider: 'mock' },
+      });
+      await loadModules();
+      const tab = await openEditor();
+
+      tab.q('[data-role="generate-description-btn"]').click();
+
+      await vi.waitFor(() =>
+        expect(document.getElementById('toastContainer').textContent).toContain(
+          'demo provider'
+        )
+      );
+      expect(tab.q('[data-role="template-description"]').value).toBe('');
+    });
+
+    it('EditorTab: Then it knows whether anything is unsaved', async () => {
+      const tab = await openEditor();
+      expect(tab.hasUnsavedChanges()).toBe(true);
+
+      submit(tab, 'template-form');
+      await vi.waitFor(() => expect(tab.hasUnsavedChanges()).toBe(false));
+
+      variable(tab, 'who', 'label').value = 'Somebody';
+      expect(tab.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('EditorTab: Then every field has an accessible name', async () => {
+      const tab = await openEditor();
+
+      tab.qa('input, textarea, select').forEach((field) => {
+        expect(accessibleName(field), field.outerHTML).toBeTruthy();
+      });
+    });
+  });
+
+  describe('EditorTab: When the steps of a workflow are edited', () => {
+    const names = (tab) =>
+      [...tab.qa('[data-field="name"]')].map(({ value }) => value);
+    const click = (tab, index, action) =>
+      [...tab.qa('.workflow-step')]
+        .at(index)
+        .querySelector(`[data-step-action="${action}"]`)
+        .click();
+
+    async function openEditor(steps = 1) {
+      const tab = await openTab({ type: 'workflow', mode: 'edit' });
+      await vi.waitFor(() => expect(tab.qa('.workflow-step')).toHaveLength(1));
+      for (let i = 1; i < steps; i++) {
+        tab.q('[data-role="add-step-btn"]').click();
+      }
+      return tab;
+    }
+
+    it('EditorTab: Then a step added after one was removed gets a key of its own', async () => {
+      const tab = await openEditor(3);
+      click(tab, 0, 'remove');
+
+      tab.q('[data-role="add-step-btn"]').click();
+
+      const keys = [...tab.qa('[data-field="outputKey"]')].map((f) => f.value);
+      expect(new Set(keys).size).toBe(3);
+    });
+
+    it('EditorTab: Then focus follows a step that is moved', async () => {
+      const tab = await openEditor(3);
+
+      click(tab, 0, 'down');
+      expect(names(tab)).toEqual(['Step 2', 'Step 1', 'Step 3']);
+      expect(document.activeElement.getAttribute('aria-label')).toBe(
+        'Move down: step 2'
+      );
+
+      // At the end of the list "down" is no longer there to hold focus.
+      click(tab, 1, 'down');
+      expect(document.activeElement.getAttribute('aria-label')).toBe(
+        'Move up: step 3'
+      );
+    });
+
+    it('EditorTab: Then it offers every template, whatever the panel shows', async () => {
+      await modules.templateManager.createTemplate({ name: 'A', prompt: 'x' });
+      await modules.templateManager.createTemplate({ name: 'B', prompt: 'y' });
+      const tab = await openEditor();
+
+      const typeField = tab.q('[data-field="type"]');
+      typeField.value = 'template';
+      typeField.dispatchEvent(new Event('change', { bubbles: true }));
+
+      expect(
+        [...tab.q('[data-field="templateId"]').options].map((o) => o.text)
+      ).toEqual(['Choose a template…', 'A', 'B']);
+    });
+
+    it('EditorTab: Then every field and button has an accessible name', async () => {
+      const tab = await openEditor(2);
+      const typeField = tab.q('[data-field="type"]');
+      typeField.value = 'agent';
+      typeField.dispatchEvent(new Event('change', { bubbles: true }));
+
+      tab
+        .qa('input:not([type="checkbox"]), textarea, select')
+        .forEach((field) => {
+          expect(accessibleName(field), field.outerHTML).toBeTruthy();
+        });
+      tab.qa('[data-step-action]').forEach((button) => {
+        expect(button.getAttribute('aria-label')).toMatch(/step \d$/);
+      });
+    });
+  });
+
+  describe('EditorTab: When a workflow is put together', () => {
+    const step = (tab, index) => tab.qa('.workflow-step')[index];
+    const field = (tab, index, name) =>
+      step(tab, index).querySelector(`[data-field="${name}"]`);
+
+    function set(control, value) {
+      control.value = value;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    const insert = (tab, index, label) =>
+      [...step(tab, index).querySelectorAll('[data-insert]')]
+        .find(({ textContent }) => textContent.includes(label))
+        .click();
+
+    async function openEditor(steps = 2) {
+      const tab = await openTab({ type: 'workflow', mode: 'edit' });
+      await vi.waitFor(() => expect(tab.qa('.workflow-step')).toHaveLength(1));
+      for (let i = 1; i < steps; i++) {
+        tab.q('[data-role="add-step-btn"]').click();
+      }
+      tab.q('[data-role="workflow-name"]').value = 'Flow';
+      return tab;
+    }
+
+    it('EditorTab: Then an earlier result is inserted into a prompt without typing its name', async () => {
+      const tab = await openEditor();
+      set(field(tab, 1, 'prompt'), 'Improve: ');
+
+      insert(tab, 1, 'Step 1');
+
+      expect(field(tab, 1, 'prompt').value).toBe('Improve: {steps.step_1}');
+      expect(step(tab, 0).textContent).not.toContain('Result of');
+    });
+
+    it('EditorTab: Then it tells what a run will ask for', async () => {
+      const tab = await openEditor();
+
+      set(field(tab, 0, 'prompt'), 'About {topic}');
+
+      expect(tab.q('[data-role="workflow-inputs"]').textContent).toContain(
+        'Topic'
+      );
+    });
+
+    it('EditorTab: Then it warns of a result no earlier step has', async () => {
+      const tab = await openEditor();
+      set(field(tab, 1, 'prompt'), 'Improve: {steps.step_1}');
+      expect(tab.q('.field-warning')).toBeNull();
+
+      step(tab, 1).querySelector('[data-step-action="up"]').click();
+
+      expect(
+        step(tab, 0).querySelector('.field-warning').textContent
+      ).toContain('{steps.step_1}');
+    });
+
+    it('EditorTab: Then renaming a result takes the prompts using it along', async () => {
+      const tab = await openEditor();
+      set(field(tab, 1, 'prompt'), 'Improve: {steps.step_1}');
+
+      set(field(tab, 0, 'outputKey'), 'draft');
+
+      expect(field(tab, 1, 'prompt').value).toBe('Improve: {steps.draft}');
+    });
+
+    it('EditorTab: Then renaming a result to one already there mixes up no prompts', async () => {
+      const tab = await openEditor(3);
+      set(field(tab, 2, 'prompt'), '{steps.step_1} {steps.step_2}');
+
+      set(field(tab, 0, 'outputKey'), 'step_2');
+      set(field(tab, 0, 'outputKey'), 'draft');
+
+      expect(field(tab, 2, 'prompt').value).toBe(
+        '{steps.draft} {steps.step_2}'
+      );
+    });
+
+    it('EditorTab: Then a removed step comes back as it was', async () => {
+      const tab = await openEditor();
+      set(field(tab, 0, 'prompt'), 'Long and precious');
+      step(tab, 0).querySelector('[data-step-action="remove"]').click();
+      expect(tab.qa('.workflow-step')).toHaveLength(1);
+
+      document.activeElement.click();
+
+      expect(tab.qa('.workflow-step')).toHaveLength(2);
+      expect(field(tab, 0, 'prompt').value).toBe('Long and precious');
+    });
+
+    it('EditorTab: Then every problem is listed and leads to its step', async () => {
+      const tab = await openEditor();
+
+      submit(tab, 'workflow-form');
+
+      const summary = tab.q('[data-role="form-problems"]');
+      await vi.waitFor(() => expect(document.activeElement).toBe(summary));
+      const problems = [...summary.querySelectorAll('button')];
+      expect(problems.map(({ textContent }) => textContent)).toEqual([
+        'Step 1: write a prompt',
+        'Step 2: write a prompt',
+      ]);
+
+      problems[1].click();
+      expect(document.activeElement).toBe(field(tab, 1, 'prompt'));
+      expect(await modules.workflowManager.getAllWorkflows()).toHaveLength(0);
+    });
+
+    it('EditorTab: Then a step can be given a provider and model of its own', async () => {
+      const tab = await openEditor(1);
+      set(field(tab, 0, 'prompt'), 'Hello');
+      expect(field(tab, 0, 'model')).toBeNull();
+
+      set(field(tab, 0, 'provider'), 'claude');
+      field(tab, 0, 'model').value = 'claude-haiku-5-5';
+      submit(tab, 'workflow-form');
+
+      await vi.waitFor(async () => {
+        const [saved] = await modules.workflowManager.getAllWorkflows();
+        expect(saved?.steps[0]).toMatchObject({
+          provider: 'claude',
+          model: 'claude-haiku-5-5',
+        });
+      });
+    });
+
+    it('EditorTab: Then changing the provider drops the model of the one before', async () => {
+      const tab = await openEditor(1);
+      set(field(tab, 0, 'provider'), 'claude');
+      field(tab, 0, 'model').value = 'claude-haiku-5-5';
+
+      set(field(tab, 0, 'provider'), 'gemini');
+
+      expect(field(tab, 0, 'model').value).toBe('');
+    });
+
+    it('EditorTab: Then "Save and run" opens a run of what was saved', async () => {
+      const onOpen = vi.fn();
+      const tab = await openTab({ type: 'workflow', mode: 'edit', onOpen });
+      await vi.waitFor(() => expect(tab.qa('.workflow-step')).toHaveLength(1));
+      tab.q('[data-role="workflow-name"]').value = 'Flow';
+      set(field(tab, 0, 'prompt'), 'Hello');
+
+      tab
+        .q('[data-role="workflow-form"]')
+        .requestSubmit(tab.q('[data-role="save-run-btn"]'));
+
+      await vi.waitFor(() => expect(onOpen).toHaveBeenCalledOnce());
+      const [saved] = await modules.workflowManager.getAllWorkflows();
+      expect(onOpen).toHaveBeenCalledWith('workflow', 'run', saved.id);
+    });
+
+    it('EditorTab: Then a finished run shows in full what each step wrote', async () => {
+      const long = `${'word '.repeat(60)}<b>end</b>`;
+      const workflow = await modules.workflowManager.createWorkflow({
+        name: 'Flow',
+        steps: [
+          promptStep({ prompt: 'one' }),
+          promptStep({ name: 'Two', outputKey: 'two', prompt: '{previous}' }),
+        ],
+      });
+      chatReplies.push(long, 'final');
+      const tab = await openTab({
+        type: 'workflow',
+        mode: 'run',
+        id: workflow.id,
+      });
+
+      submit(tab, 'run-form');
+
+      await vi.waitFor(() =>
+        expect(tab.q('[data-role="run-result-content"]').textContent).toBe(
+          'final'
+        )
+      );
+      const outputs = [...tab.qa('.run-step-output .result-content')];
+      expect(outputs.map(({ textContent }) => textContent)).toEqual([long]);
+    });
+  });
+
+  describe('EditorTab: When a chat goes on', () => {
+    it('EditorTab: Then messages already there are left in place', async () => {
+      chatReplies.push('first', 'second');
+      const tab = await openTab({
+        type: 'chat',
+        mode: null,
+        prefillInputs: 'hello',
+      });
+      await vi.waitFor(() => expect(tab.qa('.chat-message')).toHaveLength(2));
+      const [earlier] = tab.qa('.chat-message');
+
+      tab.q('[data-role="chat-input"]').value = 'and?';
+      submit(tab, 'chat-form');
+      await vi.waitFor(() => expect(tab.qa('.chat-message')).toHaveLength(4));
+
+      // The same node, so a screen reader hears only what is new.
+      expect(tab.qa('.chat-message')[0]).toBe(earlier);
     });
   });
 });

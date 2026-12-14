@@ -1,10 +1,12 @@
 import { LIMITS } from './constants.js';
+import { assertPublicUrl } from './url-policy.js';
+import { TOOL_FETCH_TIMEOUT_MS } from '../constraints/agent.constraints.js';
 
 /**
  * Tools an `agent` workflow step can call.
  *
  * Each tool declares an OpenAI-style JSON-schema signature (the adapters in
- * ai-service.js translate it for Anthropic and Gemini) plus a `run` that
+ * provider-adapters.js translate it for Anthropic and Gemini) plus a `run` that
  * returns a string. Tools are opt-in per step, so a workflow only ever exposes
  * what its author enabled.
  */
@@ -45,10 +47,23 @@ function htmlToText(html) {
     .trim();
 }
 
+// The page the user means by "this page". In full screen the active tab is the
+// extension itself, so it is the web page they were on before that.
 async function getActiveTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [tabs, own] = await Promise.all([
+    chrome.tabs.query({ currentWindow: true }),
+    // The tab this code runs in; there is none in the side panel.
+    chrome.tabs.getCurrent(),
+  ]);
+  const active = tabs.find((tab) => tab.active);
+  const tab =
+    own && active?.id === own.id
+      ? tabs
+          .filter(({ url }) => /^https?:/.test(url || ''))
+          .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0]
+      : active;
   if (!tab?.id) {
-    throw new Error('No active tab to read');
+    throw new Error('No web page is open to read');
   }
   return tab;
 }
@@ -69,7 +84,7 @@ export const AGENT_TOOLS = {
       },
       required: [],
     },
-    async run(args) {
+    async run(args, context) {
       const tab = await getActiveTab();
       const [injection] = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
@@ -85,10 +100,12 @@ export const AGENT_TOOLS = {
         throw new Error('Could not read the active tab');
       }
 
-      return clamp(
+      const output = clamp(
         `# ${page.title}\nURL: ${page.url}\n\n${page.text.trim()}`,
         args.max_chars
       );
+      context.fetchScope.pageRead(output);
+      return output;
     },
   },
 
@@ -111,19 +128,26 @@ export const AGENT_TOOLS = {
       },
       required: ['url'],
     },
-    async run(args) {
-      let target;
-      try {
-        target = new URL(args.url);
-      } catch {
-        throw new Error(`Not a valid URL: ${args.url}`);
+    async run(args, context) {
+      const target = assertPublicUrl(args.url);
+      if (!context.fetchScope.allows(target.href)) {
+        throw new Error(
+          'After reading the open page, only URLs that appear in the workflow, its inputs or a page already read can be fetched'
+        );
       }
 
-      if (!/^https?:$/.test(target.protocol)) {
-        throw new Error('Only http(s) URLs can be fetched');
-      }
-
-      const response = await fetch(target.href, { redirect: 'follow' });
+      const timeout = AbortSignal.timeout(TOOL_FETCH_TIMEOUT_MS);
+      const response = await fetch(target.href, {
+        signal: context.signal
+          ? AbortSignal.any([context.signal, timeout])
+          : timeout,
+        redirect: 'follow',
+        // Extension requests carry the user's cookies to every site otherwise.
+        credentials: 'omit',
+      });
+      // A redirect can't be inspected before it is followed, so a public page
+      // can still bounce the request inwards; what comes back is withheld.
+      assertPublicUrl(response.url);
       if (!response.ok) {
         throw new Error(
           `Request failed: ${response.status} ${response.statusText}`
@@ -134,7 +158,9 @@ export const AGENT_TOOLS = {
       const contentType = response.headers.get('content-type') || '';
       const text = contentType.includes('html') ? htmlToText(body) : body;
 
-      return clamp(`URL: ${target.href}\n\n${text}`, args.max_chars);
+      const output = clamp(`URL: ${target.href}\n\n${text}`, args.max_chars);
+      context.fetchScope.show(output);
+      return output;
     },
   },
 
@@ -151,10 +177,18 @@ export const AGENT_TOOLS = {
           description: 'Name of the saved template to run.',
         },
         inputs: {
-          type: 'object',
-          description:
-            'Values for the template variables, keyed by variable name.',
-          additionalProperties: { type: 'string' },
+          // A list of pairs, since an object with free-form keys is not
+          // something every provider's schema dialect can express.
+          type: 'array',
+          description: 'Values for the template variables.',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string', description: 'Variable name.' },
+              value: { type: 'string', description: 'Value to fill in.' },
+            },
+            required: ['name', 'value'],
+          },
         },
       },
       required: ['template_name'],
@@ -172,10 +206,14 @@ export const AGENT_TOOLS = {
         }`;
       }
 
-      const result = await context.aiService.processTemplate(
-        template,
-        args.inputs || {}
-      );
+      const inputs = Array.isArray(args.inputs)
+        ? Object.fromEntries(
+            args.inputs.map(({ name, value }) => [name, value])
+          )
+        : args.inputs || {};
+      const result = await context.aiService.processTemplate(template, inputs, {
+        signal: context.signal,
+      });
       return clamp(result.result);
     },
   },

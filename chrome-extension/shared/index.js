@@ -15,8 +15,16 @@ export {
 } from './helpers.js';
 export {
   EVENTS,
+  HISTORY_STATUS,
+  STORAGE_KEYS,
   WORKFLOW_STEP_TYPES,
   EXTENSION_VERSION,
   EMPTY_API_KEYS,
 } from './constants.js';
 export { AI_PROVIDERS, normalizeProviderId } from './providers.js';
+export {
+  needsMoreThanSelection,
+  selectionInputs,
+  templateForSelection,
+} from './selection-run.js';
+export { onRunRequested, requestRun } from './run-request.js';

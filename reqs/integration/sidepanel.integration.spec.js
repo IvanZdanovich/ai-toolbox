@@ -18,6 +18,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import {
+  chromeMock,
   installChromeMock,
   uninstallChromeMock,
   testUtils,
@@ -45,8 +46,16 @@ function mountPage() {
 async function bootSidePanel() {
   mountPage();
   vi.resetModules();
+  const listen = vi.spyOn(document, 'addEventListener');
   await import(SIDEPANEL);
+  const [, boot] = listen.mock.calls.find(
+    ([type]) => type === 'DOMContentLoaded'
+  );
+  listen.mockRestore();
   document.dispatchEvent(new Event('DOMContentLoaded'));
+  // The document outlives the case; left listening, this module would boot a
+  // second panel into the next one's page.
+  document.removeEventListener('DOMContentLoaded', boot);
   await vi.waitFor(() => {
     expect(window.aiToolboxSidePanel).toBeDefined();
   });
@@ -242,6 +251,298 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       const reopened = await bootSidePanel();
 
       expect(reopened.currentSection).toBe('workflows');
+    });
+  });
+
+  describe('Sidepanel: When editors are open beside the lists', () => {
+    const inTabOrder = (row) =>
+      [...document.querySelectorAll(`${row} [role="tab"]`)].filter(
+        (tab) => tab.tabIndex === 0
+      );
+    const editors = () => [...document.querySelectorAll('.nav-tab-editor')];
+
+    async function openEditor() {
+      const app = await bootSidePanel();
+      document.getElementById('createTemplateBtn').click();
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-role="template-name"]')
+        ).not.toBeNull()
+      );
+      await testUtils.waitFor(0);
+      return app;
+    }
+
+    it('Sidepanel: Then each row of tabs can be reached with Tab', async () => {
+      await openEditor();
+
+      expect(inTabOrder('.nav-tabs')).toHaveLength(1);
+      expect(inTabOrder('#editorTabsRow')).toHaveLength(1);
+
+      document.getElementById('tab-history').click();
+      expect(inTabOrder('.nav-tabs')).toEqual([
+        document.getElementById('tab-history'),
+      ]);
+      expect(inTabOrder('#editorTabsRow')).toHaveLength(1);
+    });
+
+    it('Sidepanel: Then closing one with unsaved changes asks first', async () => {
+      await openEditor();
+      document.querySelector('[data-role="template-name"]').value = 'Half done';
+
+      editors()[0].querySelector('.nav-tab-close').click();
+      expect(document.querySelector('.modal-title').textContent).toBe(
+        'Discard unsaved changes?'
+      );
+      document.querySelector('.cancel-btn').click();
+      await testUtils.waitFor(0);
+      expect(editors()).toHaveLength(1);
+
+      editors()[0].querySelector('.nav-tab-close').click();
+      [...document.querySelectorAll('.confirm-btn')].at(-1).click();
+      await vi.waitFor(() => expect(editors()).toHaveLength(0));
+    });
+
+    it('Sidepanel: Then one nobody typed in closes without asking', async () => {
+      const app = await openEditor();
+
+      editors()[0].querySelector('.nav-tab-close').click();
+
+      await vi.waitFor(() => expect(editors()).toHaveLength(0));
+      expect(document.querySelector('.modal-overlay')).toBeNull();
+      expect(app.currentSection).toBe('templates');
+    });
+  });
+
+  describe('Sidepanel: When a list is narrowed by a search', () => {
+    async function searchTemplates(text) {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.TEMPLATES]: [
+          fixtures.templates.email,
+          fixtures.templates.codeDoc,
+        ],
+        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+        [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
+      });
+      await bootSidePanel();
+      const input = document.getElementById('templateSearch');
+      await vi.waitFor(() => {
+        input.value = text;
+        input.dispatchEvent(new Event('input'));
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+      });
+      await testUtils.waitFor(350);
+    }
+    const cards = () => document.getElementById('templatesList').children;
+
+    it('Sidepanel: Then a change made elsewhere leaves it narrowed', async () => {
+      await searchTemplates('email');
+      expect(cards()).toHaveLength(1);
+
+      const { email, codeDoc } = fixtures.templates;
+      const changed = [{ ...email, name: 'Email, renamed' }, codeDoc];
+      await chromeMock.storage.sync.set({ [STORAGE_KEYS.TEMPLATES]: changed });
+      chromeMock.storage.onChanged._trigger(
+        { [STORAGE_KEYS.TEMPLATES]: { newValue: changed } },
+        'sync'
+      );
+
+      await vi.waitFor(() =>
+        expect(cards()[0].textContent).toContain('renamed')
+      );
+      expect(cards()).toHaveLength(1);
+    });
+
+    it('Sidepanel: Then finding nothing is not taken for having nothing', async () => {
+      await searchTemplates('zebra');
+
+      const noMatches = document.getElementById('templatesNoMatches');
+      expect(noMatches.classList.contains('hidden')).toBe(false);
+      expect(noMatches.textContent).toContain('“zebra”');
+      expect(
+        document.getElementById('templatesEmpty').classList.contains('hidden')
+      ).toBe(true);
+    });
+  });
+
+  describe('Sidepanel: When a change arrives from elsewhere', () => {
+    it('Sidepanel: Then the lists it does not touch keep their elements and focus', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.TEMPLATES]: [
+          fixtures.templates.email,
+          fixtures.templates.codeDoc,
+        ],
+        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+        [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
+      });
+      const app = await bootSidePanel();
+      await vi.waitFor(() => expect(app.templates).toHaveLength(2));
+      await testUtils.waitFor(10);
+      const card = document.getElementById('templatesList').children[1];
+      const edit = card.querySelector('[data-action="edit"]');
+      edit.focus();
+
+      chromeMock.storage.onChanged._trigger({ history: {} }, 'local');
+      await testUtils.waitFor(200);
+      expect(document.getElementById('templatesList').children[1]).toBe(card);
+
+      // And one that does keeps focus on the same button of the same card.
+      const changed = [
+        { ...fixtures.templates.email, name: 'Renamed' },
+        fixtures.templates.codeDoc,
+      ];
+      await chromeMock.storage.sync.set({ [STORAGE_KEYS.TEMPLATES]: changed });
+      chromeMock.storage.onChanged._trigger({ templates: {} }, 'sync');
+      await vi.waitFor(() =>
+        expect(document.getElementById('templatesList').textContent).toContain(
+          'Renamed'
+        )
+      );
+      expect(document.activeElement.getAttribute('aria-label')).toBe(
+        'Edit template Code Documentation'
+      );
+    });
+  });
+
+  describe('Sidepanel: When a run is started from outside a form', () => {
+    const workflow = {
+      id: 'w1',
+      name: 'Flow',
+      description: '',
+      createdAt: new Date(0).toISOString(),
+      steps: [
+        {
+          id: 's1',
+          name: 'Draft',
+          type: 'prompt',
+          outputKey: 'draft',
+          prompt: 'On {topic}',
+        },
+      ],
+    };
+
+    it('Sidepanel: Then “Rerun” opens a workflow too, filled in as it was', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.WORKFLOWS]: [workflow],
+        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+        [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
+      });
+      testUtils.setStorageState(
+        {
+          [STORAGE_KEYS.HISTORY]: [
+            {
+              id: 'h1',
+              templateId: 'w1',
+              templateName: 'Flow (workflow)',
+              inputs: { topic: 'otters' },
+              result: 'x',
+              status: 'completed',
+              timestamp: new Date().toISOString(),
+            },
+            {
+              id: 'h2',
+              templateId: 'gone',
+              templateName: 'Old one',
+              inputs: {},
+              result: 'x',
+              status: 'completed',
+              timestamp: new Date(0).toISOString(),
+            },
+          ],
+        },
+        'local'
+      );
+      await bootSidePanel();
+      await testUtils.waitFor(10);
+      const [flow, gone] = document.querySelectorAll('[data-action="rerun"]');
+
+      flow.click();
+      await vi.waitFor(() =>
+        expect(document.querySelector('[name="topic"]')?.value).toBe('otters')
+      );
+
+      gone.click();
+      await vi.waitFor(() =>
+        expect(document.getElementById('toastContainer').textContent).toContain(
+          'has been deleted'
+        )
+      );
+    });
+
+    it('Sidepanel: Then a template picked by right-click opens with the selection in it', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.TEMPLATES]: [fixtures.templates.email],
+        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+        [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
+      });
+      await chromeMock.storage.session.set({
+        run_request: {
+          templateId: fixtures.templates.email.id,
+          selectedText: 'Dear Ada',
+          windowId: 1,
+        },
+      });
+
+      await bootSidePanel();
+
+      await vi.waitFor(() =>
+        expect(document.querySelector('[name="email_content"]')?.value).toBe(
+          'Dear Ada'
+        )
+      );
+      expect(testUtils.getStorageState('session')).toEqual({});
+    });
+  });
+
+  describe('Sidepanel: When it is opened in full screen', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '', '/');
+    });
+
+    it('Sidepanel: Then it goes on with the editor that was open', async () => {
+      const app = await bootSidePanel();
+      const [template] = app.templates;
+      app.editorTabs.add('template', 'run', template.id);
+      const create = vi.spyOn(chrome.tabs, 'create');
+
+      document.getElementById('expandBtn').click();
+
+      const { search } = new URL(create.mock.calls[0][0].url);
+      window.history.replaceState(null, '', `/${search}`);
+      const fullScreen = await bootSidePanel();
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('.editor-tab-section.active .editor-tab-title')
+            .textContent
+        ).toBe(`Run: ${template.name}`)
+      );
+      expect(fullScreen.editorTabs).toBeDefined();
+      expect(
+        document.getElementById('expandBtn').classList.contains('hidden')
+      ).toBe(true);
+    });
+
+    it('Sidepanel: Then Settings opens beside what is open, not in its place', async () => {
+      const app = await bootSidePanel();
+      app.editorTabs.add('template', 'edit');
+      const create = vi.spyOn(chromeMock.tabs, 'create');
+
+      document.getElementById('settingsBtn').click();
+
+      expect(create.mock.calls[0][0].url).toMatch(/settings\.html\?view=tab$/);
+      expect(document.querySelector('.editor-tab-section')).not.toBeNull();
+    });
+
+    it('Sidepanel: Then an address naming nothing known opens no editor', async () => {
+      window.history.replaceState(
+        null,
+        '',
+        '/?view=fullscreen&type=script&mode=edit&id=x'
+      );
+
+      await bootSidePanel();
+
+      expect(document.querySelector('.editor-tab-section')).toBeNull();
     });
   });
 });

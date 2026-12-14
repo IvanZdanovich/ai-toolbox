@@ -23,7 +23,7 @@ export const templates = {
 
 export const templateEditor = {
   createTitle: 'Create Template',
-  editTitle: 'Edit Template',
+  editTitlePrefix: 'Edit: ',
   save: 'Save Template',
 };
 

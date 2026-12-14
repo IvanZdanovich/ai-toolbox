@@ -1,22 +1,36 @@
-import workflowManager, {
-  extractWorkflowVariables,
-} from '../../workflow-manager.js';
-import agentRuntime from '../../agent-runtime.js';
-import historyManager from '../../history-manager.js';
+import workflowManager from '../../workflow-manager.js';
 import {
-  copyToClipboard,
-  sanitizeText,
-  truncateText,
-  variableLabel,
-  variablePlaceholder,
-} from '../../helpers.js';
-import { HISTORY_STATUS, RUN_STATUS } from '../../constants.js';
+  describeWorkflowInputs,
+  normalizeStep,
+} from '../../workflow-schema.js';
+import templateManager from '../../template-manager.js';
+import agentRuntime from '../../agent-runtime.js';
+import { copyToClipboard, sanitizeText } from '../../helpers.js';
+import { EVENTS, HISTORY_STATUS } from '../../constants.js';
+import {
+  loadHistories,
+  saveHistories,
+  textToolsHTML,
+} from '../text-editing.js';
 import Toast from '../toast.js';
+import { formatSeconds } from './run-timeline.js';
 
 export function workflowRunHTML() {
   return `
     <form data-role="run-form">
+      <p data-role="run-description" class="form-help run-description"></p>
       <div data-role="run-inputs" class="execute-inputs"></div>
+
+      <div class="editor-actions">
+        <button type="button" class="btn btn-danger hidden" data-role="run-stop-btn">Stop</button>
+        <button type="button" class="btn btn-primary hidden" data-role="run-continue-btn"></button>
+        <button type="submit" class="btn btn-primary" data-role="run-start-btn">Run Workflow</button>
+      </div>
+      <p data-role="run-continue-note" class="form-help hidden"></p>
+
+      <div data-role="run-error" class="execute-error hidden" role="alert">
+        <p class="error-message"></p>
+      </div>
 
       <!-- Steps land one at a time over a long run; polite queues them behind
            whatever the user is reading instead of interrupting per step. -->
@@ -30,17 +44,21 @@ export function workflowRunHTML() {
         <div data-role="run-result-content" class="result-content"></div>
         <div data-role="run-result-meta" class="result-meta"></div>
       </div>
-
-      <div data-role="run-error" class="execute-error hidden" role="alert">
-        <p class="error-message"></p>
-      </div>
-
-      <div class="editor-actions">
-        <button type="button" class="btn btn-danger hidden" data-role="run-stop-btn">Stop</button>
-        <button type="submit" class="btn btn-primary" data-role="run-start-btn">Run Workflow</button>
-      </div>
     </form>
   `;
+}
+
+function finishedStepsUnchanged(resume, workflow) {
+  const shape = (step, index) =>
+    step && JSON.stringify(normalizeStep(step, index));
+  return (
+    workflow.steps.length > resume.steps.length &&
+    resume.steps.every(
+      (_, index) =>
+        shape(workflow.steps[index], index) ===
+        shape(resume.workflow.steps[index], index)
+    )
+  );
 }
 
 export const workflowRunMethods = {
@@ -55,32 +73,33 @@ export const workflowRunMethods = {
       return;
     }
 
-    this.setTitle(`Run: ${this.currentWorkflow.name}`);
-
-    const variables = extractWorkflowVariables(this.currentWorkflow);
-    const inputsContainer = this.q('[data-role="run-inputs"]');
-    inputsContainer.innerHTML =
-      variables.length > 0
-        ? variables
-            .map(
-              (variable) => `
-        <div class="form-group">
-          <label class="form-label" for="${this.uid}-in-${sanitizeText(variable)}">${sanitizeText(variableLabel(variable))}</label>
-          <textarea name="${sanitizeText(variable)}"
-            class="form-textarea" rows="2"
-            id="${this.uid}-in-${sanitizeText(variable)}"
-            placeholder="${sanitizeText(variablePlaceholder(variable))}"></textarea>
-        </div>`
-            )
-            .join('')
-        : '<p>This workflow takes no inputs — just run it.</p>';
-
+    this.offerEdit();
+    await this.showRunWorkflow(this.prefillInputs);
     this.resetRunUi(this.currentWorkflow);
+
+    // Edited meanwhile, most likely to mend the step that failed.
+    this.stopFollowing = workflowManager.on(
+      EVENTS.WORKFLOW_UPDATED,
+      (workflow) => {
+        if (workflow.id === this.id) {
+          this.followWorkflow(workflow);
+        }
+      }
+    );
 
     this.q('[data-role="run-form"]').addEventListener('submit', (e) => {
       e.preventDefault();
       this.runWorkflow();
     });
+
+    this.q('[data-role="run-continue-btn"]').addEventListener('click', () =>
+      this.runWorkflow(this.resume)
+    );
+
+    // Whether there is anything to continue depends on what is typed here.
+    this.q('[data-role="run-inputs"]').addEventListener('input', () =>
+      this.showRunButtons()
+    );
 
     this.q('[data-role="run-stop-btn"]').addEventListener('click', () => {
       this.runController?.abort();
@@ -97,91 +116,156 @@ export const workflowRunMethods = {
     );
   },
 
-  resetRunUi(workflow) {
-    const timeline = this.q('[data-role="run-timeline"]');
-    timeline.classList.remove('hidden');
-    timeline.innerHTML = workflow.steps
-      .map(
-        (step) => `
-      <div class="run-step" data-step-id="${step.id}">
-        <span class="run-step-status" data-status="${RUN_STATUS.PENDING}">○</span>
-        <div class="run-step-body">
-          <span class="run-step-name">${sanitizeText(step.name)}</span>
-          <span class="run-step-detail"></span>
-        </div>
-      </div>`
-      )
-      .join('');
-
-    this.q('[data-role="run-result"]').classList.add('hidden');
-    this.q('[data-role="run-error"]').classList.add('hidden');
-    this.q('[data-role="run-stop-btn"]').classList.add('hidden');
-    this.q('[data-role="chat-section"]').classList.add('hidden');
-
-    const startBtn = this.q('[data-role="run-start-btn"]');
-    startBtn.disabled = false;
-    startBtn.textContent = 'Run Workflow';
-  },
-
-  updateRunStep(stepId, status, detail) {
-    const element = this.q(
-      `[data-role="run-timeline"] .run-step[data-step-id="${stepId}"]`
+  // The workflow's name, description and one field per input, filled from
+  // `values`.
+  async showRunWorkflow(values) {
+    const workflow = this.currentWorkflow;
+    const fields = describeWorkflowInputs(
+      workflow,
+      await templateManager.getAllTemplates()
     );
-    if (!element) {
+    if (!this.root) {
       return;
     }
 
-    const icons = {
-      [RUN_STATUS.PENDING]: '○',
-      [RUN_STATUS.RUNNING]: '◐',
-      [RUN_STATUS.COMPLETED]: '●',
-      [RUN_STATUS.FAILED]: '✕',
-    };
+    this.setTitle(`Run: ${workflow.name}`);
+    this.q('[data-role="run-description"]').textContent =
+      workflow.description || '';
+    const container = this.q('[data-role="run-inputs"]');
+    const histories = new Map();
+    saveHistories(container, histories, ({ name }) => name);
+    container.innerHTML =
+      fields.length > 0
+        ? fields
+            .map((field) => {
+              const name = sanitizeText(field.name);
+              const value = values?.[field.name] ?? field.defaultValue;
+              return `
+        <div class="form-group">
+          <label class="form-label" for="${this.uid}-in-${name}">${sanitizeText(field.label)}</label>
+          <textarea name="${name}"
+            class="form-textarea" rows="2"
+            id="${this.uid}-in-${name}"
+            placeholder="${sanitizeText(field.placeholder)}">${sanitizeText(String(value))}</textarea>
+          ${textToolsHTML(field.label)}
+        </div>`;
+            })
+            .join('')
+        : '<p>This workflow takes no inputs — just run it.</p>';
+    loadHistories(container, histories, ({ name }) => name);
+  },
 
-    const statusEl = element.querySelector('.run-step-status');
-    statusEl.dataset.status = status;
-    statusEl.textContent = icons[status] || '○';
+  // A run under way finishes with the workflow it was started with.
+  async followWorkflow(workflow) {
+    if (this.runController) {
+      this.changedWorkflow = workflow;
+      return;
+    }
 
-    if (detail !== undefined) {
-      element.querySelector('.run-step-detail').textContent = detail;
+    this.currentWorkflow = workflow;
+    await this.showRunWorkflow(this.readRunInputs());
+    if (!this.root) {
+      return;
+    }
+
+    if (this.resume && !finishedStepsUnchanged(this.resume, workflow)) {
+      this.resume = null;
+    }
+    // A result already there is still the result of that run.
+    if (this.q('[data-role="run-result"]').classList.contains('hidden')) {
+      this.resetRunUi(workflow, this.resume?.steps);
+    }
+    this.showRunButtons();
+  },
+
+  readRunInputs() {
+    return Object.fromEntries(
+      new FormData(this.q('[data-role="run-form"]')).entries()
+    );
+  },
+
+  // What an interrupted run needs to go on later, or null if nothing was
+  // finished and it might as well start again.
+  async keepForContinuing(workflow, inputs, resume) {
+    if (!resume?.steps.length) {
+      return null;
+    }
+    const used = describeWorkflowInputs(
+      { steps: workflow.steps.slice(0, resume.steps.length) },
+      await templateManager.getAllTemplates()
+    );
+    return { ...resume, workflow, inputs, usedInputs: used };
+  },
+
+  // Run; then Stop; then Restart, beside Continue if some steps were finished.
+  showRunButtons(running = Boolean(this.runController)) {
+    const startBtn = this.q('[data-role="run-start-btn"]');
+    const stopBtn = this.q('[data-role="run-stop-btn"]');
+    const continueBtn = this.q('[data-role="run-continue-btn"]');
+    const note = this.q('[data-role="run-continue-note"]');
+    const focused = document.activeElement;
+
+    const resume = running ? null : this.resume;
+    const inputs = this.readRunInputs();
+    const changed = resume?.usedInputs.find(
+      ({ name }) => inputs[name] !== resume.inputs[name]
+    );
+    const canContinue = Boolean(resume && !changed);
+
+    const idleLabel = this.hasRun ? 'Restart' : 'Run Workflow';
+    this.showRunning(
+      startBtn,
+      stopBtn,
+      running,
+      running ? 'Running…' : idleLabel
+    );
+    startBtn.classList.toggle('btn-primary', !canContinue);
+    startBtn.classList.toggle('btn-secondary', canContinue);
+    continueBtn.classList.toggle('hidden', !canContinue);
+
+    note.classList.toggle('hidden', !resume);
+    if (resume) {
+      const count = resume.steps.length;
+      continueBtn.textContent = `Continue from step ${count + 1}`;
+      note.textContent = changed
+        ? `“${changed.label}” is not what the finished steps were given, so the run has to start again.`
+        : `Continue keeps what ${count === 1 ? 'step 1' : `steps 1 to ${count}`} wrote. To change a step first, press Edit and save.`;
+    }
+
+    // Focus goes from a button that is now gone to the one in its place.
+    if (running && focused === continueBtn) {
+      stopBtn.focus();
+    } else if (canContinue && focused === stopBtn) {
+      continueBtn.focus();
     }
   },
 
-  async runWorkflow() {
+  // From the start, or going on from `resume`.
+  async runWorkflow(resume = null) {
     const workflow = this.currentWorkflow;
     if (!workflow || this.runController) {
       return;
     }
 
-    const inputs = Object.fromEntries(
-      new FormData(this.q('[data-role="run-form"]')).entries()
-    );
-
-    const startBtn = this.q('[data-role="run-start-btn"]');
-    const stopBtn = this.q('[data-role="run-stop-btn"]');
+    const inputs = this.readRunInputs();
     const errorEl = this.q('[data-role="run-error"]');
     const resultEl = this.q('[data-role="run-result"]');
 
-    this.resetRunUi(workflow);
-    startBtn.disabled = true;
-    startBtn.textContent = 'Running…';
-    stopBtn.classList.remove('hidden');
-    this.runController = new AbortController();
+    const controller = new AbortController();
+    this.runController = controller;
+    this.resume = null;
+    this.hasRun = true;
+    this.resetRunUi(workflow, resume?.steps);
+    this.showRunButtons();
 
     try {
       const run = await agentRuntime.runWorkflow(workflow, inputs, {
-        signal: this.runController.signal,
+        signal: controller.signal,
+        resume,
         onEvent: (event) => this.handleRunEvent(event),
       });
 
-      this.q('[data-role="run-result-content"]').textContent = run.output;
-      this.q('[data-role="run-result-meta"]').innerHTML = `
-        <span>Steps: ${run.steps.length}</span>
-        <span>Duration: ${Math.round(run.duration / 100) / 10}s</span>
-      `;
-      resultEl.classList.remove('hidden');
-
-      await historyManager.addHistoryEntry(
+      await this.recordRun(
         workflow.id,
         `${workflow.name} (workflow)`,
         inputs,
@@ -189,6 +273,16 @@ export const workflowRunMethods = {
         HISTORY_STATUS.COMPLETED,
         run.duration
       );
+      if (!this.root) {
+        return;
+      }
+
+      this.q('[data-role="run-result-content"]').textContent = run.output;
+      this.q('[data-role="run-result-meta"]').innerHTML = `
+        <span>Steps: ${run.steps.length}</span>
+        <span>Duration: ${formatSeconds(run.duration)}</span>
+      `;
+      resultEl.classList.remove('hidden');
 
       Toast.show('Workflow completed', 'success');
 
@@ -205,65 +299,40 @@ export const workflowRunMethods = {
         { role: 'assistant', content: run.output },
       ]);
     } catch (error) {
-      console.error('Workflow run failed:', error);
-      errorEl.querySelector('.error-message').textContent = error.message;
-      errorEl.classList.remove('hidden');
+      const stopped = controller.signal.aborted;
+      if (!stopped) {
+        console.error('Workflow run failed:', error);
+      }
+      this.resume = await this.keepForContinuing(
+        workflow,
+        inputs,
+        error.resume
+      );
 
-      await historyManager.addHistoryEntry(
+      await this.recordRun(
         workflow.id,
         `${workflow.name} (workflow)`,
         inputs,
         '',
-        HISTORY_STATUS.FAILED
+        stopped ? HISTORY_STATUS.CANCELLED : HISTORY_STATUS.FAILED
       );
+      if (!this.root) {
+        return;
+      }
+
+      errorEl.querySelector('.error-message').textContent = stopped
+        ? 'Run stopped.'
+        : error.message;
+      errorEl.classList.remove('hidden');
     } finally {
       this.runController = null;
-      stopBtn.classList.add('hidden');
-      startBtn.disabled = false;
-      startBtn.textContent = 'Run Workflow';
-    }
-  },
-
-  handleRunEvent(event) {
-    switch (event.type) {
-      case 'step-start':
-        this.updateRunStep(event.step.id, RUN_STATUS.RUNNING, 'working…');
-        break;
-      case 'step-complete':
-        this.updateRunStep(
-          event.step.id,
-          RUN_STATUS.COMPLETED,
-          `${truncateText(event.result.output.replace(/\s+/g, ' '), 60) || 'done'}`
-        );
-        break;
-      case 'step-error':
-        this.updateRunStep(
-          event.step.id,
-          RUN_STATUS.FAILED,
-          event.result.error
-        );
-        break;
-      case 'agent-iteration':
-        this.updateRunStep(
-          event.step.id,
-          RUN_STATUS.RUNNING,
-          `thinking (${event.iteration}/${event.maxIterations})…`
-        );
-        break;
-      case 'tool-call':
-        this.updateRunStep(
-          event.step.id,
-          RUN_STATUS.RUNNING,
-          `calling ${event.tool}…`
-        );
-        break;
-      case 'tool-error':
-        this.updateRunStep(
-          event.step.id,
-          RUN_STATUS.RUNNING,
-          `${event.tool} failed: ${truncateText(event.error, 40)}`
-        );
-        break;
+      if (this.root) {
+        this.showRunButtons();
+        if (this.changedWorkflow) {
+          this.followWorkflow(this.changedWorkflow);
+          this.changedWorkflow = null;
+        }
+      }
     }
   },
 };

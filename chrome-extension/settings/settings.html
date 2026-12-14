@@ -13,13 +13,6 @@
   <body>
     <!-- SVG Icon Sprite -->
     <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
-      <!-- Settings Icon -->
-      <symbol id="icon-settings" viewBox="0 0 24 24">
-        <path
-          fill="currentColor"
-          d="M12 15.5A3.5 3.5 0 0 1 8.5 12A3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5a3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97c0-.33-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1c0 .33.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66Z"
-        />
-      </symbol>
       <!-- Coffee Icon -->
       <symbol id="icon-coffee" viewBox="0 0 24 24">
         <path
@@ -97,7 +90,11 @@
             <h2 class="section-title">AI Provider</h2>
             <div class="form-group">
               <label class="form-label" for="aiProvider">Provider</label>
-              <select id="aiProvider" class="form-input">
+              <select
+                id="aiProvider"
+                class="form-input"
+                aria-describedby="providerDescription"
+              >
                 <!-- Options will be populated dynamically -->
               </select>
               <div id="providerDescription" class="provider-description">
@@ -106,8 +103,8 @@
             </div>
 
             <div class="form-group" id="apiKeyGroup">
-              <label class="form-label" for="apiKey">
-                API Key
+              <div class="form-label-row">
+                <label class="form-label" for="apiKey">API Key</label>
                 <a
                   href="#"
                   id="apiKeyHelp"
@@ -116,22 +113,30 @@
                   rel="noopener noreferrer"
                   >Get API Key</a
                 >
-              </label>
+              </div>
               <div class="api-key-input-group">
                 <input
                   type="password"
                   id="apiKey"
                   class="form-input"
                   placeholder="Enter your API key..."
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-describedby="apiKeyNote"
                 />
                 <button
                   type="button"
                   class="btn btn-small btn-secondary"
-                  id="testConnectionBtn"
+                  id="showApiKeyBtn"
+                  aria-label="Show API key"
                 >
-                  <span class="btn-text">Test</span>
+                  Show
                 </button>
               </div>
+              <p class="form-help" id="apiKeyNote">
+                Sent only to this provider. Saved in your Chrome profile and, if
+                you sync it, on your other devices.
+              </p>
             </div>
 
             <div class="form-group hidden" id="baseUrlGroup">
@@ -141,8 +146,9 @@
                 id="baseUrl"
                 class="form-input"
                 placeholder="http://localhost:11434/v1"
+                aria-describedby="baseUrlHelp"
               />
-              <p class="form-help">
+              <p class="form-help" id="baseUrlHelp">
                 OpenAI-compatible base URL. Leave blank to use the provider's
                 default.
               </p>
@@ -151,15 +157,33 @@
             <div class="form-group" id="modelGroup">
               <label class="form-label" for="model">Model</label>
               <div class="api-key-input-group">
-                <input
-                  type="text"
-                  id="model"
-                  class="form-input"
-                  list="modelOptions"
-                  placeholder="Model id"
-                  autocomplete="off"
-                />
-                <datalist id="modelOptions"></datalist>
+                <div class="combo">
+                  <input
+                    type="text"
+                    id="model"
+                    class="form-input"
+                    placeholder="Model id"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded="false"
+                    aria-controls="model-list"
+                    aria-describedby="modelHelp"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <button
+                    type="button"
+                    class="combo-toggle"
+                    tabindex="-1"
+                    aria-label="Show models"
+                  ></button>
+                  <div
+                    class="combo-list hidden"
+                    id="model-list"
+                    role="listbox"
+                    aria-label="Models"
+                  ></div>
+                </div>
                 <button
                   type="button"
                   class="btn btn-small btn-secondary hidden"
@@ -169,12 +193,26 @@
                 </button>
               </div>
               <p class="form-help" id="modelHelp">
-                Pick a suggested model or type any id the provider supports.
+                Pick a model, or type any other id the provider supports.
               </p>
             </div>
 
-            <div id="connectionStatus" class="connection-status hidden">
-              <!-- Connection test results will appear here -->
+            <div class="form-group" id="connectionGroup">
+              <button
+                type="button"
+                class="btn btn-small btn-secondary"
+                id="testConnectionBtn"
+              >
+                Test connection
+              </button>
+              <!-- Always rendered: a live region has to be there before its
+                   text is, or the result of the test is never announced. -->
+              <div role="status">
+                <div
+                  id="connectionStatus"
+                  class="connection-status hidden"
+                ></div>
+              </div>
             </div>
           </section>
 
@@ -184,11 +222,11 @@
             <div class="form-group">
               <!-- Group caption, not a control label: a <label> with nothing
                    to point at is announced as an orphan. -->
-              <h3 class="form-label">Data Management</h3>
+              <h3 class="form-label">Templates and workflows</h3>
               <div
                 class="button-group"
                 role="group"
-                aria-label="Data management"
+                aria-label="Templates and workflows"
               >
                 <button
                   type="button"
@@ -216,19 +254,19 @@
                 class="hidden"
               />
               <p class="form-help">
-                Export your templates and history as a JSON file or import from
-                a backup.
+                Export saves them all to a file. Import adds what is in such a
+                file to what you have here. API keys are not included.
               </p>
             </div>
 
             <div class="form-group">
-              <h3 class="form-label">Chrome Storage Usage</h3>
+              <h3 class="form-label">Space used</h3>
               <div id="storageInfo" class="storage-info">
                 <!-- Storage usage information will appear here -->
               </div>
               <p class="form-help">
-                Chrome extensions have a 100KB sync storage limit across
-                devices.
+                Templates, workflows and settings sync across your devices, up
+                to 100KB. History stays on this device.
               </p>
             </div>
           </section>
@@ -306,7 +344,6 @@
     ></div>
 
     <!-- Scripts -->
-    <script type="module" src="../shared/components/toast.js"></script>
     <script type="module" src="settings.js"></script>
   </body>
 </html>

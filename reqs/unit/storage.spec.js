@@ -11,11 +11,13 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
+  chromeMock,
   installChromeMock,
   uninstallChromeMock,
   testUtils,
 } from '../support/chrome-api.mock.js';
 import { fixtures, factories } from '../unit-examples/test-data.examples.js';
+import { MAX_HISTORY_ENTRIES } from '../../chrome-extension/constraints/history.constraints.js';
 import { STORAGE_CHUNK_SIZE } from '../../chrome-extension/constraints/storage.constraints.js';
 
 describe('Storage: Given the storage service over a Chrome storage double', () => {
@@ -244,7 +246,7 @@ describe('Storage: Given the storage service over a Chrome storage double', () =
 
       // Then: Should have defaults for missing fields
       expect(retrieved.provider).toBe('claude');
-      expect(retrieved.theme).toBeDefined(); // From defaults
+      expect(retrieved.apiKeys).toBeDefined(); // From defaults
     });
 
     it('Storage: Then it returns defaults when no settings exist', async () => {
@@ -254,7 +256,6 @@ describe('Storage: Given the storage service over a Chrome storage double', () =
       // Then: Should return defaults
       expect(settings).toBeDefined();
       expect(settings.provider).toBe('mock');
-      expect(settings.theme).toBe('auto');
     });
   });
 
@@ -324,22 +325,183 @@ describe('Storage: Given the storage service over a Chrome storage double', () =
       expect(await storage.getTemplatesSeeded()).toBe(true);
     });
   });
+});
 
-  describe('Storage: When a persisted value is read back after a reload', () => {
-    it('Storage: Then it validates data persistence', async () => {
-      // Given: Stored data
-      await storage.setTemplates([fixtures.templates.email]);
-      await storage.setHistory([fixtures.history.successfulExecution]);
-      await storage.setSettings(fixtures.settings.default);
+describe('Storage: Given templates already saved in chunks', () => {
+  let storage;
+  const saved = [{ id: 'a', name: 'Keep me', prompt: 'x'.repeat(8000) }];
 
-      // When: Validating persistence
-      if (storage.validatePersistence) {
-        const validation = await storage.validatePersistence();
+  async function reopenStorage() {
+    vi.resetModules();
+    return (await import('../../chrome-extension/shared/storage.js')).default;
+  }
 
-        // Then: Should report validation results
-        expect(validation).toBeDefined();
-      }
+  beforeEach(async () => {
+    installChromeMock();
+    testUtils.resetStorage();
+    storage = await reopenStorage();
+    await storage.setTemplates(saved);
+  });
+
+  afterEach(() => {
+    uninstallChromeMock();
+    vi.restoreAllMocks();
+  });
+
+  it('Storage: Then a refused save leaves the previous templates readable', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const ok = await storage.setTemplates([
+      ...saved,
+      { id: 'b', name: 'Too big', prompt: 'y'.repeat(120000) },
+    ]);
+
+    expect(ok).toBe(false);
+    expect(await (await reopenStorage()).getTemplates()).toEqual(saved);
+  });
+
+  it.each([
+    ['Cyrillic', 'Привет '.repeat(2000)],
+    ['emoji', 'a' + '😀'.repeat(4000)],
+    ['quotes and newlines', '"\n\\'.repeat(3000)],
+    ['markup', '<b>'.repeat(3000)],
+    ['line separator', '\u2028'.repeat(3000)],
+  ])(
+    'Storage: Then it saves a long %s prompt within the item quota',
+    async (_kind, prompt) => {
+      const templates = [{ id: 'c', name: 'Long', prompt }];
+
+      expect(await storage.setTemplates(templates)).toBe(true);
+      expect(await (await reopenStorage()).getTemplates()).toEqual(templates);
+    }
+  );
+
+  it('Storage: Then a shorter chunked save leaves no chunk of the longer one', async () => {
+    await storage.setTemplates([{ id: 'd', prompt: 'z'.repeat(30000) }]);
+    await storage.setTemplates(saved);
+
+    const keys = Object.keys(testUtils.getStorageState());
+    expect(keys.filter((key) => /_chunk_\d+$/.test(key))).toHaveLength(2);
+    expect(await (await reopenStorage()).getTemplates()).toEqual(saved);
+  });
+
+  it('Storage: Then overlapping saves leave the last one whole', async () => {
+    const last = [{ id: 'f', prompt: 'l'.repeat(25000) }];
+
+    await Promise.all([
+      storage.setTemplates([{ id: 'e', prompt: 'e'.repeat(30000) }]),
+      storage.setTemplates(saved),
+      storage.setTemplates(last),
+    ]);
+
+    expect(await (await reopenStorage()).getTemplates()).toEqual(last);
+  });
+
+  it('Storage: Then settings too big for one item survive a reload', async () => {
+    const apiKeys = { openai: 'k'.repeat(9000) };
+
+    expect(await storage.setSettings({ provider: 'openai', apiKeys })).toBe(
+      true
+    );
+
+    const settings = await (await reopenStorage()).getSettings();
+    expect(settings.apiKeys.openai).toBe(apiKeys.openai);
+  });
+});
+
+describe('Storage: Given history kept on this device', () => {
+  const entry = (id, timestamp) => ({ id, timestamp, result: 'r' });
+  let storage;
+
+  async function openStorage() {
+    vi.resetModules();
+    return (await import('../../chrome-extension/shared/storage.js')).default;
+  }
+
+  beforeEach(async () => {
+    installChromeMock();
+    testUtils.resetStorage();
+    storage = await openStorage();
+  });
+
+  afterEach(() => {
+    uninstallChromeMock();
+    vi.restoreAllMocks();
+  });
+
+  it('Storage: Then a full history takes nothing from the synced quota', async () => {
+    const history = Array.from({ length: MAX_HISTORY_ENTRIES }, (_, i) => ({
+      ...entry(`h${i}`, '2026-01-01T00:00:00.000Z'),
+      result: 'word '.repeat(800),
+    }));
+
+    expect(await storage.setHistory(history)).toBe(true);
+
+    expect(testUtils.getStorageState('sync')).toEqual({});
+    expect(await (await openStorage()).getHistory()).toHaveLength(
+      MAX_HISTORY_ENTRIES
+    );
+  });
+
+  it('Storage: Then history synced by an earlier version is moved over, newest first', async () => {
+    const synced = JSON.stringify([
+      entry('new', '2026-03-01T00:00:00.000Z'),
+      entry('both', '2026-02-01T00:00:00.000Z'),
+    ]);
+    testUtils.setStorageState({
+      history_chunk_0: synced.slice(0, 40),
+      history_chunk_1: synced.slice(40),
+      history_chunks: 2,
     });
+    testUtils.setStorageState(
+      {
+        history: [
+          entry('both', '2026-02-01T00:00:00.000Z'),
+          entry('old', '2026-01-01T00:00:00.000Z'),
+        ],
+      },
+      'local'
+    );
+
+    const history = await storage.getHistory();
+
+    expect(history.map(({ id }) => id)).toEqual(['new', 'both', 'old']);
+    expect(testUtils.getStorageState('sync')).toEqual({});
+  });
+
+  it('Storage: Then synced history stays put when it cannot be copied', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(chromeMock.storage.local, 'set').mockRejectedValue(
+      new Error('disk full')
+    );
+    const history = [entry('only', '2026-03-01T00:00:00.000Z')];
+    testUtils.setStorageState({ history });
+
+    expect(await storage.getHistory()).toEqual(history);
+
+    expect(testUtils.getStorageState('sync')).toEqual({ history });
+  });
+
+  it('Storage: Then a listener hears about history but not about unrelated local keys', async () => {
+    const heard = vi.fn();
+    storage.onChanged(heard);
+
+    chromeMock.storage.onChanged._trigger({ last_active_section: {} }, 'local');
+    expect(heard).not.toHaveBeenCalled();
+
+    chromeMock.storage.onChanged._trigger({ history: {} }, 'local');
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
+  it('Storage: Then neither area is open to scripts running in web pages', async () => {
+    const sync = vi.spyOn(chromeMock.storage.sync, 'setAccessLevel');
+    const local = vi.spyOn(chromeMock.storage.local, 'setAccessLevel');
+
+    await openStorage();
+
+    const trusted = { accessLevel: 'TRUSTED_CONTEXTS' };
+    expect(sync).toHaveBeenCalledWith(trusted);
+    expect(local).toHaveBeenCalledWith(trusted);
   });
 });
 
@@ -352,11 +514,6 @@ describe('Storage: Given a Chrome storage layer that fails', () => {
   afterEach(() => {
     uninstallChromeMock();
     vi.clearAllMocks();
-  });
-
-  it('Storage: Then it handles storage quota exceeded', async () => {
-    // This would require mocking quota errors
-    // Storage should handle gracefully
   });
 
   it('Storage: Then it handles corrupted data', async () => {

@@ -2,7 +2,7 @@
  * Provider registry.
  *
  * Every provider declares which wire protocol it speaks (`kind`) plus the
- * endpoint/model metadata the UI needs. ai-service.js owns the three adapters
+ * endpoint/model metadata the UI needs. provider-adapters.js owns the three adapters
  * that translate the neutral message/tool shape into each protocol, so adding a
  * provider here is enough for it to work everywhere, agent tool-calling
  * included.
@@ -46,10 +46,10 @@ export const PROVIDERS = {
   [AI_PROVIDERS.MOCK]: {
     id: AI_PROVIDERS.MOCK,
     name: 'Mock AI (Demo)',
-    description: 'Simulated responses for testing and demos — no key required',
+    description:
+      'Made-up answers for trying things out. Choose another provider for real ones.',
     kind: PROVIDER_KIND.MOCK,
     requiresApiKey: false,
-    supportsTools: true,
     models: [],
     defaultModel: '',
   },
@@ -62,17 +62,21 @@ export const PROVIDERS = {
     baseUrl: 'https://api.openai.com/v1',
     requiresApiKey: true,
     apiKeyUrl: 'https://platform.openai.com/api-keys',
-    supportsTools: true,
     // GPT-5+ reject `max_tokens` and any temperature other than the default.
     maxTokensParam: 'max_completion_tokens',
     supportsTemperature: false,
+    // What these models ask for before they call tools over chat completions.
+    // The default is one that asks for nothing.
+    modelsWithoutTools: ['gpt-6.1-terra'],
+    modelsWithToolsOnlyUnreasoned: ['gpt-6-luna'],
     models: [
-      'gpt-6-astra',
+      'gpt-6.3-astra',
+      'gpt-6.2-sol',
+      'gpt-6.1-terra',
+      'gpt-6-luna',
       'gpt-5.6-sol',
       'gpt-5.6-terra',
       'gpt-5.6-luna',
-      'gpt-5.4-mini',
-      'gpt-5.4-nano',
     ],
     defaultModel: 'gpt-5.6-terra',
   },
@@ -80,35 +84,35 @@ export const PROVIDERS = {
   [AI_PROVIDERS.CLAUDE]: {
     id: AI_PROVIDERS.CLAUDE,
     name: 'Anthropic Claude',
-    description: 'Claude Opus 5, Sonnet 5, Fable 5 and Haiku 4.5',
+    description: 'Claude Opus 5.5, Sonnet 5.5, Fable 5.2 and Haiku 5.5',
     kind: PROVIDER_KIND.ANTHROPIC,
     baseUrl: 'https://api.anthropic.com/v1',
     apiVersion: '2023-06-01',
     requiresApiKey: true,
     apiKeyUrl: 'https://console.anthropic.com/settings/keys',
-    supportsTools: true,
     models: [
-      'claude-opus-5',
-      'claude-sonnet-5',
-      'claude-fable-5',
-      'claude-haiku-4-5',
+      'claude-opus-5-5',
+      'claude-sonnet-5-5',
+      'claude-fable-5-2',
+      'claude-haiku-5-5',
     ],
-    defaultModel: 'claude-sonnet-5',
+    defaultModel: 'claude-sonnet-5-5',
   },
 
   [AI_PROVIDERS.GEMINI]: {
     id: AI_PROVIDERS.GEMINI,
     name: 'Google Gemini',
-    description: 'Gemini 3.x — fast, multimodal, long context',
+    description: 'Gemini 4 and 3.x — fast, multimodal, long context',
     kind: PROVIDER_KIND.GEMINI,
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     requiresApiKey: true,
     apiKeyUrl: 'https://aistudio.google.com/app/apikey',
-    supportsTools: true,
     models: [
+      'gemini-4-carbon',
+      'gemini-4-neon',
+      'gemini-4-hydrogen',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
-      'gemini-3.5-flash',
       'gemini-3.5-flash-lite',
       'gemini-3.1-pro-preview',
     ],
@@ -123,27 +127,24 @@ export const PROVIDERS = {
     baseUrl: 'https://api.x.ai/v1',
     requiresApiKey: true,
     apiKeyUrl: 'https://console.x.ai/',
-    supportsTools: true,
-    models: ['grok-4.6', 'grok-4.3'],
-    defaultModel: 'grok-4.6',
+    models: ['grok-4.7', 'grok-4.6', 'grok-4.5', 'grok-4.3'],
+    defaultModel: 'grok-4.7',
   },
 
   [AI_PROVIDERS.MISTRAL]: {
     id: AI_PROVIDERS.MISTRAL,
     name: 'Mistral AI',
-    description: 'Mistral Medium/Large/Small and Codestral',
+    description: 'Mistral Large, Medium and Small',
     kind: PROVIDER_KIND.OPENAI,
     baseUrl: 'https://api.mistral.ai/v1',
     requiresApiKey: true,
     apiKeyUrl: 'https://console.mistral.ai/api-keys',
-    supportsTools: true,
     models: [
-      'mistral-medium-3-5-26-04',
-      'mistral-large-3-25-12',
-      'mistral-small-4-0-26-03',
-      'codestral-25-08',
+      'mistral-large-4-0',
+      'mistral-medium-latest',
+      'mistral-small-latest',
     ],
-    defaultModel: 'mistral-medium-3-5-26-04',
+    defaultModel: 'mistral-large-4-0',
   },
 
   [AI_PROVIDERS.DEEPSEEK]: {
@@ -154,29 +155,20 @@ export const PROVIDERS = {
     baseUrl: 'https://api.deepseek.com/v1',
     requiresApiKey: true,
     apiKeyUrl: 'https://platform.deepseek.com/api_keys',
-    supportsTools: true,
-    models: ['deepseek-flash'],
+    models: ['deepseek-flash', 'deepseek-v4-pro'],
     defaultModel: 'deepseek-flash',
   },
 
   [AI_PROVIDERS.GROQ]: {
     id: AI_PROVIDERS.GROQ,
     name: 'Groq',
-    description: 'Llama and GPT-OSS models at very high throughput',
+    description: 'GPT-OSS and Qwen models at very high throughput',
     kind: PROVIDER_KIND.OPENAI,
     baseUrl: 'https://api.groq.com/openai/v1',
     requiresApiKey: true,
     apiKeyUrl: 'https://console.groq.com/keys',
-    supportsTools: true,
-    models: [
-      'llama-3.3-70b-versatile',
-      'llama-3.1-8b-instant',
-      'openai/gpt-oss-120b',
-      'openai/gpt-oss-20b',
-      'groq/compound',
-      'groq/compound-mini',
-    ],
-    defaultModel: 'llama-3.3-70b-versatile',
+    models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'],
+    defaultModel: 'openai/gpt-oss-120b',
   },
 
   [AI_PROVIDERS.OPENROUTER]: {
@@ -187,16 +179,14 @@ export const PROVIDERS = {
     baseUrl: 'https://openrouter.ai/api/v1',
     requiresApiKey: true,
     apiKeyUrl: 'https://openrouter.ai/keys',
-    supportsTools: true,
     supportsModelListing: true,
     models: [
-      'anthropic/claude-sonnet-5',
-      'openai/gpt-6-astra',
-      'google/gemini-3.8-flash',
-      'deepseek/deepseek-flash',
+      'anthropic/claude-sonnet-5.5',
+      'openai/gpt-6.1-terra',
+      'google/gemini-4-carbon',
       'meta-llama/llama-3.3-70b-instruct',
     ],
-    defaultModel: 'anthropic/claude-sonnet-5',
+    defaultModel: 'anthropic/claude-sonnet-5.5',
   },
 
   [AI_PROVIDERS.OLLAMA]: {
@@ -209,7 +199,6 @@ export const PROVIDERS = {
     local: true,
     requiresApiKey: false,
     configurableBaseUrl: true,
-    supportsTools: true,
     supportsModelListing: true,
     setupUrl: 'https://docs.ollama.com/api/openai-compatibility',
     models: [],
@@ -225,7 +214,6 @@ export const PROVIDERS = {
     local: true,
     requiresApiKey: false,
     configurableBaseUrl: true,
-    supportsTools: true,
     supportsModelListing: true,
     setupUrl:
       'https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md',
@@ -242,7 +230,6 @@ export const PROVIDERS = {
     local: true,
     requiresApiKey: false,
     configurableBaseUrl: true,
-    supportsTools: true,
     supportsModelListing: true,
     setupUrl: 'https://lmstudio.ai/docs/app/api/endpoints/openai',
     models: [],
@@ -257,7 +244,6 @@ export const PROVIDERS = {
     baseUrl: '',
     requiresApiKey: false,
     configurableBaseUrl: true,
-    supportsTools: true,
     supportsModelListing: true,
     models: [],
     defaultModel: '',

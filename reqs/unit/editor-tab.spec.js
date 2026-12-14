@@ -15,12 +15,14 @@ import { fixtures } from '../unit-examples/test-data.examples.js';
 
 const mockTemplateManager = {
   getTemplate: vi.fn(),
+  getAllTemplates: vi.fn(async () => []),
   duplicateTemplate: vi.fn(),
   updateTemplate: vi.fn(),
   createTemplate: vi.fn(),
 };
 
 const mockWorkflowManager = {
+  on: vi.fn(),
   getWorkflow: vi.fn(),
   duplicateWorkflow: vi.fn(),
   exportWorkflows: vi.fn(),
@@ -35,6 +37,12 @@ const mockHistoryManager = {
 const mockAiService = {
   processTemplate: vi.fn(),
   chat: vi.fn(),
+  ensureSettings: vi.fn(async () => ({ provider: 'mock' })),
+  getAvailableProviders: vi.fn(() => [
+    { id: 'mock', name: 'Mock AI (Demo)', models: [] },
+  ]),
+  getApiKey: vi.fn(),
+  resolveModel: vi.fn(),
 };
 
 const mockAgentRuntime = {
@@ -47,7 +55,6 @@ vi.mock('../../chrome-extension/shared/template-manager.js', () => ({
 
 vi.mock('../../chrome-extension/shared/workflow-manager.js', () => ({
   default: mockWorkflowManager,
-  extractWorkflowVariables: vi.fn(() => []),
 }));
 
 vi.mock('../../chrome-extension/shared/history-manager.js', () => ({
@@ -189,6 +196,7 @@ describe('EditorTab: Given the editor tab mounted with its collaborators doubled
 
       expect(mockAiService.chat).toHaveBeenCalledWith({
         messages: [{ role: 'user', content: 'What is a workflow?' }],
+        signal: expect.any(AbortSignal),
       });
       expect(tab.qa('.chat-message')).toHaveLength(2);
       expect(tab.root.textContent).toContain('Hi, how can I help?');

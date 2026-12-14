@@ -3,6 +3,7 @@ import templateManager from './template-manager.js';
 import { replaceVariables } from './helpers.js';
 import { LIMITS, RUN_STATUS, WORKFLOW_STEP_TYPES } from './constants.js';
 import { resolveTools } from './agent-tools.js';
+import { FetchScope } from './url-policy.js';
 
 /**
  * Executes workflows step by step against a shared context.
@@ -20,6 +21,16 @@ time and use what they return.
 When you have enough to answer, stop calling tools and reply with the finished
 answer as plain prose or markdown — no meta-commentary about your process.`;
 
+// What every call to the provider needs to know about the run it belongs to.
+function requestOptions(step, { onEvent, signal }) {
+  return {
+    provider: step.provider,
+    model: step.model,
+    signal,
+    onWait: (ms) => onEvent({ type: 'request-wait', step, ms }),
+  };
+}
+
 function abortIfCancelled(signal) {
   if (signal?.aborted) {
     throw new Error('Run cancelled');
@@ -33,26 +44,71 @@ export class AgentRuntime {
   }
 
   /**
+   * The error of a run that failed or was cancelled has a `resume`, which as an
+   * option to another call goes on after the steps that had finished.
    * @returns {Promise<{output: string, steps: Array, duration: number}>}
    */
   async runWorkflow(workflow, inputs = {}, options = {}) {
-    const { onEvent = () => {}, signal } = options;
-    const startedAt = Date.now();
+    const { resume } = options;
+    const startedAt = Date.now() - (resume?.duration ?? 0);
+    // One scope for the whole run, interrupted or not: a page read in one step
+    // still limits where a later step may fetch from.
+    const fetchScope = resume?.fetchScope ?? new FetchScope([]);
+    [
+      ...workflow.steps.map((step) => step.prompt),
+      ...Object.values(inputs),
+    ].forEach((text) => fetchScope.show(text));
+    const stepResults = [...(resume?.steps ?? [])];
 
+    try {
+      return await this.runSteps(workflow, inputs, {
+        ...options,
+        startedAt,
+        fetchScope,
+        stepResults,
+      });
+    } catch (error) {
+      error.resume = {
+        steps: stepResults.filter(
+          ({ status }) => status === RUN_STATUS.COMPLETED
+        ),
+        fetchScope,
+        duration: Date.now() - startedAt,
+      };
+      throw error;
+    }
+  }
+
+  // Runs the steps `stepResults` has no result of yet, adding theirs to it.
+  async runSteps(workflow, inputs, options) {
+    const {
+      onEvent = () => {},
+      signal,
+      startedAt,
+      fetchScope,
+      stepResults,
+    } = options;
     const context = { ...inputs };
-    const stepResults = [];
-    let previous = '';
+    for (const { outputKey, output } of stepResults) {
+      context[`steps.${outputKey}`] = output;
+      context.previous = output;
+    }
+    let previous = stepResults.at(-1)?.output ?? '';
 
     onEvent({ type: 'workflow-start', workflow });
 
-    for (const step of workflow.steps) {
+    for (const step of workflow.steps.slice(stepResults.length)) {
       abortIfCancelled(signal);
 
       const stepStart = Date.now();
       onEvent({ type: 'step-start', step, status: RUN_STATUS.RUNNING });
 
       try {
-        const output = await this.runStep(step, context, { onEvent, signal });
+        const output = await this.runStep(step, context, {
+          onEvent,
+          signal,
+          fetchScope,
+        });
 
         previous = output;
         context[`steps.${step.outputKey}`] = output;
@@ -101,29 +157,28 @@ export class AgentRuntime {
     return summary;
   }
 
-  async runStep(step, context, { onEvent, signal }) {
+  async runStep(step, context, options) {
     switch (step.type) {
       case WORKFLOW_STEP_TYPES.AGENT:
-        return this.runAgentStep(step, context, { onEvent, signal });
+        return this.runAgentStep(step, context, options);
       case WORKFLOW_STEP_TYPES.TEMPLATE:
-        return this.runTemplateStep(step, context);
+        return this.runTemplateStep(step, context, options);
       case WORKFLOW_STEP_TYPES.PROMPT:
       default:
-        return this.runPromptStep(step, context);
+        return this.runPromptStep(step, context, options);
     }
   }
 
-  async runPromptStep(step, context) {
+  async runPromptStep(step, context, options) {
     const { content } = await this.aiService.chat({
       messages: [{ role: 'user', content: this.render(step.prompt, context) }],
-      provider: step.provider,
-      model: step.model,
+      ...requestOptions(step, options),
     });
 
     return content || '';
   }
 
-  async runTemplateStep(step, context) {
+  async runTemplateStep(step, context, options) {
     const template = await this.templateManager.getTemplate(step.templateId);
     if (!template) {
       throw new Error('The template this step runs no longer exists');
@@ -131,16 +186,25 @@ export class AgentRuntime {
 
     // Template variables are filled from the shared context by name, so a
     // template slots into a workflow without any extra wiring.
-    const result = await this.aiService.processTemplate(template, context, {
-      provider: step.provider,
-      model: step.model,
-    });
+    const result = await this.aiService.processTemplate(
+      template,
+      context,
+      requestOptions(step, options)
+    );
 
     return result.result;
   }
 
-  async runAgentStep(step, context, { onEvent, signal }) {
+  async runAgentStep(step, context, { onEvent, signal, fetchScope }) {
     const tools = resolveTools(step.tools);
+    const request = {
+      tools: tools.map(({ name, description, parameters }) => ({
+        name,
+        description,
+        parameters,
+      })),
+      ...requestOptions(step, { onEvent, signal }),
+    };
     const maxIterations = Math.min(
       step.maxIterations || LIMITS.DEFAULT_AGENT_ITERATIONS,
       LIMITS.MAX_AGENT_ITERATIONS
@@ -156,14 +220,8 @@ export class AgentRuntime {
       onEvent({ type: 'agent-iteration', step, iteration, maxIterations });
 
       const response = await this.aiService.chat({
+        ...request,
         messages,
-        tools: tools.map((tool) => ({
-          name: tool.name,
-          description: tool.description,
-          parameters: tool.parameters,
-        })),
-        provider: step.provider,
-        model: step.model,
       });
 
       if (!response.toolCalls?.length) {
@@ -174,11 +232,17 @@ export class AgentRuntime {
         role: 'assistant',
         content: response.content || '',
         toolCalls: response.toolCalls,
+        replay: response.replay,
       });
 
       for (const call of response.toolCalls) {
         abortIfCancelled(signal);
-        const output = await this.invokeTool(call, tools, { onEvent, step });
+        const output = await this.invokeTool(call, tools, {
+          onEvent,
+          step,
+          signal,
+          fetchScope,
+        });
         messages.push({
           role: 'tool',
           toolCallId: call.id,
@@ -188,10 +252,12 @@ export class AgentRuntime {
       }
     }
 
-    // Budget spent while still calling tools: ask once more, tools withheld, so
-    // the step always produces an answer rather than an empty result.
+    // Budget spent while still calling tools: ask once more, with tool calls
+    // switched off, so the step always produces an answer rather than an empty result.
     onEvent({ type: 'agent-budget-exhausted', step, maxIterations });
     const final = await this.aiService.chat({
+      ...request,
+      toolChoice: 'none',
       messages: [
         ...messages,
         {
@@ -200,14 +266,12 @@ export class AgentRuntime {
             'You have used your tool budget for this step. Answer now with what you have, and say plainly what you could not determine.',
         },
       ],
-      provider: step.provider,
-      model: step.model,
     });
 
     return final.content || '';
   }
 
-  async invokeTool(call, tools, { onEvent, step }) {
+  async invokeTool(call, tools, { onEvent, step, signal, fetchScope }) {
     const tool = tools.find((candidate) => candidate.name === call.name);
     onEvent({ type: 'tool-call', step, tool: call.name, args: call.args });
 
@@ -219,10 +283,13 @@ export class AgentRuntime {
       const output = await tool.run(call.args || {}, {
         aiService: this.aiService,
         templateManager: this.templateManager,
+        fetchScope,
+        signal,
       });
       onEvent({ type: 'tool-result', step, tool: call.name, output });
       return output;
     } catch (error) {
+      abortIfCancelled(signal);
       // Returned rather than thrown: a failed tool is information the model can
       // recover from, so the loop continues instead of killing the run.
       onEvent({

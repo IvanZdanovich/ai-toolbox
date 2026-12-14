@@ -23,9 +23,6 @@ import {
 export { EXTENSION_VERSION } from '../constraints/version.constraints.js';
 export { STORAGE_KEYS };
 
-// Re-exported so existing imports keep working; providers.js is the source.
-export { AI_PROVIDERS };
-
 export const WORKFLOW_STEP_TYPES = {
   PROMPT: 'prompt',
   AGENT: 'agent',
@@ -37,20 +34,12 @@ export const RUN_STATUS = {
   RUNNING: 'running',
   COMPLETED: 'completed',
   FAILED: 'failed',
-  SKIPPED: 'skipped',
-};
-
-export const TEMPLATE_STATUS = {
-  PENDING: 'pending',
-  PROCESSING: 'processing',
-  COMPLETED: 'completed',
-  FAILED: 'failed',
 };
 
 export const HISTORY_STATUS = {
   COMPLETED: 'completed',
   FAILED: 'failed',
-  PROCESSING: 'processing',
+  CANCELLED: 'cancelled',
 };
 
 // One empty slot per known provider, so settings.apiKeys always has the full
@@ -70,8 +59,6 @@ export const DEFAULT_PROVIDER_CONFIG = Object.fromEntries(
 export const DEFAULT_SETTINGS = {
   apiKey: '', // Legacy field, kept for backward compatibility
   provider: AI_PROVIDERS.MOCK,
-  defaultProvider: AI_PROVIDERS.MOCK,
-  theme: 'auto',
   // API keys stored per provider
   apiKeys: { ...EMPTY_API_KEYS },
   providerConfig: structuredClone(DEFAULT_PROVIDER_CONFIG),
@@ -97,9 +84,7 @@ export const EVENTS = {
   TEMPLATE_CREATED: 'template-created',
   TEMPLATE_UPDATED: 'template-updated',
   TEMPLATE_DELETED: 'template-deleted',
-  TEMPLATE_EXECUTED: 'template-executed',
   HISTORY_UPDATED: 'history-updated',
-  SETTINGS_UPDATED: 'settings-updated',
   WORKFLOW_CREATED: 'workflow-created',
   WORKFLOW_UPDATED: 'workflow-updated',
   WORKFLOW_DELETED: 'workflow-deleted',

@@ -24,7 +24,8 @@ vi.mock('../../chrome-extension/shared/storage.js', async () => {
   return {
     default: {
       getHistory: vi.fn().mockResolvedValue([]),
-      setHistory: vi.fn().mockResolvedValue(true),
+      // A function the config's mockReset puts back, unlike mockResolvedValue.
+      setHistory: vi.fn(async () => true),
     },
   };
 });
@@ -119,37 +120,6 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
         );
       }
     });
-
-    it('HistoryManager: Then it filters history by template', async () => {
-      // When: User filters by template ID
-      const filtered = await historyManager.getHistoryByTemplate(
-        fixtures.templates.email.id
-      );
-
-      // Then: Only matching entries should be returned
-      expect(
-        filtered.every((h) => h.templateId === fixtures.templates.email.id)
-      ).toBe(true);
-    });
-
-    it('HistoryManager: Then it retrieves specific history entry', async () => {
-      // When: User retrieves specific entry
-      const entry = await historyManager.getHistoryEntry(
-        fixtures.history.successfulExecution.id
-      );
-
-      // Then: Correct entry should be returned
-      expect(entry).toBeDefined();
-      expect(entry.id).toBe(fixtures.history.successfulExecution.id);
-    });
-
-    it('HistoryManager: Then it returns undefined for non-existent entry', async () => {
-      // When: User retrieves non-existent entry
-      const entry = await historyManager.getHistoryEntry('non-existent-id');
-
-      // Then: Should return undefined
-      expect(entry).toBeUndefined();
-    });
   });
 
   describe('HistoryManager: When the history is searched', () => {
@@ -240,29 +210,6 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
       // Then: Entry should have failed status
       expect(entry.status).toBe('failed');
     });
-
-    it('HistoryManager: Then it updates processing entry to completed', async () => {
-      // Given: A processing entry
-      const entry = await historyManager.addHistoryEntry(
-        'template-001',
-        'Test Template',
-        { input: 'test' },
-        '',
-        'processing'
-      );
-
-      // When: Updating to completed
-      const updated = await historyManager.updateHistoryEntry(entry.id, {
-        status: 'completed',
-        result: 'Final result',
-        duration: 1500,
-      });
-
-      // Then: Entry should be updated
-      expect(updated.status).toBe('completed');
-      expect(updated.result).toBe('Final result');
-      expect(updated.duration).toBe(1500);
-    });
   });
 
   describe('HistoryManager: When the history limit is reached', () => {
@@ -311,9 +258,8 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
       );
 
       // Then: Oldest entry should be removed
-      await expect(
-        historyManager.getHistoryEntry('oldest-entry')
-      ).resolves.toBeFalsy();
+      const ids = (await historyManager.getAllHistory()).map(({ id }) => id);
+      expect(ids).not.toContain('oldest-entry');
     });
   });
 
@@ -415,23 +361,5 @@ describe('HistoryManager: Given a storage layer that fails', () => {
     expect(historyManager.initialized).toBe(false);
 
     consoleSpy.mockRestore();
-  });
-
-  it('HistoryManager: Then it handles update errors for non-existent entries', async () => {
-    // Given: Initialized history manager
-    vi.resetModules();
-    const storage = (await import('../../chrome-extension/shared/storage.js'))
-      .default;
-    storage.getHistory.mockResolvedValue([]);
-
-    const HistoryManagerModule =
-      await import('../../chrome-extension/shared/history-manager.js');
-    const historyManager = HistoryManagerModule.default;
-    await historyManager.init();
-
-    // When/Then: Updating non-existent entry should throw
-    await expect(
-      historyManager.updateHistoryEntry('non-existent', { status: 'completed' })
-    ).rejects.toThrow();
   });
 });

@@ -9,6 +9,7 @@ import { EXTENSION_VERSION } from '../../chrome-extension/constraints/version.co
 const mockStorage = {
   sync: new Map(),
   local: new Map(),
+  session: new Map(),
 };
 
 // Event listeners registry
@@ -39,11 +40,23 @@ function createMockEvent(name) {
   };
 }
 
+// What Chrome charges an item against the quota: its key plus its value as
+// JSON, in UTF-8 bytes, with every `<` and line separator written as a
+// six-byte escape.
+function itemBytes(key, value) {
+  const json = JSON.stringify(value).replace(/[<\u2028\u2029]/g, '\\u0000');
+  return new TextEncoder().encode(key + json).length;
+}
+
 /**
- * Create mock storage area (sync or local)
+ * Create mock storage area (sync or local). Quotas are enforced the way Chrome
+ * does it: a `set` that would break one is refused whole, leaving every item
+ * it named untouched.
  */
-function createMockStorageArea(storageMap) {
+function createMockStorageArea(storageMap, { quota, quotaPerItem = Infinity }) {
   return {
+    setAccessLevel: () => Promise.resolve(),
+
     get: (keys, callback) => {
       const result = {};
       if (keys === null) {
@@ -72,6 +85,17 @@ function createMockStorageArea(storageMap) {
     },
 
     set: (items, callback) => {
+      const next = new Map([...storageMap, ...Object.entries(items)]);
+      const total = [...next].reduce((sum, [k, v]) => sum + itemBytes(k, v), 0);
+      if (
+        Object.entries(items).some(([k, v]) => itemBytes(k, v) > quotaPerItem)
+      ) {
+        return Promise.reject(new Error('QUOTA_BYTES_PER_ITEM quota exceeded'));
+      }
+      if (total > quota) {
+        return Promise.reject(new Error('QUOTA_BYTES quota exceeded'));
+      }
+
       Object.entries(items).forEach(([key, value]) => {
         storageMap.set(key, value);
       });
@@ -109,8 +133,8 @@ function createMockStorageArea(storageMap) {
       return Promise.resolve(size);
     },
 
-    QUOTA_BYTES: 102400, // 100KB
-    QUOTA_BYTES_PER_ITEM: 8192, // 8KB
+    QUOTA_BYTES: quota,
+    QUOTA_BYTES_PER_ITEM: quotaPerItem,
   };
 }
 
@@ -119,12 +143,20 @@ function createMockStorageArea(storageMap) {
  */
 export const chromeMock = {
   storage: {
-    sync: createMockStorageArea(mockStorage.sync),
-    local: createMockStorageArea(mockStorage.local),
+    sync: createMockStorageArea(mockStorage.sync, {
+      quota: 102400,
+      quotaPerItem: 8192,
+    }),
+    local: createMockStorageArea(mockStorage.local, { quota: 10485760 }),
+    session: {
+      ...createMockStorageArea(mockStorage.session, { quota: 10485760 }),
+      onChanged: createMockEvent('storage.session.onChanged'),
+    },
     onChanged: createMockEvent('storage.onChanged'),
   },
 
   runtime: {
+    getPlatformInfo: () => Promise.resolve({ os: 'mac' }),
     id: 'mock-extension-id',
     getURL: (path) => `chrome-extension://mock-extension-id/${path}`,
     getManifest: () => ({
@@ -144,6 +176,15 @@ export const chromeMock = {
     lastError: null,
   },
 
+  scripting: {
+    executeScript: () => Promise.resolve([]),
+    insertCSS: () => Promise.resolve(),
+  },
+
+  windows: {
+    getCurrent: () => Promise.resolve({ id: 1 }),
+  },
+
   tabs: {
     query: (queryInfo, callback) => {
       const tabs = [{ id: 1, url: 'https://example.com', active: true }];
@@ -152,6 +193,8 @@ export const chromeMock = {
       }
       return Promise.resolve(tabs);
     },
+    // As in the side panel, which is not a tab.
+    getCurrent: () => Promise.resolve(undefined),
     sendMessage: (tabId, message, callback) => {
       if (callback) {
         callback({ success: true });
@@ -165,6 +208,7 @@ export const chromeMock = {
       }
       return Promise.resolve(tab);
     },
+    remove: () => Promise.resolve(),
     onRemoved: createMockEvent('tabs.onRemoved'),
   },
 
@@ -244,17 +288,18 @@ export const testUtils = {
   resetStorage: () => {
     mockStorage.sync.clear();
     mockStorage.local.clear();
+    mockStorage.session.clear();
   },
 
   // Get current storage state (for assertions)
   getStorageState: (area = 'sync') => {
-    const map = area === 'sync' ? mockStorage.sync : mockStorage.local;
+    const map = mockStorage[area];
     return Object.fromEntries(map);
   },
 
   // Set storage state (for setup)
   setStorageState: (state, area = 'sync') => {
-    const map = area === 'sync' ? mockStorage.sync : mockStorage.local;
+    const map = mockStorage[area];
     map.clear();
     Object.entries(state).forEach(([key, value]) => {
       map.set(key, value);
@@ -303,6 +348,8 @@ export function installChromeMock() {
  * Uninstall mock
  */
 export function uninstallChromeMock() {
+  // A module booted by one case must not answer events raised by the next.
+  eventListeners.forEach((listeners) => listeners.splice(0));
   delete globalThis.chrome;
 }
 

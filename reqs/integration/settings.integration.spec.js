@@ -72,6 +72,14 @@ function storedSettings() {
   return testUtils.getStorageState()[STORAGE_KEYS.SETTINGS];
 }
 
+// What opening the model dropdown offers.
+function suggestedModels() {
+  field('model').click();
+  return [...field('model-list').querySelectorAll('[role="option"]')].map(
+    (option) => option.dataset.value
+  );
+}
+
 describe('Settings: Given the settings page booted against its real markup', () => {
   beforeEach(() => {
     installChromeMock();
@@ -167,11 +175,9 @@ describe('Settings: Given the settings page booted against its real markup', () 
 
       await chooseProvider(AI_PROVIDERS.CLAUDE);
 
-      const suggestions = [...field('modelOptions').options].map(
-        (option) => option.value
-      );
+      const suggestions = suggestedModels();
       expect(suggestions.length).toBeGreaterThan(0);
-      expect(field('model').value).toBe('claude-sonnet-5');
+      expect(field('model').value).toBe('claude-sonnet-5-5');
     });
 
     it('Settings: Then it carries each provider its own key when the selection changes', async () => {
@@ -186,6 +192,111 @@ describe('Settings: Given the settings page booted against its real markup', () 
       await chooseProvider(AI_PROVIDERS.CLAUDE);
 
       expect(field('apiKey').value).toBe('sk-claude');
+    });
+  });
+
+  describe('Settings: When a provider is saved', () => {
+    it.each([
+      [AI_PROVIDERS.OPENAI, 'apiKey', 'OpenAI API key'],
+      [AI_PROVIDERS.CUSTOM, 'baseUrl', 'endpoint URL'],
+      [AI_PROVIDERS.OLLAMA, 'model', 'model'],
+    ])(
+      'Settings: Then %s without its %s is saved, and the gap pointed out',
+      async (provider, id, what) => {
+        const page = await bootSettings();
+        await chooseProvider(provider);
+
+        await page.saveSettings();
+
+        expect(storedSettings().provider).toBe(provider);
+        expect(field('connectionStatus').textContent).toContain(what);
+        expect(document.activeElement).toBe(field(id));
+        expect(field('toastContainer').textContent).not.toContain(
+          'successfully'
+        );
+      }
+    );
+
+    it('Settings: Then the list of providers says its key is there', async () => {
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+      field('apiKey').value = 'sk-new';
+
+      await page.saveSettings();
+
+      expect(field('aiProvider').selectedOptions[0].textContent).toContain(
+        'key saved'
+      );
+    });
+  });
+
+  describe('Settings: When the API key is to be checked by eye', () => {
+    it('Settings: Then it can be shown, and is hidden again for another provider', async () => {
+      await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+      expect(field('apiKey').type).toBe('password');
+
+      field('showApiKeyBtn').click();
+      expect(field('apiKey').type).toBe('text');
+
+      await chooseProvider(AI_PROVIDERS.CLAUDE);
+      expect(field('apiKey').type).toBe('password');
+    });
+  });
+
+  describe('Settings: When another provider is looked at before saving', () => {
+    it('Settings: Then what was typed is there again on the way back', async () => {
+      await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+      field('apiKey').value = 'sk-typed';
+
+      await chooseProvider(AI_PROVIDERS.CLAUDE);
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+
+      expect(field('apiKey').value).toBe('sk-typed');
+    });
+
+    it('Settings: Then saving keeps what was typed for both', async () => {
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+      field('apiKey').value = 'sk-one';
+      await chooseProvider(AI_PROVIDERS.CLAUDE);
+      field('apiKey').value = 'sk-two';
+
+      await page.saveSettings();
+
+      expect(storedSettings()).toMatchObject({
+        provider: AI_PROVIDERS.CLAUDE,
+        apiKeys: { openai: 'sk-one', claude: 'sk-two' },
+      });
+      expect(page.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('Settings: Then leaving with unsaved changes asks first', async () => {
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+      field('apiKey').value = 'sk-typed';
+
+      page.goBack();
+
+      expect(document.querySelector('.modal-title').textContent).toBe(
+        'Discard unsaved changes?'
+      );
+      document.querySelector('.cancel-btn').click();
+    });
+
+    it('Settings: Then going back from a tab of its own closes that tab', async () => {
+      const page = await bootSettings();
+      window.history.replaceState(null, '', '/?view=tab');
+      vi.spyOn(globalThis.chrome.tabs, 'getCurrent').mockResolvedValue({
+        id: 7,
+      });
+      const remove = vi.spyOn(globalThis.chrome.tabs, 'remove');
+
+      await page.goBack();
+
+      expect(remove).toHaveBeenCalledWith(7);
+      window.history.replaceState(null, '', '/');
     });
   });
 
@@ -228,6 +339,24 @@ describe('Settings: Given the settings page booted against its real markup', () 
         baseUrl: 'http://localhost:9999/v1',
         model: 'llama3.2',
       });
+    });
+
+    it('Settings: Then it says the save failed when Chrome refuses it, and keeps what was stored', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+      field('apiKey').value = 'sk-first';
+      await page.saveSettings();
+      field('toastContainer').innerHTML = '';
+
+      field('apiKey').value = 'k'.repeat(120000);
+      await page.saveSettings();
+
+      expect(field('toastContainer').textContent).toContain(
+        'Failed to save settings'
+      );
+      expect(field('toastContainer').textContent).not.toContain('successfully');
+      expect(storedSettings().apiKeys.openai).toBe('sk-first');
     });
 
     it('Settings: Then it saves when the form is submitted, not only from the button handler', async () => {
@@ -348,7 +477,62 @@ describe('Settings: Given the settings page booted against its real markup', () 
       await page.testConnection();
 
       expect(field('testConnectionBtn').disabled).toBe(false);
-      expect(field('testConnectionBtn').textContent).toBe('Test');
+      expect(field('testConnectionBtn').textContent).toBe('Test connection');
+    });
+
+    it('Settings: Then the result goes away once it is about something else', async () => {
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+      field('apiKey').value = 'sk-bad';
+      globalThis.fetch.mockRejectedValue(new Error('network down'));
+      const hidden = () =>
+        field('connectionStatus').classList.contains('hidden');
+
+      await page.testConnection();
+      expect(hidden()).toBe(false);
+      field('apiKey').dispatchEvent(new Event('input'));
+      expect(hidden()).toBe(true);
+
+      await page.testConnection();
+      await chooseProvider(AI_PROVIDERS.CLAUDE);
+      expect(hidden()).toBe(true);
+    });
+
+    it('Settings: Then a result arriving after the provider changed is not shown', async () => {
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+      field('apiKey').value = 'sk-test';
+      let answer;
+      globalThis.fetch.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+      );
+
+      const test = page.testConnection();
+      await chooseProvider(AI_PROVIDERS.CLAUDE);
+      answer({
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: 'ok' } }] }),
+      });
+      await test;
+
+      expect(field('connectionStatus').textContent).toBe('');
+      expect(field('testConnectionBtn').disabled).toBe(false);
+    });
+
+    it('Settings: Then without a key it asks for one and sends nothing', async () => {
+      await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OPENAI);
+
+      field('testConnectionBtn').click();
+
+      expect(field('connectionStatus').textContent).toContain(
+        'Enter your OpenAI API key'
+      );
+      expect(document.activeElement).toBe(field('apiKey'));
+      expect(globalThis.fetch).not.toHaveBeenCalled();
     });
   });
 
@@ -368,10 +552,24 @@ describe('Settings: Given the settings page booted against its real markup', () 
       expect(globalThis.fetch.mock.calls[0][0]).toBe(
         'http://localhost:9999/v1/models'
       );
-      const suggestions = [...field('modelOptions').options].map(
-        (option) => option.value
-      );
+      const suggestions = suggestedModels();
       expect(suggestions).toEqual(['llama3.2', 'qwen3']);
+    });
+
+    it('Settings: Then it lists a model id holding markup as plain text', async () => {
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OLLAMA);
+      const id = '"></option></datalist><img id="injected">';
+      globalThis.fetch.mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [{ id }] }),
+      });
+
+      await page.refreshModels();
+
+      expect(field('injected')).toBeNull();
+      expect(suggestedModels()[0]).toBe(id);
     });
 
     it('Settings: Then it says which endpoint it could not reach', async () => {
@@ -440,6 +638,52 @@ describe('Settings: Given the settings page booted against its real markup', () 
           (workflow) => workflow.name === 'Imported flow'
         )
       ).toBe(true);
+    });
+
+    it('Settings: Then an imported workflow runs the template imported with it', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+        [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
+      });
+      const page = await bootSettings();
+      const backup = {
+        templates: [{ id: 'old-id', name: 'Greeter', prompt: 'Hi {name}' }],
+        workflows: [
+          {
+            name: 'Flow',
+            steps: [
+              {
+                name: 'Greet',
+                type: 'template',
+                outputKey: 'greeting',
+                templateId: 'old-id',
+              },
+            ],
+          },
+        ],
+      };
+
+      await page.importData(new File([JSON.stringify(backup)], 'b.json'));
+
+      const stored = testUtils.getStorageState();
+      const template = stored[STORAGE_KEYS.TEMPLATES].find(
+        ({ name }) => name === 'Greeter'
+      );
+      const workflow = stored[STORAGE_KEYS.WORKFLOWS].find(
+        ({ name }) => name === 'Flow'
+      );
+      expect(template.id).not.toBe('old-id');
+      expect(workflow.steps[0].templateId).toBe(template.id);
+    });
+
+    it('Settings: Then a file with nothing to import says so', async () => {
+      const page = await bootSettings();
+
+      await page.importData(new File(['{"notes": []}'], 'other.json'));
+
+      expect(field('toastContainer').textContent).toContain(
+        'no templates or workflows'
+      );
     });
 
     it('Settings: Then it reports a backup file it cannot read instead of failing silently', async () => {

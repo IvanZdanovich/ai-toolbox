@@ -29,15 +29,14 @@ async function bootBackground() {
   await import(BACKGROUND);
   // init() is async and cannot be awaited from outside; wait for its last step.
   await vi.waitFor(() => {
-    expect(chromeMock.contextMenus.create).toHaveBeenCalled();
+    expect(createdMenus().map(({ id }) => id)).toContain('open-popup');
   });
 }
 
-// Drive the worker the way Chrome does: fire the event, collect the response.
-function sendMessage(request, sender = {}) {
-  return new Promise((resolve) => {
-    chromeMock.runtime.onMessage._trigger(request, sender, resolve);
-  });
+// The mock stores values without announcing them, so raise Chrome's event too.
+async function changeStored(key, newValue) {
+  await chromeMock.storage.sync.set({ [key]: newValue });
+  chromeMock.storage.onChanged._trigger({ [key]: { newValue } }, 'sync');
 }
 
 function createdMenus() {
@@ -69,9 +68,7 @@ describe('Background: Given the service worker booted against its real collabora
 
       expect(chromeMock.runtime.onInstalled._listeners).not.toHaveLength(0);
       expect(chromeMock.runtime.onStartup._listeners).not.toHaveLength(0);
-      expect(chromeMock.runtime.onMessage._listeners).not.toHaveLength(0);
       expect(chromeMock.contextMenus.onClicked._listeners).not.toHaveLength(0);
-      expect(chromeMock.action.onClicked._listeners).not.toHaveLength(0);
     });
 
     it('Background: Then it opens the side panel from the toolbar icon rather than a popup', async () => {
@@ -149,49 +146,222 @@ describe('Background: Given the service worker booted against its real collabora
     });
   });
 
-  describe('Background: When a message arrives', () => {
-    it('Background: Then it answers a getTemplates request with what storage holds', async () => {
+  describe('Background: When the stored templates change', () => {
+    it('Background: Then it offers the new template without waiting for a restart', async () => {
+      await bootBackground();
+      chromeMock.contextMenus.create.mockClear();
+
+      await changeStored(STORAGE_KEYS.TEMPLATES, [
+        { id: 't1', name: 'Summarize', prompt: 'Summarize {text}' },
+      ]);
+
+      await vi.waitFor(() => {
+        expect(createdMenus().map((menu) => menu.id)).toContain('template-t1');
+      });
+    });
+
+    it('Background: Then it leaves the menus alone when something else changed', async () => {
+      await bootBackground();
+      chromeMock.contextMenus.removeAll.mockClear();
+
+      await changeStored(STORAGE_KEYS.HISTORY, []);
+      await testUtils.waitFor(10);
+
+      expect(chromeMock.contextMenus.removeAll).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Background: When a template is run on selected text', () => {
+    const tab = { id: 7, windowId: 1 };
+    const template = {
+      id: 't1',
+      name: 'Summarize',
+      prompt: 'Summarize {topic} in a {tone} tone',
+      inputs: [
+        { name: 'topic', label: 'Topic' },
+        { name: 'tone', label: 'Tone', defaultValue: 'calm' },
+      ],
+    };
+    let prompts;
+    let sent;
+
+    // The page answers only once the script has been injected into it.
+    function openPage({ takesScripts = true } = {}) {
+      let injected = false;
+      vi.spyOn(chromeMock.scripting, 'executeScript').mockImplementation(
+        async () => {
+          if (!takesScripts) {
+            throw new Error('Cannot access a chrome:// URL');
+          }
+          injected = true;
+        }
+      );
+      vi.spyOn(chromeMock.tabs, 'sendMessage').mockImplementation(
+        async (tabId, message) => {
+          if (!injected) {
+            throw new Error('Receiving end does not exist.');
+          }
+          sent.push(message);
+        }
+      );
+    }
+
+    async function rightClick(stored, selectionText = 'otters') {
       testUtils.setStorageState({
-        [STORAGE_KEYS.TEMPLATES]: [
-          { id: 't1', name: 'Summarize', prompt: 'Summarize {text}' },
-        ],
+        [STORAGE_KEYS.TEMPLATES]: [stored],
+        [STORAGE_KEYS.SETTINGS]: {
+          provider: 'openai',
+          apiKeys: { openai: 'sk-test' },
+        },
       });
       await bootBackground();
+      const item = createdMenus().find(({ id }) =>
+        /^(template|form)-/.test(id)
+      );
+      chromeMock.contextMenus.onClicked._trigger(
+        { menuItemId: item.id, selectionText },
+        tab
+      );
+      return item;
+    }
 
-      const response = await sendMessage({ action: 'getTemplates' });
+    function storedHistory() {
+      return testUtils.getStorageState('local')[STORAGE_KEYS.HISTORY] ?? [];
+    }
 
-      expect(response.templates).toHaveLength(1);
-      expect(response.templates[0].name).toBe('Summarize');
+    beforeEach(() => {
+      prompts = [];
+      sent = [];
+      globalThis.fetch = vi.fn(async (url, { body }) => {
+        prompts.push(JSON.parse(body).messages.at(-1).content);
+        return {
+          ok: true,
+          json: async () => ({ choices: [{ message: { content: 'A sum' } }] }),
+        };
+      });
+      vi.spyOn(chromeMock.sidePanel, 'open');
     });
 
-    it('Background: Then it reports an unknown action instead of failing silently', async () => {
-      await bootBackground();
-
-      const response = await sendMessage({ action: 'no-such-action' });
-
-      expect(response.error).toBe('Unknown action');
+    afterEach(() => {
+      delete globalThis.fetch;
     });
 
-    it('Background: Then it applies a setBadge request to the toolbar icon', async () => {
-      await bootBackground();
+    it('Background: Then the selection fills the prompt, and defaults the rest', async () => {
+      openPage();
+      await rightClick(template);
 
-      const response = await sendMessage({
-        action: 'setBadge',
-        text: '3',
-        color: '#059669',
+      await vi.waitFor(() => expect(sent.at(-1)?.result).toBe('A sum'));
+      expect(prompts).toEqual(['Summarize otters in a calm tone']);
+    });
+
+    it('Background: Then a template with nothing to fill gets the selection after it', async () => {
+      openPage();
+      await rightClick({
+        ...template,
+        prompt: 'Fix the spelling:',
+        inputs: [],
       });
 
-      expect(response.success).toBe(true);
-      expect(chromeMock.action.setBadgeText).toHaveBeenCalledWith({
-        text: '3',
+      await vi.waitFor(() =>
+        expect(prompts).toEqual(['Fix the spelling:\n\notters'])
+      );
+    });
+
+    it('Background: Then the run is in the history like any other', async () => {
+      openPage();
+      await rightClick(template);
+
+      await vi.waitFor(() => expect(storedHistory()).toHaveLength(1));
+      expect(storedHistory()[0]).toMatchObject({
+        templateId: 't1',
+        inputs: { topic: 'otters' },
+        result: 'A sum',
+        status: 'completed',
       });
-      expect(chromeMock.action.setBadgeBackgroundColor).toHaveBeenCalledWith({
-        color: '#059669',
+    });
+
+    it('Background: Then a slow reply does not let Chrome stop the worker', async () => {
+      openPage();
+      const awake = vi.spyOn(chromeMock.runtime, 'getPlatformInfo');
+      let reply;
+      globalThis.fetch = vi.fn(() => new Promise((r) => (reply = r)));
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        await rightClick(template);
+        await vi.waitFor(() => expect(reply).toBeDefined());
+
+        awake.mockClear();
+        // Chrome's limit is 30 seconds without a call to it.
+        vi.advanceTimersByTime(29 * 1000);
+        expect(awake).toHaveBeenCalled();
+
+        reply({
+          ok: true,
+          json: async () => ({ choices: [{ message: { content: 'Late' } }] }),
+        });
+        await vi.waitFor(() => expect(sent.at(-1)?.result).toBe('Late'));
+        await vi.waitFor(() => expect(vi.getTimerCount()).toBe(0));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('Background: Then a page that takes no scripts gets a notification instead', async () => {
+      openPage({ takesScripts: false });
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await rightClick(template);
+
+      await vi.waitFor(() =>
+        expect(chromeMock.notifications.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: '“Summarize” is done',
+            message: expect.stringContaining('A sum'),
+          })
+        )
+      );
+    });
+
+    it('Background: Then one that needs more than that opens its form in the panel', async () => {
+      openPage();
+      const item = await rightClick({
+        ...template,
+        inputs: [{ name: 'topic' }, { name: 'tone' }],
       });
+
+      expect(item.title).toMatch(/…$/);
+      // Already open by now: Chrome allows it only while handling the click.
+      expect(chromeMock.sidePanel.open).toHaveBeenCalledWith({ tabId: 7 });
+      await vi.waitFor(() =>
+        expect(testUtils.getStorageState('session').run_request).toEqual({
+          templateId: 't1',
+          selectedText: 'otters',
+          windowId: 1,
+        })
+      );
+      expect(prompts).toEqual([]);
     });
   });
 
   describe('Background: When the extension is installed', () => {
+    it('Background: Then the starter templates are there before the panel is opened', async () => {
+      await bootBackground();
+
+      chromeMock.runtime.onInstalled._trigger({ reason: 'install' });
+
+      await vi.waitFor(() =>
+        expect(
+          Object.keys(testUtils.getStorageState()).some((key) =>
+            key.startsWith(STORAGE_KEYS.TEMPLATES)
+          )
+        ).toBe(true)
+      );
+      await vi.waitFor(() =>
+        expect(testUtils.getStorageState()[STORAGE_KEYS.TEMPLATES_SEEDED]).toBe(
+          true
+        )
+      );
+    });
+
     it('Background: Then it announces itself once on a fresh install', async () => {
       await bootBackground();
 

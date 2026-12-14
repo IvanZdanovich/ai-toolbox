@@ -26,7 +26,7 @@ NO_RAW_BOUNDARIES: imports a boundary value from `constraints/` over writing the
 
 ## Changing a module
 
-SPLIT_BEFORE_EDIT: checks a file's length against `MAX_FILE_LINES` before editing its logic and splits it first when it exceeds that — otherwise the files already over the ceiling keep growing, which is why `max-lines` covers `shared/components/**` only.
+SPLIT_BEFORE_EDIT: checks a file's length against `MAX_FILE_LINES` before editing its logic and splits it first when it exceeds that — otherwise the edit lands red, since `max-lines` covers everything under `chrome-extension/`.
 COVERAGE_GAPS: writes a spec for a module sitting at 0% coverage before changing its logic — otherwise the least-covered modules keep growing unverified, as `settings.js` and `content.js` did until the coverage floor was raised to cover them.
 DOC_IS_WHY_NOT_WHAT: records why a module exists, its contract and its gotchas over restating a signature the code already shows — otherwise the comment duplicates the code and rots against it.
 RECORD_THE_PIVOT: writes an ADR entry under `reqs/adr/<scope>/` when creating, splitting or merging a module, changing a cross-module contract, or choosing a technology, and never for a routine technical choice — otherwise the pivots go unrecorded while the log fills with trivia.

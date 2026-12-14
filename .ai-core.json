@@ -1,0 +1,19 @@
+{
+  "source": "github:RootCovenant/ai-core",
+  "ref": "main",
+  "target": ".claude",
+  "skills": {
+    "javascript-test-driven-development": "^2.0.1",
+    "end-to-end-testing": "^2.0.1",
+    "web-accessibility-spec": "^1.0.0",
+    "web-security-development": "^2.0.0",
+    "threat-modeling": "^1.2.2",
+    "simple-code-design": "^2.0.1",
+    "screen-usability-review": "^2.0.1",
+    "form-ux-design": "^1.2.1"
+  },
+  "rules": {},
+  "agents": {},
+  "hooks": {},
+  "templates": {}
+}

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "units": {
+    "skills/javascript-test-driven-development": {
+      "version": "2.0.1",
+      "ref": "skills/javascript-test-driven-development@2.0.1",
+      "dest": ".claude/skills/javascript-test-driven-development",
+      "files": {
+        "SKILL.md": "7354758b5a690106a40c8fd65d6a32645c1b8ed0fce543b12d9e8b96731f043b"
+      }
+    },
+    "skills/end-to-end-testing": {
+      "version": "2.0.1",
+      "ref": "skills/end-to-end-testing@2.0.1",
+      "dest": ".claude/skills/end-to-end-testing",
+      "files": {
+        "SKILL.md": "a6ab4c49dc24c94d1af799f0f55414b8590058498952b7f1b54b45138f6c0cdc"
+      }
+    },
+    "skills/web-accessibility-spec": {
+      "version": "1.0.0",
+      "ref": "skills/web-accessibility-spec@1.0.0",
+      "dest": ".claude/skills/web-accessibility-spec",
+      "files": {
+        "SKILL.md": "26369424dbe91775c66ffb137baa55b4e4ead644fc289eaf3d5dac223a6852d0",
+        "references/review-checklist.md": "604f16720076b2940c44f87257a6f50555e28737df8c335b9e5b7c9881d9e9b8"
+      }
+    },
+    "skills/web-security-development": {
+      "version": "2.0.0",
+      "ref": "skills/web-security-development@2.0.0",
+      "dest": ".claude/skills/web-security-development",
+      "files": {
+        "SKILL.md": "5490492d3887ab35aae07b25958c0da8636791b80ec9de9ae64d7bcb674bc982"
+      }
+    },
+    "skills/threat-modeling": {
+      "version": "1.2.2",
+      "ref": "skills/threat-modeling@1.2.2",
+      "dest": ".claude/skills/threat-modeling",
+      "files": {
+        "SKILL.md": "d277f0b101db89d96bdede643773346d7e0070b0b7ce94ec92436dca1e40c428"
+      }
+    },
+    "skills/simple-code-design": {
+      "version": "2.0.1",
+      "ref": "skills/simple-code-design@2.0.1",
+      "dest": ".claude/skills/simple-code-design",
+      "files": {
+        "SKILL.md": "fbee24e9851315a583437d83bc12472480632f0fcfc2be0054457f125b9cc23e"
+      }
+    },
+    "skills/screen-usability-review": {
+      "version": "2.0.1",
+      "ref": "skills/screen-usability-review@2.0.1",
+      "dest": ".claude/skills/screen-usability-review",
+      "files": {
+        "SKILL.md": "953bdc67151694f69b88ca958df6a7946f9bc22348a1cb21ece30f7701f71cfe"
+      }
+    },
+    "skills/form-ux-design": {
+      "version": "1.2.1",
+      "ref": "skills/form-ux-design@1.2.1",
+      "dest": ".claude/skills/form-ux-design",
+      "files": {
+        "SKILL.md": "e0219ec366beb90a763d98d7b61ca02599ec12f56869ba817c4262deec9ef2cc"
+      }
+    }
+  },
+  "source": "github:RootCovenant/ai-core"
+}

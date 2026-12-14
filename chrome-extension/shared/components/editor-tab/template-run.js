@@ -1,8 +1,8 @@
 import templateManager from '../../template-manager.js';
 import aiService from '../../ai-service.js';
-import historyManager from '../../history-manager.js';
 import { copyToClipboard, sanitizeText } from '../../helpers.js';
 import { HISTORY_STATUS } from '../../constants.js';
+import { textToolsHTML } from '../text-editing.js';
 import Toast from '../toast.js';
 
 export function templateRunHTML() {
@@ -32,6 +32,7 @@ export function templateRunHTML() {
       </div>
 
       <div class="editor-actions">
+        <button type="button" class="btn btn-danger hidden" data-role="execute-stop-btn">Stop</button>
         <button type="submit" class="btn btn-primary" data-role="execute-run-btn">Run Template</button>
       </div>
     </form>
@@ -51,6 +52,7 @@ export const templateRunMethods = {
     }
 
     this.setTitle(`Run: ${this.currentTemplate.name}`);
+    this.offerEdit();
 
     let prefillValues = {};
     if (this.prefillInputs) {
@@ -67,6 +69,7 @@ export const templateRunMethods = {
           <textarea name="${sanitizeText(input.name)}" class="form-textarea"
                     id="${this.uid}-in-${sanitizeText(input.name)}"
                     placeholder="${sanitizeText(input.placeholder)}" rows="2">${sanitizeText(prefillValues[input.name] ?? input.defaultValue ?? '')}</textarea>
+          ${textToolsHTML(input.label)}
         </div>
       `
         )
@@ -81,82 +84,103 @@ export const templateRunMethods = {
       this.executeTemplate();
     });
 
+    this.q('[data-role="execute-stop-btn"]').addEventListener('click', () => {
+      this.runController?.abort();
+    });
+
     this.q('[data-role="copy-result-btn"]').addEventListener('click', () => {
       this.copyResult();
     });
   },
 
   async executeTemplate() {
-    if (!this.currentTemplate) {
+    if (!this.currentTemplate || this.runController) {
       return;
     }
 
+    const template = this.currentTemplate;
     const form = this.q('[data-role="execute-form"]');
-    const formData = new FormData(form);
-    const inputs = Object.fromEntries(formData.entries());
+    const inputs = Object.fromEntries(new FormData(form).entries());
 
     const loadingEl = this.q('[data-role="execute-loading"]');
+    const loadingText = loadingEl.querySelector('p');
     const errorEl = this.q('[data-role="execute-error"]');
     const resultEl = this.q('[data-role="execute-result"]');
     const runBtn = this.q('[data-role="execute-run-btn"]');
+    const stopBtn = this.q('[data-role="execute-stop-btn"]');
 
+    loadingText.textContent = 'Processing template...';
     loadingEl.classList.remove('hidden');
     errorEl.classList.add('hidden');
     resultEl.classList.add('hidden');
     this.q('[data-role="chat-section"]').classList.add('hidden');
-    runBtn.disabled = true;
-    runBtn.textContent = 'Processing...';
+    this.showRunning(runBtn, stopBtn, true, 'Processing...');
+
+    const controller = new AbortController();
+    this.runController = controller;
 
     try {
-      const result = await aiService.processTemplate(
-        this.currentTemplate,
-        inputs
-      );
+      const result = await aiService.processTemplate(template, inputs, {
+        signal: controller.signal,
+        onWait: (ms) => {
+          loadingText.textContent = `Too many requests this minute — continuing in ${Math.ceil(ms / 1000)} s`;
+        },
+      });
 
-      this.q('[data-role="result-content"]').textContent = result.result;
-      this.q('[data-role="result-meta"]').innerHTML = `
-        <span>Provider: ${result.provider}</span>
-        <span>Duration: ${result.duration}ms</span>
-      `;
-
-      await historyManager.addHistoryEntry(
-        this.currentTemplate.id,
-        this.currentTemplate.name,
+      await this.recordRun(
+        template.id,
+        template.name,
         inputs,
         result.result,
         HISTORY_STATUS.COMPLETED,
         result.duration
       );
+      if (!this.root) {
+        return;
+      }
 
+      this.q('[data-role="result-content"]').textContent = result.result;
+      this.q('[data-role="result-meta"]').innerHTML = `
+        <span>Provider: ${sanitizeText(result.provider)}</span>
+        <span>Duration: ${result.duration}ms</span>
+      `;
       resultEl.classList.remove('hidden');
       Toast.show('Template executed successfully', 'success');
 
       const seedMessages = [];
-      if (this.currentTemplate.systemPrompt) {
-        seedMessages.push({
-          role: 'system',
-          content: this.currentTemplate.systemPrompt,
-        });
+      if (template.systemPrompt) {
+        seedMessages.push({ role: 'system', content: template.systemPrompt });
       }
       seedMessages.push({ role: 'user', content: result.processedPrompt });
       seedMessages.push({ role: 'assistant', content: result.result });
       this.initChatThread(seedMessages);
     } catch (error) {
-      console.error('Template execution failed:', error);
-      errorEl.querySelector('.error-message').textContent = error.message;
-      errorEl.classList.remove('hidden');
+      const stopped = controller.signal.aborted;
+      if (!stopped) {
+        console.error('Template execution failed:', error);
+      }
 
-      await historyManager.addHistoryEntry(
-        this.currentTemplate.id,
-        this.currentTemplate.name,
+      await this.recordRun(
+        template.id,
+        template.name,
         inputs,
         '',
-        HISTORY_STATUS.FAILED
+        stopped ? HISTORY_STATUS.CANCELLED : HISTORY_STATUS.FAILED
       );
+      if (!this.root) {
+        return;
+      }
+
+      errorEl.querySelector('.error-message').textContent = stopped
+        ? 'Run stopped.'
+        : error.message;
+      errorEl.classList.remove('hidden');
     } finally {
-      loadingEl.classList.add('hidden');
-      runBtn.disabled = false;
-      runBtn.textContent = 'Run Template';
+      this.runController = null;
+      if (this.root) {
+        loadingEl.classList.add('hidden');
+        this.showRunning(runBtn, stopBtn, false, 'Run Template');
+      }
     }
   },
 

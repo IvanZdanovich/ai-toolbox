@@ -264,7 +264,7 @@ describe('WorkflowManager: Given the workflow manager against the real storage m
           name: 'Collision',
           steps: [promptStep(), promptStep()],
         })
-      ).rejects.toThrow(/duplicate output key/);
+      ).rejects.toThrow(/choose another result name/);
     });
 
     it('WorkflowManager: Then it refuses a workflow with more steps than the constraint allows', async () => {

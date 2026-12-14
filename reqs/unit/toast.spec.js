@@ -80,8 +80,6 @@ describe('Toast: Given the toast component mounted in the page', () => {
   describe('Toast: When a toast of each type is shown', () => {
     it.each([
       ['success', 3000],
-      ['error', 5000],
-      ['warning', 5000],
       ['info', 3000],
     ])(
       'Toast: Then a %s toast auto-dismisses after its default duration',
@@ -97,6 +95,21 @@ describe('Toast: Given the toast component mounted in the page', () => {
     );
   });
 
+  describe('Toast: When a toast reports a problem', () => {
+    it.each(['error', 'warning'])(
+      'Toast: Then a %s toast stays until it is dismissed',
+      (type) => {
+        toast.show('Message', type);
+
+        vi.advanceTimersByTime(10 * 60 * 1000);
+        expect(document.querySelectorAll('[data-toast-id]')).toHaveLength(1);
+
+        document.querySelector('.toast-close').click();
+        expect(document.querySelectorAll('[data-toast-id]')).toHaveLength(0);
+      }
+    );
+  });
+
   describe('Toast: When a toast is dismissed by hand', () => {
     it('Toast: Then it removes the toast when clicked', () => {
       toast.show('Click to dismiss');
@@ -105,6 +118,14 @@ describe('Toast: Given the toast component mounted in the page', () => {
       el.click();
 
       expect(document.querySelectorAll('[data-toast-id]')).toHaveLength(0);
+    });
+
+    it('Toast: Then the same message again replaces the one shown', () => {
+      toast.show('Could not save', 'error');
+      toast.show('Could not save', 'error');
+      toast.show('Something else', 'error');
+
+      expect(document.querySelectorAll('.toast')).toHaveLength(2);
     });
 
     it('Toast: Then it does not auto-dismiss when duration is 0', () => {
@@ -120,32 +141,6 @@ describe('Toast: Given the toast component mounted in the page', () => {
       vi.advanceTimersByTime(100);
 
       expect(() => toast.hide(id)).not.toThrow();
-    });
-  });
-
-  describe('Toast: When a convenience method is called', () => {
-    it.each([
-      ['success', 'success'],
-      ['error', 'error'],
-      ['warning', 'warning'],
-      ['info', 'info'],
-    ])('Toast: Then %s() renders a %s toast', (method, expectedType) => {
-      toast[method]('Message');
-
-      expect(document.querySelector('.toast').className).toContain(
-        expectedType
-      );
-    });
-  });
-
-  describe('Toast: When every toast is cleared', () => {
-    it('Toast: Then it removes every visible toast', () => {
-      toast.show('One', 'info', 0);
-      toast.show('Two', 'info', 0);
-
-      toast.clear();
-
-      expect(document.querySelectorAll('[data-toast-id]')).toHaveLength(0);
     });
   });
 });

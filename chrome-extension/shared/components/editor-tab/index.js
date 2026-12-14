@@ -1,8 +1,14 @@
+import historyManager from '../../history-manager.js';
 import { sanitizeText } from '../../helpers.js';
 import Toast from '../toast.js';
+import { formProblemsMethods } from './form-problems.js';
 import { templateEditHTML, templateEditMethods } from './template-edit.js';
+import { templateGenerateMethods } from './template-generate.js';
+import { templateVariablesMethods } from './template-variables.js';
 import { templateRunHTML, templateRunMethods } from './template-run.js';
 import { workflowEditHTML, workflowEditMethods } from './workflow-edit.js';
+import { workflowStepsMethods } from './workflow-steps-edit.js';
+import { runTimelineMethods } from './run-timeline.js';
 import { workflowRunHTML, workflowRunMethods } from './workflow-run.js';
 import { chatSectionHTML, chatMethods } from './chat.js';
 
@@ -24,8 +30,8 @@ class EditorTab {
     mode,
     id = null,
     prefillInputs = null,
-    templates = [],
     onTitleChange = null,
+    onOpen = null,
   }) {
     this.type = type; // 'template' | 'workflow' | 'chat'
     this.mode = mode; // 'edit' | 'run', unused for 'chat'
@@ -33,8 +39,9 @@ class EditorTab {
     // For type 'chat', prefillInputs is the seed message text (if any)
     // rather than an inputs object.
     this.prefillInputs = prefillInputs;
-    this.templates = templates;
     this.onTitleChange = onTitleChange;
+    // Opens another tab: onOpen(type, mode, id).
+    this.onOpen = onOpen;
 
     this.uid = `editor-tab-${++uidCounter}`;
     this.title = 'Loading…';
@@ -42,7 +49,11 @@ class EditorTab {
     this.currentTemplate = null;
     this.currentWorkflow = null;
     this.workflowDraftSteps = [];
+    // What can be undone in each step's fields, which are often redrawn.
+    this.stepHistories = new WeakMap();
     this.runController = null;
+    // Set while an interrupted workflow run can be continued.
+    this.resume = null;
     this.root = null;
 
     // Follow-up chat thread shown once a template/workflow run completes.
@@ -60,11 +71,78 @@ class EditorTab {
     this.onTitleChange?.(this);
   }
 
-  // Called when the tab is closed, so an in-flight workflow run is aborted
-  // and any pending chat follow-up knows not to touch the removed DOM.
+  // Called when the tab is closed: stops whatever it is waiting for, and lets
+  // the code resuming afterwards know not to touch the removed DOM.
   destroy() {
     this.runController?.abort();
+    this.chatController?.abort();
+    this.stopFollowing?.();
     this.root = null;
+  }
+
+  // What is typed into the editor, for telling whether any of it is unsaved.
+  formState() {
+    return JSON.stringify(
+      [...this.qa('input, select, textarea')].map((field) =>
+        field.type === 'checkbox' ? field.checked : field.value
+      )
+    );
+  }
+
+  markSaved() {
+    this.savedState = this.formState();
+  }
+
+  hasUnsavedChanges() {
+    return (
+      this.savedState !== undefined &&
+      this.root !== null &&
+      this.formState() !== this.savedState
+    );
+  }
+
+  // Runs `save` unless one is already under way, so a double click on Save
+  // can't create the same thing twice. Resolves to whether it was saved; `save`
+  // returns false when there is something to correct first.
+  async saveOnce(save) {
+    if (this.saving) {
+      return false;
+    }
+    this.saving = true;
+    try {
+      // Taken first: anything typed while the save is under way isn't in it.
+      const state = this.formState();
+      if ((await save()) === false) {
+        return false;
+      }
+      if (this.root) {
+        this.savedState = state;
+        this.updateEditHeaderActions();
+      }
+      return true;
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  // Not being able to note a run down is no reason to withhold its result.
+  async recordRun(...entry) {
+    try {
+      await historyManager.addHistoryEntry(...entry);
+    } catch (error) {
+      console.error('Failed to record the run:', error);
+      Toast.show(`This run is not in History: ${error.message}`, 'warning');
+    }
+  }
+
+  showRunning(startBtn, stopBtn, running, label) {
+    const stopHadFocus = document.activeElement === stopBtn;
+    startBtn.disabled = running;
+    startBtn.textContent = label;
+    stopBtn.classList.toggle('hidden', !running);
+    if (!running && stopHadFocus) {
+      startBtn.focus();
+    }
   }
 
   q(selector) {
@@ -89,6 +167,9 @@ class EditorTab {
     // run/edit fields, and anything wanting to focus the first one has to
     // happen after that, not after render().
     this.ready = this.init().catch((error) => {
+      if (!this.root) {
+        return;
+      }
       console.error('Failed to initialize editor tab:', error);
       Toast.show('Failed to open editor', 'error');
     });
@@ -101,11 +182,14 @@ class EditorTab {
       <div class="editor-tab-header">
         <h3 class="editor-tab-title">${sanitizeText(this.title)}</h3>
         <div class="editor-tab-actions">
-          <button type="button" class="btn btn-secondary btn-small hidden" data-role="editor-duplicate-btn" title="Duplicate">
-            <svg class="icon icon--sm"><use href="#icon-copy"></use></svg>Duplicate
+          <button type="button" class="btn btn-secondary btn-small hidden" data-role="editor-edit-btn">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-edit"></use></svg>Edit
           </button>
-          <button type="button" class="btn btn-secondary btn-small hidden" data-role="editor-export-btn" title="Export">
-            <svg class="icon icon--sm"><use href="#icon-export"></use></svg>Export
+          <button type="button" class="btn btn-secondary btn-small hidden" data-role="editor-duplicate-btn">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-copy"></use></svg>Duplicate
+          </button>
+          <button type="button" class="btn btn-secondary btn-small hidden" data-role="editor-export-btn">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-export"></use></svg>Export
           </button>
         </div>
       </div>
@@ -145,6 +229,40 @@ class EditorTab {
     }
   }
 
+  // In a run tab, the way to what is being run.
+  offerEdit() {
+    const button = this.q('[data-role="editor-edit-btn"]');
+    button.classList.remove('hidden');
+    button.addEventListener('click', () =>
+      this.onOpen?.(this.type, 'edit', this.id)
+    );
+  }
+
+  // Saves, then opens a run of what was saved if "Save and run" was pressed.
+  async handleSave(e, save) {
+    e.preventDefault();
+    const wantsRun = e.submitter?.dataset.role === 'save-run-btn';
+    try {
+      const saved = await this.saveOnce(save);
+      if (saved && wantsRun) {
+        this.onOpen?.(this.type, 'run', this.id);
+      }
+    } catch (error) {
+      console.error(`Failed to save ${this.type}:`, error);
+      Toast.show(`Failed to save ${this.type}: ${error.message}`, 'error');
+    }
+  }
+
+  // Duplicate and Export take what is saved, which may not be what is on screen.
+  warnIfUnsaved(done) {
+    if (this.hasUnsavedChanges()) {
+      Toast.show(
+        `${done} the last saved version, without the changes made since.`,
+        'warning'
+      );
+    }
+  }
+
   // Shown once the template/workflow being edited already exists — there is
   // nothing to duplicate or export before the first save. Shared by both
   // edit modes.
@@ -160,10 +278,15 @@ class EditorTab {
 
 Object.assign(
   EditorTab.prototype,
+  formProblemsMethods,
   templateEditMethods,
+  templateGenerateMethods,
+  templateVariablesMethods,
   templateRunMethods,
   workflowEditMethods,
+  workflowStepsMethods,
   workflowRunMethods,
+  runTimelineMethods,
   chatMethods
 );
 

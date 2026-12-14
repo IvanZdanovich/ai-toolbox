@@ -1,5 +1,3 @@
-@import url('./variables.css');
-
 /* ========================================
    CSS RESET & BASE STYLES
    ======================================== */
@@ -21,6 +19,14 @@ html {
   line-height: 1.5;
   color: var(--color-text-primary);
   background-color: var(--color-background);
+}
+
+/* Chrome gives form controls a font of their own otherwise. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 /* ========================================
@@ -75,27 +81,6 @@ html {
 
 .section.active {
   display: block;
-}
-
-/* ========================================
-   EMPTY STATES
-   ======================================== */
-
-.empty-state {
-  text-align: center;
-  padding: var(--spacing-xl);
-  color: var(--color-text-secondary);
-}
-
-.empty-state h3 {
-  margin: 0 0 var(--spacing-sm) 0;
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-}
-
-.empty-state p {
-  margin: 0;
-  font-size: var(--font-size-sm);
 }
 
 /* ========================================
