@@ -1288,6 +1288,72 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       return tab;
     }
 
+    // A saved template run as the second step, the way most chains reuse one.
+    async function templateSecond() {
+      const template = await modules.templateManager.createTemplate({
+        name: 'Translate',
+        prompt: 'Translate {text} into {language}',
+        inputs: [
+          { name: 'text', label: 'Text' },
+          { name: 'language', label: 'Target' },
+        ],
+      });
+      const tab = await openEditor();
+      set(field(tab, 0, 'prompt'), 'Summarize {article}');
+      set(field(tab, 1, 'type'), 'template');
+      set(field(tab, 1, 'templateId'), template.id);
+      return tab;
+    }
+    const fill = (tab, name) =>
+      step(tab, 1).querySelector(`[data-fill="${name}"]`);
+
+    it('EditorTab: Then a template step shows its fields, the first filled with the step before’s result', async () => {
+      const tab = await templateSecond();
+
+      expect(fill(tab, 'text').value).toBe('steps.step_1');
+      expect(fill(tab, 'language').value).toBe('');
+      expect(
+        step(tab, 1).querySelector('.step-template-preview pre').textContent
+      ).toBe('Translate {text} into {language}');
+      expect(tab.readWorkflow().steps[1].fill).toEqual({
+        text: 'steps.step_1',
+      });
+    });
+
+    it('EditorTab: Then a field filled from a result is not asked for on the run', async () => {
+      const tab = await templateSecond();
+      const asked = () => tab.q('[data-role="workflow-inputs"]').textContent;
+      expect(asked()).not.toContain('Text');
+      expect(asked()).toContain('Target');
+
+      set(fill(tab, 'text'), '');
+
+      expect(asked()).toContain('Text');
+      expect(tab.readWorkflow().steps[1].fill).toEqual({});
+    });
+
+    it('EditorTab: Then renaming the result keeps the field filled with it', async () => {
+      const tab = await templateSecond();
+
+      set(field(tab, 0, 'outputKey'), 'summary');
+
+      expect(tab.readWorkflow().steps[1].fill).toEqual({
+        text: 'steps.summary',
+      });
+    });
+
+    it('EditorTab: Then a template step moved before the result it uses is flagged', async () => {
+      const tab = await templateSecond();
+
+      step(tab, 1).querySelector('[data-step-action="up"]').click();
+
+      expect(
+        tab.findWorkflowProblems().map(({ message }) => message)
+      ).toContain(
+        "Step 1: fill “text” from an earlier step's result, or have it asked for"
+      );
+    });
+
     it('EditorTab: Then an earlier result is inserted into a prompt without typing its name', async () => {
       const tab = await openEditor();
       set(field(tab, 1, 'prompt'), 'Improve: ');

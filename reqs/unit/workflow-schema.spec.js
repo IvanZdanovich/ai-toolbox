@@ -9,6 +9,8 @@ import { describe, it, expect } from 'vitest';
 import {
   describeWorkflowInputs,
   extractWorkflowVariables,
+  normalizeStep,
+  validateWorkflow,
 } from '../../chrome-extension/shared/workflow-schema.js';
 
 describe('WorkflowSchema: Given a workflow about to be run', () => {
@@ -71,6 +73,62 @@ describe('WorkflowSchema: Given a workflow about to be run', () => {
 
     it('WorkflowSchema: Then a deleted template adds nothing to ask for', () => {
       expect(describeWorkflowInputs(workflow, [])).toHaveLength(1);
+    });
+
+    it('WorkflowSchema: Then a field filled from an earlier result is not asked for', () => {
+      const filled = {
+        steps: [
+          workflow.steps[0],
+          { ...workflow.steps[1], fill: { text: 'steps.step_1' } },
+        ],
+      };
+
+      const names = describeWorkflowInputs(filled, [template]).map(
+        ({ name }) => name
+      );
+
+      expect(names).toEqual(['text', 'language']);
+      expect(
+        describeWorkflowInputs({ steps: [filled.steps[1]] }, [template]).map(
+          ({ name }) => name
+        )
+      ).toEqual(['language']);
+    });
+
+    it('WorkflowSchema: Then saving keeps what fills a field and drops what is not a result', () => {
+      const saved = normalizeStep(
+        {
+          type: 'template',
+          templateId: 't1',
+          fill: {
+            text: 'steps.step_1',
+            language: 'anything',
+            'a b': 'steps.x',
+          },
+        },
+        1
+      );
+
+      expect(saved.fill).toEqual({ text: 'steps.step_1' });
+    });
+
+    it('WorkflowSchema: Then a field filled from a step that is not before it is a problem', () => {
+      const problems = validateWorkflow({
+        name: 'Flow',
+        steps: [
+          {
+            type: 'template',
+            templateId: 't1',
+            outputKey: 'first',
+            fill: { text: 'steps.later' },
+          },
+          { type: 'prompt', prompt: 'x', outputKey: 'later' },
+        ],
+      });
+
+      expect(problems).toContain(
+        "Step 1: fill “text” from an earlier step's result, or have it asked for"
+      );
     });
   });
 });

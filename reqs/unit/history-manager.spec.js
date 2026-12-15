@@ -17,13 +17,28 @@ import {
   testUtils,
 } from '../support/chrome-api.mock.js';
 import { fixtures, factories } from '../unit-examples/test-data.examples.js';
-import { MAX_HISTORY_ENTRIES } from '../../chrome-extension/constraints/history.constraints.js';
+import {
+  MAX_HISTORY_ENTRIES,
+  HISTORY_AGE_CHOICES_DAYS,
+} from '../../chrome-extension/constraints/history.constraints.js';
+
+// What Settings says History keeps; each case starts from the defaults.
+const limits = vi.hoisted(() => ({ value: {} }));
 
 // Mock storage module
 vi.mock('../../chrome-extension/shared/storage.js', async () => {
+  const {
+    MAX_HISTORY_ENTRIES: defaultEntries,
+    DEFAULT_HISTORY_AGE_DAYS: defaultAge,
+  } = await import('../../chrome-extension/constraints/history.constraints.js');
   return {
     default: {
       getHistory: vi.fn().mockResolvedValue([]),
+      getHistoryLimits: vi.fn(async () => ({
+        maxEntries: defaultEntries,
+        maxAgeDays: defaultAge,
+        ...limits.value,
+      })),
       // A function the config's mockReset puts back, unlike mockResolvedValue.
       setHistory: vi.fn(async () => true),
     },
@@ -37,6 +52,7 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
   beforeEach(async () => {
     installChromeMock();
     testUtils.resetStorage();
+    limits.value = {};
 
     vi.resetModules();
 
@@ -171,6 +187,8 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
     ];
 
     beforeEach(async () => {
+      // The examples are dated long ago: kept, so they can be listed.
+      limits.value = { maxAgeDays: 0 };
       storage.getHistory.mockResolvedValue(existingHistory);
       await historyManager.init();
     });
@@ -276,6 +294,74 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
 
       // Then: Entry should have failed status
       expect(entry.status).toBe('failed');
+    });
+  });
+
+  describe('HistoryManager: When Settings limits what History keeps', () => {
+    const daysAgo = (days) =>
+      new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    const entries = () => [
+      factories.createHistoryEntry({ id: 'today', timestamp: daysAgo(0) }),
+      factories.createHistoryEntry({ id: 'last-week', timestamp: daysAgo(6) }),
+      factories.createHistoryEntry({
+        id: 'last-month',
+        timestamp: daysAgo(29),
+      }),
+      factories.createHistoryEntry({
+        id: 'last-year',
+        timestamp: daysAgo(300),
+      }),
+    ];
+    const ids = async () =>
+      (await historyManager.getAllHistory()).map(({ id }) => id);
+
+    // Kept however old unless a case says otherwise: the cases are about
+    // what they set.
+    beforeEach(() => {
+      limits.value = { maxAgeDays: 0 };
+    });
+
+    it('HistoryManager: Then entries older than the age chosen go when it opens', async () => {
+      limits.value = { maxAgeDays: HISTORY_AGE_CHOICES_DAYS[2] };
+      storage.getHistory.mockResolvedValue(entries());
+
+      await historyManager.init();
+
+      expect(await ids()).toEqual(['today', 'last-week']);
+      expect(storage.setHistory).toHaveBeenCalled();
+    });
+
+    it('HistoryManager: Then a new entry leaves only as many as chosen, newest first', async () => {
+      storage.getHistory.mockResolvedValue(entries());
+      await historyManager.init();
+      limits.value = { maxEntries: 2 };
+
+      await historyManager.addHistoryEntry('t', 'New', {}, 'r', 'completed');
+
+      expect((await ids())[1]).toBe('today');
+      expect(await ids()).toHaveLength(2);
+    });
+
+    it('HistoryManager: Then applying tighter limits drops the extra at once and says how many', async () => {
+      storage.getHistory.mockResolvedValue(entries());
+      await historyManager.init();
+      const events = [];
+      historyManager.on('history-updated', (event) => events.push(event));
+      limits.value = { maxEntries: 3, maxAgeDays: HISTORY_AGE_CHOICES_DAYS[3] };
+
+      expect(await historyManager.applyLimits()).toBe(1);
+
+      expect(await ids()).toEqual(['today', 'last-week', 'last-month']);
+      expect(events).toEqual([{ type: 'pruned', count: 1 }]);
+    });
+
+    it('HistoryManager: Then "Never" keeps entries however old', async () => {
+      limits.value = { maxAgeDays: HISTORY_AGE_CHOICES_DAYS[0] };
+      storage.getHistory.mockResolvedValue(entries());
+      await historyManager.init();
+
+      expect(await historyManager.applyLimits()).toBe(0);
+      expect(await ids()).toHaveLength(4);
     });
   });
 

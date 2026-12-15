@@ -3,7 +3,7 @@ import { LIMITS, WORKFLOW_STEP_TYPES } from '../../constants.js';
 import Toast from '../toast.js';
 import { bindModelPicker } from '../model-picker.js';
 import { loadHistories, saveHistories, writeText } from '../text-editing.js';
-import { workflowStepHTML } from './workflow-step.js';
+import { templateFields, workflowStepHTML } from './workflow-step.js';
 import {
   insertReference,
   renameReferences,
@@ -66,6 +66,14 @@ export const workflowStepsMethods = {
         element.querySelectorAll('[data-field]').forEach((field) => {
           step[field.dataset.field] = field.value;
         });
+        const fills = [...element.querySelectorAll('[data-fill]')];
+        if (fills.length > 0) {
+          step.fill = Object.fromEntries(
+            fills
+              .filter(({ value }) => value)
+              .map(({ dataset, value }) => [dataset.fill, value])
+          );
+        }
 
         if (!this.stepHistories.has(step)) {
           this.stepHistories.set(step, new Map());
@@ -105,6 +113,7 @@ export const workflowStepsMethods = {
         index,
         isLast: index === steps.length - 1,
         context: this.stepContext,
+        earlier: steps.slice(0, index),
       })
     );
     if (this.removedStep) {
@@ -159,6 +168,11 @@ export const workflowStepsMethods = {
     });
 
     container.addEventListener('change', ({ target }) => {
+      if (target.dataset.fill) {
+        this.syncWorkflowStepsFromDom();
+        this.refreshReferences();
+        return;
+      }
       this.changeStepField(target, indexOf(target));
     });
 
@@ -198,13 +212,30 @@ export const workflowStepsMethods = {
       this.stepHistories.get(step)?.delete('model');
       const model = this.q(`[data-index="${index}"] [data-field="model"]`);
       model?.closest('.workflow-field').remove();
-    } else if (field !== 'type') {
+    } else if (field !== 'type' && field !== 'templateId') {
       return;
     }
 
     this.syncWorkflowStepsFromDom();
+    if (field === 'templateId') {
+      step.fill = this.startingFill(step, index);
+    }
     this.renderWorkflowSteps();
     this.focusStep(index, `[data-field="${field}"]`);
+  },
+
+  // A template picked after another step most likely works on its result:
+  // its first field starts filled with that, which the user can change.
+  startingFill(step, index) {
+    const template = this.stepContext.templates.find(
+      ({ id }) => id === step.templateId
+    );
+    const before = this.workflowDraftSteps[index - 1];
+    const first = template && templateFields(template)[0];
+    if (!before || !first || first.name === 'previous') {
+      return {};
+    }
+    return { [first.name]: `steps.${before.outputKey}` };
   },
 
   // Later prompts follow the new name. Written into the fields in place:
@@ -222,6 +253,12 @@ export const workflowStepsMethods = {
     }
 
     renameReferences(steps.slice(index + 1), previous, name);
+    // A dropdown that offers the result keeps offering it, by its new name.
+    this.qa(`[data-fill] option[value="steps.${previous}"]`).forEach(
+      (option) => {
+        option.value = `steps.${name}`;
+      }
+    );
     // All looked up first: writing one reads the steps back from the fields.
     const renamed = [...this.qa('.workflow-step')]
       .map((element, i) => [

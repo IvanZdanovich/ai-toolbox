@@ -472,3 +472,10 @@ body {
   border-left: 3px solid var(--color-warning);
   color: var(--color-text-primary);
 }
+
+/* The two History limits side by side, where there is room. */
+.history-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 var(--spacing-md);
+}

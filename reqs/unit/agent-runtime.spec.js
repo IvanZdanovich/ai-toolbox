@@ -281,6 +281,34 @@ describe('AgentRuntime: Given the agent runtime over a doubled AI service', () =
       expect(run.output).toBe('summary text');
     });
 
+    it('AgentRuntime: Then the fields it is told to fill get the earlier result', async () => {
+      const template = { id: 't1', name: 'Translate', prompt: 'Tr {text}' };
+      templateManager.getTemplate.mockResolvedValue(template);
+      aiService.chat.mockResolvedValue({
+        content: 'the summary',
+        toolCalls: [],
+      });
+      aiService.processTemplate.mockResolvedValue({ result: 'translated' });
+
+      await runtime.runWorkflow(
+        workflow([
+          step({ outputKey: 'summary' }),
+          step({
+            type: 'template',
+            templateId: 't1',
+            fill: { text: 'steps.summary' },
+          }),
+        ]),
+        { text: 'typed at the start' }
+      );
+
+      expect(aiService.processTemplate).toHaveBeenCalledWith(
+        template,
+        expect.objectContaining({ text: 'the summary' }),
+        expect.anything()
+      );
+    });
+
     it('AgentRuntime: Then it fails clearly when the template was deleted', async () => {
       templateManager.getTemplate.mockResolvedValue(undefined);
 

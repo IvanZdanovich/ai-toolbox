@@ -19,7 +19,14 @@ import {
   STORAGE_CHUNK_SIZE,
   STORAGE_KEYS,
 } from '../../chrome-extension/constraints/storage.constraints.js';
-import { MAX_HISTORY_ENTRIES } from '../../chrome-extension/constraints/history.constraints.js';
+import {
+  MAX_HISTORY_ENTRIES,
+  DEFAULT_HISTORY_AGE_DAYS,
+  HISTORY_AGE_CHOICES_DAYS,
+} from '../../chrome-extension/constraints/history.constraints.js';
+
+const daysAgo = (days) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 import { HISTORY_STATUS } from '../../chrome-extension/shared/constants.js';
 
 const HISTORY_MANAGER = '../../chrome-extension/shared/history-manager.js';
@@ -85,6 +92,38 @@ describe('HistoryManager: Given the history manager against the real storage mod
     expect(names).not.toContain('Run 0');
   });
 
+  it('HistoryManager: Then entries older than DEFAULT_HISTORY_AGE_DAYS go when it opens, unless Settings keeps them', async () => {
+    const history = [
+      {
+        id: 'recent',
+        templateName: 'Recent',
+        inputs: {},
+        result: '',
+        timestamp: daysAgo(DEFAULT_HISTORY_AGE_DAYS - 1),
+      },
+      {
+        id: 'expired',
+        templateName: 'Expired',
+        inputs: {},
+        result: '',
+        timestamp: daysAgo(DEFAULT_HISTORY_AGE_DAYS + 1),
+      },
+    ];
+    testUtils.setStorageState({ [STORAGE_KEYS.HISTORY]: history }, 'local');
+
+    const ids = async (manager) =>
+      (await manager.getAllHistory()).map(({ id }) => id);
+    expect(await ids(await freshManager())).toEqual(['recent']);
+
+    testUtils.setStorageState({ [STORAGE_KEYS.HISTORY]: history }, 'local');
+    testUtils.setStorageState({
+      [STORAGE_KEYS.HISTORY_LIMITS]: {
+        maxAgeDays: HISTORY_AGE_CHOICES_DAYS[0],
+      },
+    });
+    expect(await ids(await freshManager())).toEqual(['recent', 'expired']);
+  });
+
   it('HistoryManager: Then it returns the newest run first after a reload', async () => {
     testUtils.setStorageState({
       [STORAGE_KEYS.HISTORY]: [
@@ -93,14 +132,14 @@ describe('HistoryManager: Given the history manager against the real storage mod
           templateName: 'Older',
           inputs: {},
           result: '',
-          timestamp: '2026-01-01T00:00:00.000Z',
+          timestamp: daysAgo(2),
         },
         {
           id: 'h2',
           templateName: 'Newer',
           inputs: {},
           result: '',
-          timestamp: '2026-06-01T00:00:00.000Z',
+          timestamp: daysAgo(1),
         },
       ],
     });

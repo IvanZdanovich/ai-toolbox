@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   TEMPLATES: 'templates',
   WORKFLOWS: 'workflows',
   HISTORY: 'history',
+  HISTORY_LIMITS: 'history_limits',
   SETTINGS: 'settings',
   TEMPLATES_SEEDED: 'templates_seeded',
   WORKFLOWS_SEEDED: 'workflows_seeded',

@@ -1,7 +1,7 @@
 import storage from './storage.js';
 import { EventEmitter } from './event-emitter.js';
 import { generateId } from './helpers.js';
-import { LIMITS, EVENTS, HISTORY_STATUS } from './constants.js';
+import { EVENTS, HISTORY_STATUS } from './constants.js';
 
 // The said part of a chat, as text: tool calls and their results are left out.
 export function chatTranscript(messages) {
@@ -17,6 +17,16 @@ export function chatTranscript(messages) {
         `${role === 'user' ? 'You' : 'Assistant'}: ${content.trim()}`
     )
     .join('\n\n');
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The newest entries, as many and as recent as Settings allows.
+function withinLimits(entries, { maxEntries, maxAgeDays }) {
+  const oldest = maxAgeDays > 0 ? Date.now() - maxAgeDays * DAY_MS : 0;
+  return entries
+    .filter(({ timestamp }) => !oldest || Date.parse(timestamp) >= oldest)
+    .slice(0, maxEntries);
 }
 
 class HistoryManager extends EventEmitter {
@@ -39,6 +49,12 @@ class HistoryManager extends EventEmitter {
         try {
           this.history = await storage.getHistory();
           this.initialized = true;
+          // Entries past their time go when History is next opened, even if
+          // nothing new was run since.
+          this.prunedOnLoad = await this.prune().catch((error) => {
+            console.error('Failed to drop expired history:', error);
+            return 0;
+          });
         } catch (error) {
           console.error('Failed to initialize HistoryManager:', error);
         } finally {
@@ -110,9 +126,10 @@ class HistoryManager extends EventEmitter {
       ...(error ? { error } : {}),
     };
 
-    await this.save(
-      [entry, ...this.history].slice(0, LIMITS.MAX_HISTORY_ENTRIES)
-    );
+    // Read before the list is: anything awaited between the two would let
+    // two runs recorded at once each save a list without the other's entry.
+    const limits = await storage.getHistoryLimits();
+    await this.save(withinLimits([entry, ...this.history], limits));
     this.emit(EVENTS.HISTORY_UPDATED, { type: 'added', entry });
 
     return entry;
@@ -138,10 +155,11 @@ class HistoryManager extends EventEmitter {
       duration: 0,
     };
 
+    const limits = await storage.getHistoryLimits();
     await this.save(
-      [entry, ...this.history.filter((other) => other.id !== id)].slice(
-        0,
-        LIMITS.MAX_HISTORY_ENTRIES
+      withinLimits(
+        [entry, ...this.history.filter((other) => other.id !== id)],
+        limits
       )
     );
     this.emit(EVENTS.HISTORY_UPDATED, {
@@ -149,6 +167,25 @@ class HistoryManager extends EventEmitter {
       entry,
     });
     return entry;
+  }
+
+  /** Drops what is past the limits now, as when they were just tightened.
+   * Returns how many entries went. */
+  async applyLimits() {
+    // Loading applies them too: what it dropped counts as dropped here.
+    const loading = !this.initialized;
+    await this.requireLoaded();
+    return (loading ? this.prunedOnLoad : 0) + (await this.prune());
+  }
+
+  async prune() {
+    const kept = withinLimits(this.history, await storage.getHistoryLimits());
+    const removed = this.history.length - kept.length;
+    if (removed > 0) {
+      await this.save(kept);
+      this.emit(EVENTS.HISTORY_UPDATED, { type: 'pruned', count: removed });
+    }
+    return removed;
   }
 
   async deleteHistoryEntry(id) {

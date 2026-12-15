@@ -278,7 +278,12 @@ html {
    MAIN CONTENT AREA
    ======================================== */
 
+/* Positioned so that what sits absolutely inside it (screen-reader-only text
+   such as a chat's announcer) is placed and clipped here. Otherwise it is
+   placed against the page, stretches it past the panel, and the whole page
+   scrolls, taking the bottom bar with it. */
 .sidepanel-content {
+  position: relative;
   flex: 1;
   overflow-y: auto;
   padding: var(--spacing-sm);
@@ -665,15 +670,210 @@ html {
   color: var(--color-text-secondary);
 }
 
-.empty-state::before {
-  content: '';
+.art-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* The picture above an empty list. */
+.empty-art {
   display: block;
-  width: 48px;
-  height: 48px;
+  width: 160px;
+  height: 120px;
   margin: 0 auto var(--spacing-md);
-  border-radius: 50%;
-  background: var(--gradient-accent);
-  opacity: 0.12;
+  animation: art-float 5s ease-in-out infinite;
+
+  --art-card: #fff;
+  --art-edge: #dbe3f0;
+  --art-line: #e5e7eb;
+  --art-ink: #94a3b8;
+}
+
+.art-ground {
+  fill: var(--art-line);
+}
+
+.art-card {
+  fill: var(--art-card);
+  stroke: var(--art-edge);
+  stroke-width: 1.5;
+}
+
+.art-card-back {
+  opacity: 0.55;
+}
+
+.art-card-mid {
+  opacity: 0.8;
+}
+
+.art-line {
+  fill: var(--art-line);
+}
+
+.art-line-strong {
+  fill: #c7d2fe;
+}
+
+.art-clock-face {
+  fill: #fff;
+}
+
+.art-clock-hands,
+.art-rewind,
+.art-flow,
+.art-check,
+.art-handle {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.art-clock-hands {
+  stroke: #6366f1;
+  stroke-width: 2.6;
+}
+
+.art-rewind {
+  stroke: #a5b4fc;
+  stroke-width: 2.5;
+  stroke-dasharray: 4 5;
+}
+
+.art-rewind-head {
+  fill: #a5b4fc;
+}
+
+.art-clock {
+  transform-origin: 120px 40px;
+  animation: art-tick 5s ease-in-out infinite;
+}
+
+.art-spark {
+  fill: #fbbf24;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: art-twinkle 2.6s ease-in-out infinite;
+}
+
+.art-spark-late {
+  animation-delay: 1.3s;
+}
+
+.art-dot {
+  fill: #c4b5fd;
+}
+
+.art-braces {
+  fill: #6366f1;
+  font: 700 26px var(--font-family-mono);
+}
+
+.art-pencil-tip {
+  fill: #fcd34d;
+}
+
+.art-flow {
+  stroke: #a5b4fc;
+  stroke-width: 3;
+  stroke-dasharray: 5 6;
+  animation: art-flow 1.6s linear infinite;
+}
+
+.art-check {
+  stroke: #fff;
+  stroke-width: 2.4;
+}
+
+.art-lens {
+  fill: rgb(255, 255, 255, 0.7);
+  stroke: #6366f1;
+  stroke-width: 4;
+}
+
+.art-handle {
+  stroke: #6366f1;
+  stroke-width: 6;
+}
+
+.art-question {
+  fill: #6366f1;
+  font: 700 18px var(--font-family-base);
+}
+
+@media (prefers-color-scheme: dark) {
+  .empty-art {
+    --art-card: #1f2937;
+    --art-edge: #374151;
+    --art-line: #374151;
+  }
+
+  .art-clock-face {
+    fill: #111827;
+  }
+
+  .art-line-strong {
+    fill: #4338ca;
+  }
+
+  .art-lens {
+    fill: rgb(17, 24, 39, 0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-art,
+  .empty-art * {
+    animation: none;
+  }
+}
+
+@keyframes art-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes art-tick {
+  0%,
+  80%,
+  100% {
+    transform: rotate(0);
+  }
+
+  88% {
+    transform: rotate(-8deg);
+  }
+
+  94% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes art-twinkle {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.7);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes art-flow {
+  to {
+    stroke-dashoffset: -22;
+  }
 }
 
 .empty-state h3 {
@@ -1208,8 +1408,6 @@ html {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
-  max-height: 320px;
-  overflow-y: auto;
   padding: var(--spacing-sm);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--border-radius-lg);
@@ -1470,8 +1668,22 @@ html {
   white-space: pre-wrap;
 }
 
+/* The thread grows with the page rather than scrolling in a box of its own,
+   and the message box stays pinned at the foot of the panel while it does.
+   The negative offset covers the content's bottom padding, which would
+   otherwise leave a strip where the thread shows through under the box. */
 .chat-form {
+  position: sticky;
+  bottom: calc(-1 * var(--spacing-sm));
   margin-top: var(--spacing-sm);
+  padding-block: var(--spacing-sm) calc(var(--spacing-xs) + var(--spacing-sm));
+  background: var(--color-background);
+}
+
+.chat-message,
+.chat-typing {
+  /* Clear of the pinned message box when scrolled into view. */
+  scroll-margin-bottom: 120px;
 }
 
 .chat-input {
@@ -1488,7 +1700,7 @@ html {
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-sm);
-  margin-top: var(--spacing-xs);
+  margin-top: var(--spacing-md);
 }
 
 .chat-keys-hint {
@@ -1506,24 +1718,9 @@ html {
 }
 
 .chat-tab .chat-thread {
-  max-height: none;
-  overflow: visible;
   padding: 0;
   border: none;
   background: none;
-}
-
-.chat-tab .chat-message,
-.chat-tab .chat-typing {
-  /* Clear of the message box pinned below when scrolled into view. */
-  scroll-margin-bottom: 120px;
-}
-
-.chat-tab .chat-form {
-  position: sticky;
-  bottom: 0;
-  padding-block: var(--spacing-sm) var(--spacing-xs);
-  background: var(--color-background);
 }
 
 /* ========================================

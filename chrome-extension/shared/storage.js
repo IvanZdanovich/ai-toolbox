@@ -297,9 +297,34 @@ class ChromeStorage {
     });
   }
 
-  /** `shown`: the animated toolbox gives notifications and hints. */
+  /** `shown`: the animated toolbox gives notifications and hints. `place`:
+   * where it was put. `chatty`: it shares tips of its own; `hintsSeen`
+   * keeps it from repeating one before it has said them all. */
   async getAssistant() {
-    return { shown: true, ...(await this.get(STORAGE_KEYS.ASSISTANT)) };
+    return {
+      shown: true,
+      chatty: true,
+      hintsSeen: [],
+      ...(await this.get(STORAGE_KEYS.ASSISTANT)),
+    };
+  }
+
+  /** How much History keeps: `maxEntries` at most, none older than
+   * `maxAgeDays` (30 unless changed; 0 keeps them however old). Synced, so every device keeps
+   * the same. */
+  async getHistoryLimits() {
+    return {
+      maxEntries: LIMITS.MAX_HISTORY_ENTRIES,
+      maxAgeDays: LIMITS.DEFAULT_HISTORY_AGE_DAYS,
+      ...(await this.get(STORAGE_KEYS.HISTORY_LIMITS)),
+    };
+  }
+
+  async setHistoryLimits(changes) {
+    return this.set(STORAGE_KEYS.HISTORY_LIMITS, {
+      ...(await this.getHistoryLimits()),
+      ...changes,
+    });
   }
 
   async setAssistant(changes) {

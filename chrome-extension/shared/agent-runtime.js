@@ -185,10 +185,15 @@ export class AgentRuntime {
     }
 
     // Template variables are filled from the shared context by name, so a
-    // template slots into a workflow without any extra wiring.
+    // template slots into a workflow without any extra wiring; `fill` puts an
+    // earlier step's result into the fields chosen for it.
+    const values = { ...context };
+    for (const [field, from] of Object.entries(step.fill || {})) {
+      values[field] = context[from] ?? '';
+    }
     const result = await this.aiService.processTemplate(
       template,
-      context,
+      values,
       requestOptions(step, options)
     );
 

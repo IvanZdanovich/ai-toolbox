@@ -1,6 +1,10 @@
 import { textToolsHTML } from '../text-editing.js';
 import { AGENT_TOOLS } from '../../agent-tools.js';
-import { sanitizeText } from '../../helpers.js';
+import {
+  extractVariables,
+  sanitizeText,
+  variableLabel,
+} from '../../helpers.js';
 import { LIMITS, WORKFLOW_STEP_TYPES } from '../../constants.js';
 import { AI_PROVIDERS } from '../../providers.js';
 import { modelPickerHTML } from '../model-picker.js';
@@ -17,7 +21,7 @@ const STEP_TYPES = {
   },
   [WORKFLOW_STEP_TYPES.TEMPLATE]: {
     label: 'Run a saved template',
-    help: 'Its variables are asked for when you run the workflow. One named {previous} gets the result of the step before.',
+    help: 'Runs one of your templates as it is. Choose below what fills each of its fields.',
   },
 };
 
@@ -41,22 +45,79 @@ function fieldHTML(id, field, label, control, help = '') {
     </div>`;
 }
 
-function bodyHTML(step, id, templates) {
+// A template's fields, as its editor described them, or from its prompt.
+export function templateFields(template) {
+  return template.inputs?.length
+    ? template.inputs
+    : extractVariables(template.prompt || '').map((name) => ({ name }));
+}
+
+// What fills each of the template's fields: asked for at the start, or an
+// earlier step's result. {previous} is always the step before's.
+function fillHTML(step, id, template, earlier) {
+  const fields = templateFields(template);
+  if (fields.length === 0) {
+    return '<p class="form-help">This template has no fields to fill in.</p>';
+  }
+  const sources = [
+    ['', 'Ask at the start'],
+    ...earlier.map(({ name, outputKey }, i) => [
+      `steps.${outputKey}`,
+      `Result of ${i + 1}. ${name}`,
+    ]),
+  ];
+  const rows = fields.map(({ name, label }, i) => {
+    const chosen = step.fill?.[name] || '';
+    // Kept when the step it names moved after this one, to be flagged.
+    const options = sources.some(([value]) => value === chosen)
+      ? sources
+      : [
+          ...sources,
+          [
+            chosen,
+            `“${chosen.slice('steps.'.length)}”, not a step before this`,
+          ],
+        ];
+    const control =
+      name === 'previous'
+        ? `<span class="fill-fixed">Result of the step before</span>`
+        : `<select class="form-input" id="${id}-fill-${i}" data-fill="${sanitizeText(name)}">
+            ${optionsHTML(options, chosen)}
+          </select>`;
+    return `
+      <div class="fill-row">
+        <label class="fill-name" for="${id}-fill-${i}">${sanitizeText(label || variableLabel(name))}
+          <code>{${sanitizeText(name)}}</code></label>
+        ${control}
+      </div>`;
+  });
+  return `
+    <div class="workflow-field step-fill" role="group" aria-labelledby="${id}-fill">
+      <span class="input-mini-label" id="${id}-fill">Its fields, filled with</span>
+      ${rows.join('')}
+    </div>
+    <details class="step-template-preview">
+      <summary>What it sends</summary>
+      <pre>${sanitizeText(template.prompt || '')}</pre>
+    </details>`;
+}
+
+function bodyHTML(step, id, templates, earlier) {
   if (step.type === WORKFLOW_STEP_TYPES.TEMPLATE) {
-    return fieldHTML(
-      id,
-      'templateId',
-      'Template',
-      (attributes) => `
+    const template = templates.find(({ id: t }) => t === step.templateId);
+    return (
+      fieldHTML(
+        id,
+        'templateId',
+        'Template',
+        (attributes) => `
       <select class="form-input" ${attributes}>
         ${optionsHTML(
-          [
-            ['', 'Choose a template…'],
-            ...templates.map((template) => [template.id, template.name]),
-          ],
+          [['', 'Choose a template…'], ...templates.map((t) => [t.id, t.name])],
           step.templateId || ''
         )}
       </select>`
+      ) + (template ? fillHTML(step, id, template, earlier) : '')
     );
   }
 
@@ -185,9 +246,12 @@ function optionsSectionHTML(step, id, context) {
 /**
  * One step's card in the workflow editor. `id` namespaces the label/input ids;
  * `context` is what the dropdowns offer: { templates, providers,
- * defaultProvider }.
+ * defaultProvider }; `earlier`, the steps before it.
  */
-export function workflowStepHTML(step, { id, index, isLast, context }) {
+export function workflowStepHTML(
+  step,
+  { id, index, isLast, context, earlier = [] }
+) {
   const number = index + 1;
   const action = (name, label, disabled, content) =>
     `<button type="button" class="action-btn${name === 'remove' ? ' delete' : ''}"
@@ -227,7 +291,7 @@ export function workflowStepHTML(step, { id, index, isLast, context }) {
             )}</select>`,
           STEP_TYPES[step.type]?.help
         )}
-        ${bodyHTML(step, id, context.templates)}
+        ${bodyHTML(step, id, context.templates, earlier)}
         ${optionsSectionHTML(step, id, context)}
       </div>
     </div>`;

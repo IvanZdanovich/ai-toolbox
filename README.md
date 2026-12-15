@@ -8,7 +8,8 @@ A Chrome extension that provides an AI-powered template toolbox for automating r
 - **Agentic workflows** — chain prompts, saved templates and tool-using agents into one repeatable run
 - Cloud and **local** AI providers, with per-provider model and endpoint settings
 - Side panel UI for quick access
-- Prompt, workflow and chat history (kept on this device, not synced)
+- Prompt, workflow and chat history (kept on this device, not synced), cleaned up automatically: choose in Settings how many entries to keep (25 to 500, 100 by default) and after how long to delete them (30 days by default; from a day to a year, or
+  never)
 - Templates and workflows kept on your computer with no size limit, and synced to your other devices while they fit in Chrome's 100 KB
 - Import/Export templates and workflows
 
@@ -16,14 +17,16 @@ A Chrome extension that provides an AI-powered template toolbox for automating r
 
 A workflow is an ordered list of steps that share one context. Three step types:
 
-| Type                        | What it does                                                                                                           |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Ask the AI**              | One model call.                                                                                                        |
-| **Let an agent work on it** | A tool-calling loop: the model calls tools, reads the results, and repeats until it can answer or has used its rounds. |
-| **Run a saved template**    | Runs one of your templates, filling its variables from the workflow context.                                           |
+| Type                        | What it does                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Ask the AI**              | One model call.                                                                                                                            |
+| **Let an agent work on it** | A tool-calling loop: the model calls tools, reads the results, and repeats until it can answer or has used its rounds.                     |
+| **Run a saved template**    | Runs one of your templates as it is. For each of its fields you choose: ask for it at the start, or fill it with an earlier step's result. |
 
 Each step's result has a **result name**. Later steps use it as `{steps.result_name}`, or `{previous}` for the step just before. Any other `{placeholder}` becomes an input you fill in when you run the workflow. The **Insert** buttons under a prompt
 write all of these for you.
+
+A template step lists the template's fields with a **Filled with** choice each, and shows what the template sends. Picked after another step, its first field starts filled with that step's result.
 
 Tools an agent step can be given:
 
@@ -87,8 +90,10 @@ calling on the API used here. Under **More options** a step can be given a provi
 5. **Chat** (bottom left): ask anything. When a request fits one of your templates, it is used, with its variables filled in from what you have said; anything the conversation hasn't said is asked for. A note under the reply shows which template was
    used and with what
 6. View results in the History tab: what each run was given and what came back, with the reason when one failed. Copy a result or run it again. Chats are kept there too, as they go: copy one, or continue it where you left off
-7. The **toolbox** in the bottom-right corner tells you what happened, in speech bubbles, thinks while something works, and dozes off when nothing does. Drag it anywhere, or focus it and use the arrow keys; Home sends it back, and clicking it opens a
-   chat. Don't want it? Turn off **Show the animated toolbox** in Settings, and the same messages show as ordinary notifications
+7. The **toolbox** in the bottom-right corner tells you what happened, in speech bubbles, thinks while something works, and dozes off when nothing does. Left alone, it shares one tip about the screen you're on, then waits until you next click or move
+   it before another; turn tips off with **Tips** in Settings. Click a bubble, or press Escape on the toolbox, to close it. When bored it fetches a coffee (click it to make it throw the cup away), reads a book on the bottom bar, or tinkers with a
+   tool; anything that happens brings it straight back. Drag it anywhere, or focus it and use the arrow keys; Home sends it back, and clicking it opens a chat. Don't want it? Turn off **Show the animated toolbox** in Settings, and the same messages
+   show as ordinary notifications
 
 The full screen button at the bottom opens the panel in a tab of its own, with the editor or run you had open.
 

@@ -75,8 +75,11 @@
   its states as classes animated in `components.css`: lasting ones (walking, carried, thinking, asleep) and one-off reactions (talking, success, error, warning, news, landing, idle fidgets). `toolbox-assistant.js` places it and gives it its voice:
   page elements marked `data-assistant-says`, the `#toastContainer` live region and the Chrome AI hint, are moved into its speech bubbles while it is on and put back when it is off, so the same messages are heard either way. It is told what happens
   through DOM events from `assistant-signals.js` (`signalMood`, `signalBusy`), which `Toast.show`, chat and runs send whether or not anyone listens, so nothing depends on it. Whether it is shown is kept in `assistant.shown`, on at first, applied at
-  once on every open page through storage events. Rejected: docking it into a button or header, which ties it to one page's layout and leaves it under dialogs; a second notification channel for it, which would have to be kept in step with toasts and
-  announced twice.
+  once on every open page through storage events. Besides notifications it gives tips of its own, from `assistant-remarks.js`, about the screen it is on, which each page supplies (`sidepanel/assistant-hints.js`, `settings/assistant-hints.js`): left
+  alone it says one, then none until the user touches it (clicks, drags or moves it), so it never nags; never over a notification, while something works or while it is away in a scene; unseen tips first (`assistant.hintsSeen`); all off with "Tips"
+  (`assistant.chatty`). Bubbles have no close button: a click or Escape on the toolbox closes them. When bored (30 s with nothing happening) it may play a scene from `assistant-scenes.js` (fetching a coffee it holds until touched, then throws away;
+  reading a book sitting on the bottom bar; inspecting a tool from inside itself); anything that happens ends a scene and puts it back where it stood at once. Drag and keys live in `assistant-handling.js`, keeping the toolbox module under the line
+  limit. Rejected: docking it into a button or header, which ties it to one page's layout and leaves it under dialogs; a second notification channel for it, which would have to be kept in step with toasts and announced twice.
 - **consequences:** the figure lies over page content wherever it is put, by design, and only it and its bubbles take clicks. Toast's slide-in becomes a pop from the toolbox while it is on. Arrow-key moves are saved once they stop, as sync storage
   allows few writes a minute. Animations stop under prefers-reduced-motion through `base.css`, and every state also shows without them. History entries of failed runs now carry `error`, the reason shown in History.
 - **constraints:** none
@@ -84,3 +87,20 @@
 - **spec_changes:** functional · implementation
 - **specs_affected:** unit (`markdown.spec.js`) · integration (`sidepanel.integration.spec.js`, `settings.integration.spec.js`, `editor-tab.integration.spec.js`)
 - **links:** extension.adr-4
+
+## extension.adr-6 — A template step says what fills each of its template's fields
+
+- **status:** accepted
+- **date:** 2026-12-15
+- **context:** a workflow step running a saved template showed only a dropdown. Its fields were all asked for at the start of the run, except one named exactly `{previous}`, so passing an earlier result into a template meant editing the template for
+  that convention, which nothing on screen told.
+- **decision:** a template step stores `fill`, `{ field: 'steps.<outputKey>' }`: the fields filled with an earlier step's result. Any other field is asked for at the start, as before, so a saved workflow without `fill` runs unchanged and `{previous}`
+  keeps working. The editor lists the template's fields with a "Filled with" dropdown each and a preview of what the template sends; a template picked after another step starts with its first field filled with that step's result. Rejected: copying
+  the template's prompt into the step, which would stop following later edits to the template.
+- **consequences:** `describeWorkflowInputs` leaves filled fields out of what a run asks for; the runtime puts the result into those fields only for that step. A step moved before the result it uses keeps the choice and is flagged, not silently
+  turned back into a question. Renaming a result renames it in `fill` too.
+- **constraints:** none
+- **rules:** none
+- **spec_changes:** functional
+- **specs_affected:** unit (`workflow-schema.spec.js`, `agent-runtime.spec.js`) · integration (`editor-tab.integration.spec.js`)
+- **links:** extension.adr-3

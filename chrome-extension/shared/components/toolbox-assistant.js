@@ -1,7 +1,10 @@
 import storage from '../storage.js';
 import { STORAGE_KEYS } from '../constants.js';
 import { ASSISTANT_EVENTS } from './assistant-signals.js';
-import { ToolboxFigure } from './toolbox-figure.js';
+import { ToolboxFigure, FIDGETS } from './toolbox-figure.js';
+import { Remarks } from './assistant-remarks.js';
+import { Scenes } from './assistant-scenes.js';
+import { enableDragging, moveByKey } from './assistant-handling.js';
 
 /**
  * The toolbox assistant: a character standing on top of the page, by default
@@ -19,18 +22,17 @@ import { ToolboxFigure } from './toolbox-figure.js';
  */
 
 // The figure's size on the page, and how close it may come to an edge.
-const WIDTH = 56;
-const HEIGHT = 63;
+const WIDTH = 76;
+const HEIGHT = 85;
 const MARGIN = 6;
 const WALK_PX_PER_SECOND = 150;
 // A long way is walked faster, so it is never kept waiting for.
 const LONGEST_WALK_S = 1.6;
-const KEY_STEP = { small: 24, large: 96 };
-// A press that moves less than this is a click, not a drag.
-const DRAG_THRESHOLD = 5;
 // Between idle fidgets, in milliseconds.
 const FIDGET_EVERY_MS = 24_000;
 const SAVE_AFTER_MS = 400;
+// Once bored, how likely an idle moment is a scene rather than a fidget.
+const SCENE_CHANCE = 0.5;
 
 const reducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
@@ -45,6 +47,8 @@ let layer = null;
 let button = null;
 let bubbles = null;
 let figure = null;
+let remarks = null;
+let scenes = null;
 let position = { x: 0, y: 0 };
 let busy = 0;
 const timers = {};
@@ -93,12 +97,14 @@ function placeBubbles() {
   });
 }
 
-function moveTo(target, { walk = false } = {}) {
-  const next = clamp(target);
+/** Returns how long the walk takes, in seconds. `free` lets a scene take it
+ * past the edges. */
+function moveTo(target, { walk = false, free = false } = {}) {
+  const next = free ? target : clamp(target);
   const distance = Math.hypot(next.x - position.x, next.y - position.y);
   // Already there, as when its own saved move comes back from storage.
   if (distance < 1 && button.style.transform) {
-    return;
+    return 0;
   }
   const seconds =
     walk && distance > 2 && !reducedMotion()
@@ -118,6 +124,33 @@ function moveTo(target, { walk = false } = {}) {
   position = next;
   button.style.transform = `translate(${next.x}px, ${next.y}px)`;
   placeBubbles();
+  return seconds;
+}
+
+// What the idle scenes may do with it; see assistant-scenes.js.
+const stage = {
+  get figure() {
+    return figure;
+  },
+  at: () => position,
+  width: () => viewport().width,
+  walk: (point) => moveTo(point, { walk: true, free: true }),
+  jump: (point) => moveTo(point),
+  offstage: (side) => (side === 'left' ? -WIDTH - 20 : viewport().width + 20),
+  seat: () => viewport().height - HEIGHT - (options.seat?.() ?? MARGIN),
+};
+
+/** The user did something to it: a held coffee goes, a scene stops, and one
+ * more tip may come. Returns whether a coffee was thrown. */
+function touched() {
+  remarks.touched();
+  return scenes.activity({ touched: true });
+}
+
+// Escape closes what it is saying.
+function hush() {
+  remarks.dismiss();
+  bubbles.querySelectorAll('.toast').forEach((toast) => toast.click());
 }
 
 // Sync storage allows few writes a minute, so key presses in a row save once.
@@ -132,68 +165,6 @@ function save() {
 function goHome() {
   moveTo(fromPlace(null), { walk: true });
   void storage.setAssistant({ place: null });
-}
-
-function onKey(event) {
-  const step = event.shiftKey ? KEY_STEP.large : KEY_STEP.small;
-  const moves = {
-    ArrowLeft: [-step, 0],
-    ArrowRight: [step, 0],
-    ArrowUp: [0, -step],
-    ArrowDown: [0, step],
-  };
-  if (event.key === 'Home') {
-    event.preventDefault();
-    goHome();
-  } else if (moves[event.key]) {
-    event.preventDefault();
-    const [dx, dy] = moves[event.key];
-    moveTo({ x: position.x + dx, y: position.y + dy }, { walk: true });
-    save();
-  }
-}
-
-// Pressing and moving carries it; pressing and letting go is a click.
-function enableDragging() {
-  let press = null;
-  let carried = false;
-  button.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) {
-      return;
-    }
-    press = { x: event.clientX, y: event.clientY, from: position };
-    carried = false;
-    button.setPointerCapture?.(event.pointerId);
-  });
-  button.addEventListener('pointermove', (event) => {
-    if (!press) {
-      return;
-    }
-    const dx = event.clientX - press.x;
-    const dy = event.clientY - press.y;
-    if (!carried && Math.hypot(dx, dy) < DRAG_THRESHOLD) {
-      return;
-    }
-    if (!carried) {
-      carried = true;
-      figure.carried(true);
-    }
-    moveTo({ x: press.from.x + dx, y: press.from.y + dy });
-  });
-  const release = () => {
-    if (press && carried) {
-      figure.carried(false);
-      save();
-      // The click that follows a drop is not a click on it.
-      button.addEventListener('click', (e) => e.stopImmediatePropagation(), {
-        capture: true,
-        once: true,
-      });
-    }
-    press = null;
-  };
-  button.addEventListener('pointerup', release);
-  button.addEventListener('pointercancel', release);
 }
 
 // Its eyes follow the pointer, at most once a frame.
@@ -230,6 +201,16 @@ function build() {
   layer.showPopover?.();
   figure = new ToolboxFigure(button);
   figure.thinking(busy > 0);
+  figure.react('enter');
+  remarks = new Remarks({
+    bubbles,
+    figure,
+    hints: options.hints,
+    away: () => Boolean(scenes?.playing),
+  });
+  scenes = new Scenes(stage);
+  remarks.setBusy(busy > 0);
+  void remarks.start();
 
   // Its voice: the page's own live regions and hints, moved in while it is on.
   document.querySelectorAll('[data-assistant-says]').forEach((element) => {
@@ -240,27 +221,56 @@ function build() {
   });
 
   button.addEventListener('click', () => {
+    // A coffee in hand is thrown away; that is all this click does.
+    if (touched()) {
+      return;
+    }
     figure.react('giggle');
     options.onActivate?.();
   });
-  button.addEventListener('keydown', onKey);
-  enableDragging();
+  const handling = {
+    at: () => position,
+    touched,
+    moveTo,
+    save,
+    goHome,
+    hush,
+    pickedUp: () => {
+      figure.carried(true);
+      remarks.dismiss();
+    },
+    dropped: () => figure.carried(false),
+  };
+  button.addEventListener('keydown', (event) => moveByKey(event, handling));
+  enableDragging(button, handling);
   timers.fidget = setInterval(() => {
-    if (!figure.is('is-thinking') && !figure.is('is-sleeping')) {
-      figure.react(Math.random() < 0.5 ? 'wave' : 'glance');
+    if (
+      ['is-thinking', 'is-sleeping', 'holds-coffee'].some((state) =>
+        figure.is(state)
+      ) ||
+      scenes.playing
+    ) {
+      return;
+    }
+    if (scenes.bored() && !reducedMotion() && Math.random() < SCENE_CHANCE) {
+      void scenes.play();
+    } else {
+      figure.react(FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
     }
   }, FIDGET_EVERY_MS);
 }
 
 function tearDown() {
   clearInterval(timers.fidget);
+  remarks.stop();
+  scenes.stop();
   clearTimeout(timers.walk);
   [...bubbles.children].forEach((element) => {
     element.assistantHome?.replaceWith(element);
   });
   figure.destroy();
   layer.remove();
-  layer = button = bubbles = figure = null;
+  layer = button = bubbles = figure = remarks = scenes = null;
 }
 
 function show(wanted, place) {
@@ -268,8 +278,10 @@ function show(wanted, place) {
   // A page that replaced its body took the layer with it.
   if (layer && !layer.isConnected) {
     clearInterval(timers.fidget);
+    remarks.stop();
+    scenes.stop();
     figure.destroy();
-    layer = button = bubbles = figure = null;
+    layer = button = bubbles = figure = remarks = scenes = null;
   }
   document.body.classList.toggle('assistant-on', shown);
   if (shown && !layer) {
@@ -288,29 +300,37 @@ function show(wanted, place) {
  * Starts the assistant on this page, if it is turned on, and keeps it in step
  * with the setting. `home()` gives its corner as { right, bottom } distances;
  * `onActivate` is what clicking it does; `label` names it; `shown: false`
- * keeps it off on this page whatever the setting.
+ * keeps it off on this page whatever the setting; `hints()` gives the tips
+ * for what is on screen now, as [{ id, text }]; `seat()` how far above the
+ * bottom it sits to read, on the page's bottom bar.
  */
 export async function startAssistant({
   shown: allowed = true,
   home = () => ({ right: 12, bottom: 12 }),
   onActivate = null,
   label = 'Toolbox assistant',
+  hints = () => [],
+  seat = null,
 } = {}) {
   if (options) {
     return;
   }
-  options = { allowed, home, onActivate, label };
+  options = { allowed, home, onActivate, label, hints, seat };
 
-  document.addEventListener(ASSISTANT_EVENTS.MOOD, (event) =>
-    figure?.say(event.detail.mood)
-  );
+  document.addEventListener(ASSISTANT_EVENTS.MOOD, (event) => {
+    scenes?.activity();
+    figure?.say(event.detail.mood);
+  });
   document.addEventListener(ASSISTANT_EVENTS.BUSY, (event) => {
+    scenes?.activity();
     busy = Math.max(0, busy + (event.detail.busy ? 1 : -1));
     figure?.thinking(busy > 0);
+    remarks?.setBusy(busy > 0);
   });
   document.addEventListener('pointermove', followPointer, { passive: true });
   window.addEventListener('resize', async () => {
     if (layer) {
+      scenes.activity();
       moveTo(fromPlace((await storage.getAssistant()).place));
     }
   });
@@ -319,10 +339,11 @@ export async function startAssistant({
     if (!keys.has(STORAGE_KEYS.ASSISTANT)) {
       return;
     }
-    const { shown, place } = await storage.getAssistant();
+    const { shown, place, chatty } = await storage.getAssistant();
     show(shown, place);
     if (layer) {
       moveTo(fromPlace(place), { walk: true });
+      remarks.setChatty(chatty);
     }
   });
 
@@ -331,11 +352,20 @@ export async function startAssistant({
 }
 
 /**
- * The Settings controls: a checkbox that turns it on and off everywhere, and
- * a button that sends it back to its corner.
+ * The Settings controls: a checkbox that turns it on and off everywhere, a
+ * button that sends it back to its corner, and a checkbox for its tips and
+ * comments.
  */
-export async function bindAssistantControls(checkbox, homeButton) {
-  checkbox.checked = (await storage.getAssistant()).shown;
+export async function bindAssistantControls(checkbox, homeButton, chattyBox) {
+  const state = await storage.getAssistant();
+  checkbox.checked = state.shown;
+  if (chattyBox) {
+    chattyBox.checked = state.chatty;
+    chattyBox.addEventListener('change', () => {
+      remarks?.setChatty(chattyBox.checked);
+      void storage.setAssistant({ chatty: chattyBox.checked });
+    });
+  }
   checkbox.addEventListener('change', async () => {
     if (options) {
       show(checkbox.checked, (await storage.getAssistant()).place);

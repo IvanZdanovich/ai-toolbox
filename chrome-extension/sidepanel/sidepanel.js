@@ -17,6 +17,7 @@ import {
 } from '../shared/components/index.js';
 import { offerBrowserAi } from './browser-ai-hint.js';
 import { EditorTabs } from './editor-tabs.js';
+import { panelHints } from './assistant-hints.js';
 import { clearHistory, copyResult, deleteEntry } from './entry-actions.js';
 import { ListView } from './list-view.js';
 import { LISTS } from './lists.js';
@@ -56,14 +57,18 @@ class SidePanelApp {
     try {
       // First, so that Settings can be opened even if nothing else loads.
       this.setupEventListeners();
+      const bar = () => document.querySelector('.sidepanel-footer');
       void startAssistant({
-        // Its corner is above the footer, clear of the buttons there.
-        home: () => ({
-          right: 12,
-          bottom: document.querySelector('.sidepanel-footer').offsetHeight + 8,
-        }),
+        // It stands above the bottom bar, clear of its buttons; it sits on it.
+        home: () => ({ right: 12, bottom: bar().offsetHeight + 8 }),
+        seat: () => bar().offsetHeight - 16,
         onActivate: () => this.editorTabs.add('chat', null),
         label: 'Toolbox assistant: open a chat',
+        hints: () =>
+          panelHints(
+            this.currentSection,
+            this.editorTabs.get(this.currentSection)
+          ),
       });
 
       await Promise.all([

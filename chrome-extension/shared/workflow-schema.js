@@ -18,7 +18,11 @@ import { AGENT_TOOL_NAMES } from './agent-tools.js';
  *
  * Steps reference earlier output with {steps.<outputKey>} or {previous}; any
  * other {placeholder} becomes an input the user fills in before the run.
+ * A template step's `fill` says which of its template's fields an earlier
+ * result fills, as { field: 'steps.<outputKey>' }; the rest are asked for.
  */
+
+const FILL_REFERENCE = /^steps\.[\w-]+$/;
 
 const STEP_REFERENCE = /^(?:steps\.[\w-]+|previous)$/;
 
@@ -44,9 +48,10 @@ export function describeWorkflowInputs(workflow, templates = []) {
       step.type === WORKFLOW_STEP_TYPES.TEMPLATE
         ? template?.inputs || []
         : extractVariables(step.prompt || '').map((name) => ({ name }));
+    const filled = step.type === WORKFLOW_STEP_TYPES.TEMPLATE ? step.fill : {};
 
     for (const { name, label, placeholder, defaultValue } of described) {
-      if (STEP_REFERENCE.test(name)) {
+      if (STEP_REFERENCE.test(name) || filled?.[name]) {
         continue;
       }
       const known = inputs.get(name);
@@ -125,6 +130,15 @@ function stepProblems(step, seenKeys) {
   if (step.type === TEMPLATE) {
     if (!step.templateId) {
       problems.push(['templateId', 'choose a template to run']);
+    }
+    // Steps can be reordered after a field was set to a result.
+    for (const [field, from] of Object.entries(step.fill || {})) {
+      if (!seenKeys.has(from.replace(/^steps\./, ''))) {
+        problems.push([
+          'fill',
+          `fill “${field}” from an earlier step's result, or have it asked for`,
+        ]);
+      }
     }
   } else if (!step.prompt || step.prompt.trim().length === 0) {
     problems.push([
@@ -212,6 +226,15 @@ export function normalizeStep(step, index) {
 
   if (type === WORKFLOW_STEP_TYPES.TEMPLATE) {
     normalized.templateId = step.templateId;
+    const fill = Object.entries(step.fill || {}).filter(
+      ([field, from]) =>
+        /^[\w-]+$/.test(field) &&
+        typeof from === 'string' &&
+        FILL_REFERENCE.test(from)
+    );
+    if (fill.length > 0) {
+      normalized.fill = Object.fromEntries(fill);
+    }
   }
 
   return normalized;

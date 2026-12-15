@@ -190,7 +190,8 @@ export const workflowEditMethods = {
           step === undefined
             ? this.q(`[data-role="workflow-${field}"]`)
             : this.qa('.workflow-step')[step]?.querySelector(
-                field === 'tools' ? '.step-tool' : `[data-field="${field}"]`
+                { tools: '.step-tool', fill: '[data-fill]' }[field] ??
+                  `[data-field="${field}"]`
               )),
     }));
   },

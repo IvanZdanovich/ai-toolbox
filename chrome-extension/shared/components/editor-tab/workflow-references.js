@@ -89,6 +89,11 @@ export function insertReference(textarea, reference) {
 /** Keeps prompts pointing at a result whose name was changed. */
 export function renameReferences(steps, from, to) {
   for (const step of steps) {
+    for (const [field, value] of Object.entries(step.fill || {})) {
+      if (value === `steps.${from}`) {
+        step.fill[field] = `steps.${to}`;
+      }
+    }
     if (step.type !== WORKFLOW_STEP_TYPES.TEMPLATE) {
       step.prompt = (step.prompt || '').replaceAll(
         `{steps.${from}}`,

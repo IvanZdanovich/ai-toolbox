@@ -1,3 +1,4 @@
+import { SETTINGS_HINTS } from './assistant-hints.js';
 import {
   aiService,
   storage,
@@ -17,6 +18,7 @@ import {
 import { exportBackup, importBackup } from './backup.js';
 import { ConnectionTest, missingField } from './connection-test.js';
 import { showStorageUsage } from './storage-usage.js';
+import { bindHistoryLimits } from './history-limits.js';
 import { showProviderFields } from './provider-fields.js';
 import { setUpChromeModel } from './chrome-model-setup.js';
 
@@ -362,15 +364,16 @@ const besidePanel =
   new URLSearchParams(window.location.search).get('view') === 'tab';
 void startAssistant({
   shown: !besidePanel,
-  onActivate: () =>
-    Toast.show(
-      'Hi! I tell you what happened here. Drag me anywhere, or turn me off under “Toolbox assistant”.',
-      'info'
-    ),
+  hints: () => SETTINGS_HINTS,
 });
+void bindHistoryLimits(
+  document.getElementById('historyMaxEntries'),
+  document.getElementById('historyMaxAge')
+);
 void bindAssistantControls(
   document.getElementById('assistantShown'),
-  document.getElementById('assistantHomeBtn')
+  document.getElementById('assistantHomeBtn'),
+  document.getElementById('assistantChatty')
 );
 window.settingsPage = new SettingsPage();
 // Reports its own failure.

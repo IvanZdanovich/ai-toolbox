@@ -20,6 +20,7 @@ export {
   WORKFLOW_STEP_TYPES,
   EXTENSION_VERSION,
   EMPTY_API_KEYS,
+  LIMITS,
 } from './constants.js';
 export { AI_PROVIDERS, normalizeProviderId } from './providers.js';
 export {

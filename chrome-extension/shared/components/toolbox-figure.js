@@ -5,12 +5,26 @@
  * components.css, so prefers-reduced-motion stops all of it in one place.
  *
  * States last until changed (walking, carried, thinking, sleeping); reactions
- * play once (talk, success, error, warning, info, land, giggle).
+ * play once (talk, success, error, warning, info, land, giggle, enter, and the
+ * idle FIDGETS). Props for the idle scenes (assistant-scenes.js) are states
+ * too: holds-coffee, holds-book, holds-tool, is-sitting, is-reading,
+ * is-inspecting; throw, take and stow are their one-off moves.
  */
 
 const FIGURE_SVG = `
 <svg class="toolbox" viewBox="0 0 64 72" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="tb-box-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop class="tb-shade-top" offset="0" />
+      <stop class="tb-shade-bottom" offset="1" />
+    </linearGradient>
+  </defs>
   <g class="tb-effects">
+    <text class="tb-question" x="50" y="20">?</text>
+    <g class="tb-hearts">
+      <path d="M12 14c-2-2.6-5.5-1-4.4 1.6.6 1.4 2.6 2.8 4.4 4 1.8-1.2 3.8-2.6 4.4-4 1.1-2.6-2.4-4.2-4.4-1.6z" />
+      <path d="M52 6c-1.4-1.8-3.8-.7-3 1.1.4 1 1.8 1.9 3 2.7 1.2-.8 2.6-1.7 3-2.7.8-1.8-1.6-2.9-3-1.1z" />
+    </g>
     <g class="tb-thought">
       <circle cx="40" cy="25" r="1.6" />
       <circle cx="44" cy="20" r="2.4" />
@@ -48,14 +62,6 @@ const FIGURE_SVG = `
       <ellipse class="tb-foot" cx="40.5" cy="66" rx="4.2" ry="2.3" />
     </g>
     <g class="tb-body">
-      <g class="tb-arm tb-arm-left">
-        <path d="M11 44q-5 2-6.5 8" />
-        <circle class="tb-hand" cx="4.5" cy="52.5" r="2.4" />
-      </g>
-      <g class="tb-arm tb-arm-right">
-        <path d="M53 44q5 2 6.5 8" />
-        <circle class="tb-hand" cx="59.5" cy="52.5" r="2.4" />
-      </g>
       <path class="tb-handle" d="M24 29v-3.5a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4V29" />
       <g class="tb-tools">
         <path class="tb-wrench" d="M20 30l4-12m-3.2 0.6l5.6 2" />
@@ -65,8 +71,14 @@ const FIGURE_SVG = `
       <rect class="tb-box" x="10" y="33" width="44" height="26" rx="6" />
       <rect class="tb-stripe" x="10" y="51" width="44" height="3.2" />
       <path class="tb-shine" d="M14 38v8" />
+      <g class="tb-bolts">
+        <circle cx="13.5" cy="56.5" r="1" />
+        <circle cx="50.5" cy="56.5" r="1" />
+      </g>
       <g class="tb-lid">
         <rect x="9" y="27.5" width="46" height="8.5" rx="3.5" />
+        <path class="tb-lid-shine" d="M13 30h14" />
+        <rect class="tb-hinge" x="8" y="31" width="3.4" height="4" rx="1" />
       </g>
       <rect class="tb-latch" x="28.5" y="32" width="7" height="5.5" rx="1.6" />
       <g class="tb-face">
@@ -87,6 +99,35 @@ const FIGURE_SVG = `
         <path class="tb-mouth tb-mouth-frown" d="M28 52.2q4-3 8 0" />
         <path class="tb-sweat" d="M51 36.5q2.2 3.2 0 5.2-2.2-2 0-5.2z" />
       </g>
+      <!-- In front of the box, so what they hold shows. -->
+      <g class="tb-arm tb-arm-left">
+        <path d="M11 44q-5 2-6.5 8" />
+        <circle class="tb-hand" cx="4.5" cy="52.5" r="2.4" />
+      </g>
+      <g class="tb-arm tb-arm-right">
+        <path d="M53 44q5 2 6.5 8" />
+        <g class="tb-cup">
+          <g class="tb-steam">
+            <path d="M59 41q-1.2-2 0-4" />
+            <path class="tb-steam-late" d="M62 41q-1.2-2 0-4" />
+          </g>
+          <path class="tb-cup-handle" d="M64 45.5q2.6 0 2.6 2.2t-2.6 2.2" />
+          <rect class="tb-cup-body" x="56.5" y="43" width="7.5" height="8.5" rx="1.4" />
+          <rect class="tb-cup-band" x="56.5" y="46" width="7.5" height="2" />
+        </g>
+        <g class="tb-handtool">
+          <path d="M59.5 52.5 64.5 43" />
+          <path d="M62.6 42.2l3.8 1.9" />
+        </g>
+        <circle class="tb-hand" cx="59.5" cy="52.5" r="2.4" />
+      </g>
+      <g class="tb-book">
+        <path class="tb-book-cover" d="M16.5 49.5 32 51.6 47.5 49.5v11.5L32 63.2 16.5 61z" />
+        <path class="tb-book-page" d="M18 50.2 32 52.2v9.6l-14-2z" />
+        <path class="tb-book-page" d="M32 52.2l14-2v9.6l-14 2z" />
+        <path class="tb-book-page tb-book-flip" d="M32 52.2l14-2v9.6l-14 2z" />
+        <path class="tb-book-lines" d="M20.5 53.5l9 1.2m-9 1.8l9 1.2m5-2.9l9-1.2m-9 3.9l9-1.2" />
+      </g>
     </g>
   </g>
 </svg>`;
@@ -99,10 +140,20 @@ const REACTIONS = {
   warning: 1500,
   info: 1100,
   land: 450,
-  giggle: 700,
+  giggle: 900,
   wave: 1300,
   glance: 1800,
+  stretch: 1400,
+  tools: 1300,
+  tap: 1300,
+  enter: 700,
+  throw: 800,
+  take: 900,
+  stow: 1000,
 };
+
+/** The idle fidgets, played now and then while nothing is happening. */
+export const FIDGETS = ['wave', 'glance', 'stretch', 'tools', 'tap'];
 
 // With nothing happening this long, it nods off.
 const SLEEP_AFTER_MS = 90_000;

@@ -357,7 +357,7 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       expect(document.body.classList.contains('assistant-on')).toBe(true);
       // jsdom's window is 1024 × 768 and lays out nothing, so the footer is 0
       // high: 12 px from the right and 8 px from the bottom, less its size.
-      expect(standsAt()).toEqual({ x: 1024 - 12 - 56, y: 768 - 8 - 63 });
+      expect(standsAt()).toEqual({ x: 1024 - 12 - 76, y: 768 - 8 - 85 });
       expect(document.getElementById('toastContainer').parentElement).toBe(
         bubbles()
       );
@@ -376,7 +376,7 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       await bootSidePanel();
 
       await vi.waitFor(() => expect(toolbox()).not.toBeNull());
-      expect(standsAt()).toEqual({ x: 1024 - 100 - 56, y: 768 - 200 - 63 });
+      expect(standsAt()).toEqual({ x: 1024 - 100 - 76, y: 768 - 200 - 85 });
     });
 
     it('Sidepanel: Then it talks and reacts to what it says, and thinks while something works', async () => {
@@ -428,6 +428,35 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       expect(toolbox().classList.contains('do-giggle')).toBe(true);
     });
 
+    it('Sidepanel: Then clicked with a coffee in hand, it throws the coffee away and opens nothing', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+      // As the coffee scene leaves it: back at its spot, cup in hand.
+      toolbox().classList.add('holds-coffee');
+
+      figure().click();
+
+      expect(toolbox().classList.contains('holds-coffee')).toBe(false);
+      expect(toolbox().classList.contains('do-throw')).toBe(true);
+      expect(chatTabs()).toBe(0);
+      figure().click();
+      expect(chatTabs()).toBe(1);
+    });
+
+    it('Sidepanel: Then Escape on it hushes a notification', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+      const { Toast } =
+        await import('../../chrome-extension/shared/components/index.js');
+      Toast.show('Broke', 'error');
+
+      press('Escape');
+
+      await vi.waitFor(() =>
+        expect(bubbles().querySelector('.toast')).toBeNull()
+      );
+    });
+
     it('Sidepanel: Then the arrow keys walk it, and Home sends it back to its corner', async () => {
       await bootSidePanel();
       await vi.waitFor(() => expect(toolbox()).not.toBeNull());
@@ -456,7 +485,7 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       pointer('pointermove', 5000, 5000);
       pointer('pointerup', 5000, 5000);
 
-      expect(standsAt()).toEqual({ x: 1024 - 56 - 6, y: 768 - 63 - 6 });
+      expect(standsAt()).toEqual({ x: 1024 - 76 - 6, y: 768 - 85 - 6 });
     });
 
     it('Sidepanel: Then turned off elsewhere, it goes and notifications are ordinary again', async () => {
@@ -710,7 +739,7 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
               inputs: {},
               result: 'x',
               status: 'completed',
-              timestamp: new Date(0).toISOString(),
+              timestamp: new Date(Date.now() - 86_400_000).toISOString(),
             },
           ],
         },

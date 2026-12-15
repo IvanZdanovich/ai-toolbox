@@ -30,6 +30,12 @@ import {
   testUtils,
 } from '../support/chrome-api.mock.js';
 import { STORAGE_KEYS } from '../../chrome-extension/constraints/storage.constraints.js';
+import {
+  MAX_HISTORY_ENTRIES,
+  HISTORY_ENTRY_CHOICES,
+  HISTORY_AGE_CHOICES_DAYS,
+  DEFAULT_HISTORY_AGE_DAYS,
+} from '../../chrome-extension/constraints/history.constraints.js';
 import { AI_PROVIDERS } from '../../chrome-extension/shared/providers.js';
 
 const SETTINGS = '../../chrome-extension/settings/settings.js';
@@ -555,6 +561,76 @@ describe('Settings: Given the settings page booted against its real markup', () 
     });
   });
 
+  describe('Settings: When how much History keeps is changed', () => {
+    const entry = (id, daysAgo) => ({
+      id,
+      templateId: 't',
+      templateName: id,
+      inputs: {},
+      result: '',
+      status: 'completed',
+      timestamp: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+    });
+
+    const keptIds = () => {
+      const history = testUtils.getStorageState('local')[STORAGE_KEYS.HISTORY];
+      return history.map(({ id }) => id);
+    };
+
+    function choose(id, value) {
+      field(id).value = String(value);
+      field(id).dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    it('Settings: Then it offers every choice, starting from the default', async () => {
+      await bootSettings();
+
+      await vi.waitFor(() =>
+        expect(
+          [...field('historyMaxEntries').options].map((o) => Number(o.value))
+        ).toEqual(HISTORY_ENTRY_CHOICES)
+      );
+      expect(Number(field('historyMaxEntries').value)).toBe(
+        MAX_HISTORY_ENTRIES
+      );
+      expect(Number(field('historyMaxAge').value)).toBe(
+        DEFAULT_HISTORY_AGE_DAYS
+      );
+    });
+
+    it('Settings: Then the limit is saved for every device and older entries go at once', async () => {
+      testUtils.setStorageState(
+        {
+          [STORAGE_KEYS.HISTORY]: [
+            entry('today', 0),
+            entry('last-month', 29),
+            entry('last-year', 300),
+          ],
+        },
+        'local'
+      );
+      await bootSettings();
+      await vi.waitFor(() =>
+        expect(field('historyMaxAge').options.length).toBeGreaterThan(0)
+      );
+
+      choose('historyMaxAge', HISTORY_AGE_CHOICES_DAYS[3]);
+
+      await vi.waitFor(() =>
+        expect(keptIds()).toEqual(['today', 'last-month'])
+      );
+      expect(
+        testUtils.getStorageState('sync')[STORAGE_KEYS.HISTORY_LIMITS]
+      ).toEqual({
+        maxEntries: MAX_HISTORY_ENTRIES,
+        maxAgeDays: HISTORY_AGE_CHOICES_DAYS[3],
+      });
+      expect(document.getElementById('toastContainer').textContent).toContain(
+        '1 older entry deleted'
+      );
+    });
+  });
+
   describe('Settings: When the toolbox assistant is switched', () => {
     const toolbox = () => document.querySelector('.assistant-layer .toolbox');
 
@@ -572,7 +648,7 @@ describe('Settings: Given the settings page booted against its real markup', () 
       await vi.waitFor(() =>
         expect(
           testUtils.getStorageState('sync')[STORAGE_KEYS.ASSISTANT]
-        ).toEqual({ shown: false })
+        ).toMatchObject({ shown: false })
       );
     });
 
@@ -608,7 +684,7 @@ describe('Settings: Given the settings page booted against its real markup', () 
         ).toBeNull()
       );
       expect(document.querySelector('.assistant-figure').style.transform).toBe(
-        'translate(956px, 693px)'
+        'translate(936px, 671px)'
       );
     });
   });
