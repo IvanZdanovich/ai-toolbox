@@ -3,6 +3,22 @@ import { EventEmitter } from './event-emitter.js';
 import { generateId } from './helpers.js';
 import { LIMITS, EVENTS, HISTORY_STATUS } from './constants.js';
 
+// The said part of a chat, as text: tool calls and their results are left out.
+export function chatTranscript(messages) {
+  return messages
+    .filter(
+      ({ role, content }) =>
+        ['user', 'assistant'].includes(role) &&
+        typeof content === 'string' &&
+        content.trim()
+    )
+    .map(
+      ({ role, content }) =>
+        `${role === 'user' ? 'You' : 'Assistant'}: ${content.trim()}`
+    )
+    .join('\n\n');
+}
+
 class HistoryManager extends EventEmitter {
   constructor() {
     super();
@@ -76,7 +92,8 @@ class HistoryManager extends EventEmitter {
     inputs,
     result,
     status = HISTORY_STATUS.COMPLETED,
-    duration = 0
+    duration = 0,
+    error = ''
   ) {
     await this.requireLoaded();
 
@@ -89,6 +106,8 @@ class HistoryManager extends EventEmitter {
       status,
       timestamp: new Date().toISOString(),
       duration,
+      // Why a failed run failed, for History to say.
+      ...(error ? { error } : {}),
     };
 
     await this.save(
@@ -96,6 +115,39 @@ class HistoryManager extends EventEmitter {
     );
     this.emit(EVENTS.HISTORY_UPDATED, { type: 'added', entry });
 
+    return entry;
+  }
+
+  /** Keeps a chat in History, updated as it goes on: `id` is the chat's own,
+   * so the same chat is one entry, moved to the top each time it changes. */
+  async saveChat({ id, title, messages }) {
+    await this.requireLoaded();
+
+    const updated = this.history.some((entry) => entry.id === id);
+    const entry = {
+      id,
+      kind: 'chat',
+      templateId: null,
+      templateName: title,
+      inputs: {},
+      messages,
+      // What History shows, copies and searches.
+      result: chatTranscript(messages),
+      status: HISTORY_STATUS.COMPLETED,
+      timestamp: new Date().toISOString(),
+      duration: 0,
+    };
+
+    await this.save(
+      [entry, ...this.history.filter((other) => other.id !== id)].slice(
+        0,
+        LIMITS.MAX_HISTORY_ENTRIES
+      )
+    );
+    this.emit(EVENTS.HISTORY_UPDATED, {
+      type: updated ? 'updated' : 'added',
+      entry,
+    });
     return entry;
   }
 

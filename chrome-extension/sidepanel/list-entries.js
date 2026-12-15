@@ -71,33 +71,48 @@ export function workflowCardHTML(workflow) {
       </div>`;
 }
 
-export function historyEntryHTML(entry) {
+// Longer than this, a result starts folded to a few lines.
+const FOLD_AT = { chars: 240, lines: 4 };
+
+function historyResultHTML({ result, error, status }) {
+  if (!result) {
+    const why =
+      error ||
+      (status === 'cancelled' ? 'Stopped before it finished' : 'No result');
+    return `<p class="history-entry-result history-entry-result--empty${error ? ' history-entry-error' : ''}">${sanitizeText(why)}</p>`;
+  }
+  const long =
+    result.length > FOLD_AT.chars || result.split('\n').length > FOLD_AT.lines;
   return `
-      <div class="history-entry" data-id="${sanitizeText(entry.id)}">
-        <div class="history-entry-header">
-          <h3 class="history-entry-title">${sanitizeText(entry.templateName)}</h3>
-          <div class="history-entry-time">
-            <span class="status-badge ${sanitizeText(entry.status)}">${sanitizeText(entry.status)}</span>
-            ${formatRelativeTime(entry.timestamp)}
-          </div>
-        </div>
+        <p class="history-entry-result${long ? ' folded' : ''}">${sanitizeText(result)}</p>
+        ${long ? '<button type="button" class="history-entry-more" data-action="expand" aria-expanded="false">Show more</button>' : ''}`;
+}
+
+export function historyEntryHTML(entry) {
+  if (entry.kind === 'chat') {
+    return chatEntryHTML(entry);
+  }
+  const inputs = Object.entries(entry.inputs || {});
+  const duration =
+    entry.duration > 0 ? ` • ${(entry.duration / 1000).toFixed(1)} s` : '';
+  return `
+      <article class="history-entry" data-id="${sanitizeText(entry.id)}">
+        <h3 class="history-entry-title">${sanitizeText(entry.templateName)}</h3>
+        <p class="history-entry-meta">
+          <span class="status-badge ${sanitizeText(entry.status)}">${sanitizeText(entry.status)}</span>
+          <span>${formatRelativeTime(entry.timestamp)}${duration}</span>
+        </p>
         ${
-          Object.keys(entry.inputs || {}).length > 0
-            ? `
-          <div class="history-entry-inputs">
-            ${Object.entries(entry.inputs)
-              .map(
-                ([key, value]) =>
-                  `<strong>${sanitizeText(key)}:</strong> ${sanitizeText(truncateText(String(value), 50))}`
-              )
-              .join(' • ')}
-          </div>
-        `
+          inputs.length > 0
+            ? `<p class="history-entry-inputs">${inputs
+                .map(
+                  ([key, value]) =>
+                    `<strong>${sanitizeText(key)}:</strong> ${sanitizeText(truncateText(String(value), 50))}`
+                )
+                .join(' • ')}</p>`
             : ''
         }
-        <div class="history-entry-result">
-          ${entry.result ? sanitizeText(truncateText(entry.result, 150)) : 'No result'}
-        </div>
+        ${historyResultHTML(entry)}
         <div class="history-entry-actions">
           ${
             entry.result
@@ -107,5 +122,28 @@ export function historyEntryHTML(entry) {
           <button type="button" class="btn btn-small btn-secondary" data-action="rerun" aria-label="Rerun ${sanitizeText(entry.templateName)}">Rerun</button>
           <button type="button" class="btn btn-small btn-secondary" data-action="delete" title="Delete entry" aria-label="Delete entry: ${sanitizeText(entry.templateName)}">${IconHelper.iconHTML('delete', 'sm')}</button>
         </div>
-      </div>`;
+      </article>`;
+}
+
+// A chat kept in History: its transcript, and a way back into it.
+function chatEntryHTML(entry) {
+  const said = (entry.messages ?? []).filter(
+    ({ role, content }) =>
+      ['user', 'assistant'].includes(role) && typeof content === 'string'
+  ).length;
+  const name = sanitizeText(entry.templateName);
+  return `
+      <article class="history-entry history-entry--chat" data-id="${sanitizeText(entry.id)}">
+        <h3 class="history-entry-title">${name}</h3>
+        <p class="history-entry-meta">
+          <span class="status-badge chat">chat</span>
+          <span>${formatRelativeTime(entry.timestamp)} • ${said} ${said === 1 ? 'message' : 'messages'}</span>
+        </p>
+        ${historyResultHTML(entry)}
+        <div class="history-entry-actions">
+          <button type="button" class="btn btn-small btn-primary" data-action="continue" aria-label="Continue chat: ${name}">Continue</button>
+          <button type="button" class="btn btn-small btn-secondary" data-action="copy" aria-label="Copy chat: ${name}">Copy chat</button>
+          <button type="button" class="btn btn-small btn-secondary" data-action="delete" title="Delete entry" aria-label="Delete entry: ${name}">${IconHelper.iconHTML('delete', 'sm')}</button>
+        </div>
+      </article>`;
 }

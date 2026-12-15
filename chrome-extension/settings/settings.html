@@ -260,6 +260,34 @@
             </div>
           </section>
 
+          <section class="settings-section">
+            <h2 class="section-title">Toolbox assistant</h2>
+            <div class="form-group">
+              <label class="checkbox-row">
+                <input
+                  type="checkbox"
+                  id="assistantShown"
+                  aria-describedby="assistantShownHelp"
+                />
+                Show the animated toolbox
+              </label>
+              <p class="form-help" id="assistantShownHelp">
+                It tells you what happened and offers tips in speech bubbles,
+                and shows when it is working. Turned off, the same messages show
+                as ordinary notifications. Drag it anywhere, or focus it and use
+                the arrow keys; Home sends it back. Applies at once, on all your
+                devices.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-small btn-secondary"
+              id="assistantHomeBtn"
+            >
+              Back to its corner
+            </button>
+          </section>
+
           <!-- Backup & Restore Section -->
           <section class="settings-section">
             <h2 class="section-title">Backup & Restore</h2>
@@ -310,8 +338,10 @@
                 <!-- Storage usage information will appear here -->
               </div>
               <p class="form-help">
-                Templates, workflows and settings sync across your devices, up
-                to 100KB. History stays on this device.
+                Chrome syncs up to 100 KB between your devices: settings and API
+                keys always, templates and workflows while they fit. They are
+                kept on this computer with no limit either way. History stays on
+                this device.
               </p>
             </div>
           </section>
@@ -383,6 +413,7 @@
     <!-- Toast Container -->
     <div
       id="toastContainer"
+      data-assistant-says
       class="toast-container"
       role="status"
       aria-live="polite"

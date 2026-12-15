@@ -570,3 +570,884 @@ select.form-input option:checked {
     transform: translateX(0);
   }
 }
+
+/* A text field with fixed text in front of what is typed, such as the
+   steps. a workflow step's result name is referred to by. */
+.input-with-prefix {
+  display: flex;
+  align-items: stretch;
+}
+
+.input-prefix {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--spacing-xs);
+  border: var(--border-width) solid var(--color-border);
+  border-right: none;
+  border-radius: var(--border-radius) 0 0 var(--border-radius);
+  background: var(--color-background);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.input-with-prefix .form-input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0 var(--border-radius) var(--border-radius) 0;
+}
+
+/* ========================================
+   TOOLBOX ASSISTANT
+   See toolbox-assistant.js (where it stands, what it says) and
+   toolbox-figure.js (the drawing, and the state classes used here). Motion
+   stops with prefers-reduced-motion through the rule in base.css, so every
+   state also shows without its animation.
+   ======================================== */
+
+/* The top layer covers the page but takes no clicks; only the figure and its
+   bubbles do. Undoes the browser's popover box. */
+.assistant-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.assistant-figure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 56px;
+  height: 63px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.assistant-figure:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.assistant-figure:active {
+  cursor: grabbing;
+}
+
+.assistant-bubbles {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  width: min(320px, calc(100vw - 16px));
+  pointer-events: none;
+}
+
+.assistant-bubbles.from-right {
+  align-items: flex-end;
+}
+
+.assistant-bubbles > * {
+  pointer-events: auto;
+}
+
+/* The page's toast region keeps its role, only its place changes. */
+.assistant-bubbles .toast-container {
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: 45vh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+}
+
+.toolbox {
+  --tb-ink: #1f2937;
+  --tb-limb: color-mix(in srgb, var(--color-primary) 45%, #111827);
+  --tb-lid: color-mix(in srgb, var(--color-primary) 70%, #0b1220);
+
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.toolbox * {
+  transform-box: view-box;
+}
+
+.tb-shadow {
+  fill: #000;
+  opacity: 0.16;
+  transform-origin: 32px 69.5px;
+}
+
+.tb-leg path,
+.tb-arm path,
+.tb-handle,
+.tb-tools path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tb-leg path,
+.tb-arm path {
+  stroke: var(--tb-limb);
+  stroke-width: 3.2;
+}
+
+.tb-foot,
+.tb-hand {
+  fill: var(--tb-limb);
+}
+
+.tb-leg-left {
+  transform-origin: 25px 58px;
+}
+
+.tb-leg-right {
+  transform-origin: 39px 58px;
+}
+
+.tb-arm-left {
+  transform-origin: 11px 44px;
+}
+
+.tb-arm-right {
+  transform-origin: 53px 44px;
+}
+
+.tb-walker {
+  transform-origin: 32px 40px;
+}
+
+.tb-body {
+  transform-origin: 32px 59px;
+  animation: tb-breathe 3.2s ease-in-out infinite;
+}
+
+.tb-handle {
+  stroke: var(--tb-ink);
+  stroke-width: 3;
+}
+
+.tb-tools {
+  transform-origin: 32px 33px;
+}
+
+.tb-wrench,
+.tb-screwdriver {
+  stroke: #9ca3af;
+  stroke-width: 2.6;
+}
+
+.tb-screwdriver-grip {
+  fill: var(--color-warning);
+}
+
+.tb-box {
+  fill: var(--color-primary);
+}
+
+.tb-stripe {
+  fill: #fff;
+  opacity: 0.22;
+}
+
+.tb-shine {
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.4;
+}
+
+.tb-lid {
+  transform-origin: 10px 31px;
+}
+
+.tb-lid rect {
+  fill: var(--tb-lid);
+}
+
+.tb-latch {
+  fill: #fbbf24;
+}
+
+.tb-eye {
+  fill: #fff;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tb-blink 5s infinite;
+}
+
+.tb-pupils {
+  fill: var(--tb-ink);
+  transition: transform 0.2s ease-out;
+}
+
+.tb-glint {
+  fill: #fff;
+}
+
+.tb-brow {
+  fill: none;
+  stroke: var(--tb-ink);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.2s;
+}
+
+.tb-cheek {
+  fill: #f9a8d4;
+  opacity: 0.55;
+}
+
+.tb-mouth-smile,
+.tb-mouth-frown {
+  fill: none;
+  stroke: var(--tb-ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.tb-mouth-open {
+  fill: #7f1d1d;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tb-mouth-open,
+.tb-mouth-frown,
+.tb-sweat,
+.tb-effects > g {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.tb-sweat {
+  fill: #93c5fd;
+}
+
+.tb-thought ellipse,
+.tb-thought > circle {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.tb-thought-dots circle {
+  fill: var(--color-text-secondary);
+  animation: tb-dot 1.2s ease-in-out infinite;
+}
+
+.tb-thought-dots circle:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.tb-thought-dots circle:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.tb-zzz text {
+  fill: var(--color-text-secondary);
+  font: 700 7px sans-serif;
+  animation: tb-float 2.4s ease-in infinite;
+}
+
+.tb-zzz text:nth-child(2) {
+  animation-delay: 0.8s;
+}
+
+.tb-zzz text:nth-child(3) {
+  animation-delay: 1.6s;
+}
+
+.tb-alert circle:first-child {
+  fill: var(--color-warning);
+}
+
+.tb-alert path {
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.tb-alert-dot {
+  fill: #fff;
+}
+
+.tb-sparkles {
+  fill: #facc15;
+}
+
+/* Facing left: the figure turns around, what floats above it does not. */
+.toolbox.faces-left .tb-walker {
+  transform: scaleX(-1);
+}
+
+/* Walking. */
+.toolbox.is-walking .tb-leg-left {
+  animation: tb-step 0.42s ease-in-out infinite;
+}
+
+.toolbox.is-walking .tb-leg-right {
+  animation: tb-step 0.42s ease-in-out infinite reverse;
+}
+
+.toolbox.is-walking .tb-arm-left {
+  animation: tb-swing 0.42s ease-in-out infinite reverse;
+}
+
+.toolbox.is-walking .tb-arm-right {
+  animation: tb-swing 0.42s ease-in-out infinite;
+}
+
+.toolbox.is-walking .tb-body {
+  animation: tb-bob 0.21s ease-in-out infinite alternate;
+}
+
+/* Carried: hanging from the pointer, legs kicking, arms up. */
+.toolbox.is-carried .tb-walker {
+  animation: tb-dangle 0.9s ease-in-out infinite;
+}
+
+.toolbox.is-carried .tb-leg-left {
+  animation: tb-kick 0.3s ease-in-out infinite;
+}
+
+.toolbox.is-carried .tb-leg-right {
+  animation: tb-kick 0.3s ease-in-out infinite reverse;
+}
+
+.toolbox.is-carried .tb-arm-left {
+  transform: rotate(95deg);
+}
+
+.toolbox.is-carried .tb-arm-right {
+  transform: rotate(-95deg);
+}
+
+.toolbox.is-carried .tb-shadow {
+  opacity: 0.06;
+  transform: scale(0.6);
+}
+
+.toolbox.is-carried .tb-mouth-smile {
+  opacity: 0;
+}
+
+.toolbox.is-carried .tb-mouth-open {
+  opacity: 1;
+}
+
+/* Thinking: a thought cloud, eyes up, a hand scratching the lid. */
+.toolbox.is-thinking .tb-thought {
+  opacity: 1;
+}
+
+.toolbox.is-thinking .tb-pupils {
+  animation: tb-ponder 3s ease-in-out infinite;
+}
+
+.toolbox.is-thinking .tb-brow-right {
+  transform: translateY(-1.2px) rotate(-8deg);
+}
+
+.toolbox.is-thinking .tb-arm-right {
+  animation: tb-scratch 1.6s ease-in-out infinite;
+}
+
+.toolbox.is-thinking .tb-lid {
+  animation: tb-peek 2.4s ease-in-out infinite;
+}
+
+/* Asleep. */
+.toolbox.is-sleeping .tb-eye {
+  animation: none;
+  transform: scaleY(0.12);
+}
+
+.toolbox.is-sleeping .tb-pupils {
+  opacity: 0;
+}
+
+.toolbox.is-sleeping .tb-zzz {
+  opacity: 1;
+}
+
+.toolbox.is-sleeping .tb-body {
+  animation-duration: 5s;
+}
+
+/* Talking. */
+.toolbox.do-talk .tb-mouth-smile {
+  opacity: 0;
+}
+
+.toolbox.do-talk .tb-mouth-open {
+  opacity: 1;
+  animation: tb-talk 0.32s ease-in-out 5 alternate;
+}
+
+.toolbox.do-talk .tb-arm-left {
+  animation: tb-gesture 0.8s ease-in-out 2;
+}
+
+/* Something went well: a hop, the lid flips open, the tools jump out. */
+.toolbox.do-success .tb-walker {
+  animation: tb-hop 0.6s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+
+.toolbox.do-success .tb-lid {
+  animation: tb-open 1s ease-out;
+}
+
+.toolbox.do-success .tb-tools {
+  animation: tb-tools-up 1s ease-out;
+}
+
+.toolbox.do-success .tb-sparkles {
+  opacity: 1;
+  animation: tb-sparkle 1s ease-out;
+}
+
+.toolbox.do-success .tb-arm-left {
+  transform: rotate(80deg);
+}
+
+.toolbox.do-success .tb-arm-right {
+  transform: rotate(-80deg);
+}
+
+/* Something failed: a frown, a sweat drop, a shake. */
+.toolbox.do-error .tb-walker {
+  animation: tb-shake 0.5s ease-in-out 2;
+}
+
+.toolbox.do-error .tb-mouth-smile,
+.toolbox.do-error .tb-mouth-open,
+.toolbox.do-error .tb-cheek {
+  opacity: 0;
+}
+
+.toolbox.do-error .tb-mouth-frown,
+.toolbox.do-error .tb-sweat {
+  opacity: 1;
+}
+
+.toolbox.do-error .tb-brow-left {
+  transform: rotate(14deg);
+}
+
+.toolbox.do-error .tb-brow-right {
+  transform: rotate(-14deg);
+}
+
+/* A warning: an exclamation mark, brows up, a wary tilt. */
+.toolbox.do-warning .tb-alert {
+  opacity: 1;
+}
+
+.toolbox.do-warning .tb-walker {
+  animation: tb-tilt 1.2s ease-in-out;
+}
+
+.toolbox.do-warning .tb-brow {
+  transform: translateY(-1.5px);
+}
+
+/* News: a small bounce and a peek under the lid. */
+.toolbox.do-info .tb-walker {
+  animation: tb-hop 0.5s ease-out;
+}
+
+.toolbox.do-info .tb-lid {
+  animation: tb-peek 1s ease-out;
+}
+
+/* Put down after carrying. */
+.toolbox.do-land .tb-walker {
+  animation: tb-land 0.45s ease-out;
+}
+
+/* Clicked. */
+.toolbox.do-giggle .tb-walker {
+  animation: tb-wiggle 0.35s ease-in-out 2;
+}
+
+/* Idle fidgets. */
+.toolbox.do-wave .tb-arm-right {
+  animation: tb-wave 0.65s ease-in-out 2;
+}
+
+.toolbox.do-glance .tb-pupils {
+  animation: tb-glance 1.8s ease-in-out;
+}
+
+@keyframes tb-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+
+  50% {
+    transform: scale(1.015, 0.975);
+  }
+}
+
+@keyframes tb-blink {
+  0%,
+  95%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes tb-step {
+  0%,
+  100% {
+    transform: rotate(-20deg);
+  }
+
+  50% {
+    transform: rotate(20deg) translateY(-1px);
+  }
+}
+
+@keyframes tb-swing {
+  0%,
+  100% {
+    transform: rotate(-22deg);
+  }
+
+  50% {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes tb-bob {
+  to {
+    transform: translateY(-1.6px);
+  }
+}
+
+@keyframes tb-dangle {
+  0%,
+  100% {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+
+  50% {
+    transform: translateY(-3px) rotate(6deg);
+  }
+}
+
+@keyframes tb-kick {
+  0%,
+  100% {
+    transform: rotate(-28deg);
+  }
+
+  50% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes tb-ponder {
+  0%,
+  100% {
+    transform: translate(-1px, -1.6px);
+  }
+
+  50% {
+    transform: translate(1px, -1.6px);
+  }
+}
+
+@keyframes tb-scratch {
+  0%,
+  100% {
+    transform: rotate(-120deg);
+  }
+
+  50% {
+    transform: rotate(-135deg);
+  }
+}
+
+@keyframes tb-peek {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  40%,
+  60% {
+    transform: rotate(-10deg);
+  }
+}
+
+@keyframes tb-talk {
+  from {
+    transform: scaleY(0.35);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes tb-gesture {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  50% {
+    transform: rotate(55deg);
+  }
+}
+
+@keyframes tb-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+
+  15% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+
+  45% {
+    transform: translateY(-9px) scale(0.96, 1.05);
+  }
+}
+
+@keyframes tb-open {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  30%,
+  70% {
+    transform: rotate(-32deg);
+  }
+}
+
+@keyframes tb-tools-up {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  35%,
+  65% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes tb-sparkle {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  40% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes tb-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20%,
+  60% {
+    transform: translateX(-3px) rotate(-3deg);
+  }
+
+  40%,
+  80% {
+    transform: translateX(3px) rotate(3deg);
+  }
+}
+
+@keyframes tb-tilt {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  30%,
+  70% {
+    transform: rotate(-8deg);
+  }
+}
+
+@keyframes tb-land {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+
+  35% {
+    transform: scale(1.12, 0.84);
+  }
+
+  70% {
+    transform: scale(0.97, 1.04);
+  }
+}
+
+@keyframes tb-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  25% {
+    transform: rotate(-7deg);
+  }
+
+  75% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes tb-wave {
+  0%,
+  100% {
+    transform: rotate(-120deg);
+  }
+
+  50% {
+    transform: rotate(-160deg);
+  }
+}
+
+@keyframes tb-glance {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  25%,
+  45% {
+    transform: translate(-1.6px, 0);
+  }
+
+  60%,
+  80% {
+    transform: translate(1.6px, 0);
+  }
+}
+
+@keyframes tb-dot {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes tb-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 4px);
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(3px, -4px);
+  }
+}
+
+/* What it says: speech bubbles with a tail pointing at it, from whichever
+   side of them it stands. A toast keeps the border colour of its kind; the
+   hint gets an even one. */
+.assistant-bubbles .browser-ai-hint {
+  border: var(--border-width) solid var(--color-border);
+}
+
+.assistant-bubbles .toast,
+.assistant-bubbles .browser-ai-hint {
+  position: relative;
+  margin: 0;
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  overflow: visible;
+}
+
+.assistant-bubbles .toast + .toast {
+  margin-top: var(--spacing-sm);
+}
+
+.assistant-bubbles .toast::after,
+.assistant-bubbles .browser-ai-hint::after {
+  content: '';
+  position: absolute;
+  left: 20px;
+  width: 12px;
+  height: 12px;
+  background: inherit;
+  border-right: inherit;
+  border-bottom: inherit;
+  border-bottom-right-radius: 3px;
+}
+
+.assistant-bubbles.above .toast::after,
+.assistant-bubbles.above .browser-ai-hint::after {
+  bottom: -7px;
+  transform: rotate(45deg) skew(8deg, 8deg);
+}
+
+.assistant-bubbles.below .toast::after,
+.assistant-bubbles.below .browser-ai-hint::after {
+  top: -7px;
+  transform: rotate(225deg) skew(8deg, 8deg);
+}
+
+.assistant-bubbles.from-right .toast::after,
+.assistant-bubbles.from-right .browser-ai-hint::after {
+  right: 20px;
+  left: auto;
+}

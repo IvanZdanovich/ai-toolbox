@@ -93,6 +93,15 @@ class EditorTab {
     this.savedState = this.formState();
   }
 
+  // A chat with nothing said and nothing typed: closing it loses nothing.
+  isBlank() {
+    return (
+      this.type === 'chat' &&
+      !this.conversation?.length &&
+      !this.root?.querySelector('[data-role="chat-input"]')?.value.trim()
+    );
+  }
+
   hasUnsavedChanges() {
     return (
       this.savedState !== undefined &&

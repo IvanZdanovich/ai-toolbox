@@ -4,8 +4,10 @@
 
 - **status:** accepted
 - **date:** 2026-12-14
-- **context:** every template was offered on selected text, but only `{selected_text}` was filled in, which no starter template uses. The model got prompts with the placeholders still in them. The content script that shows the result ran on every page the user visited, and was missing from pages opened before the extension was installed.
-- **decision:** the selection fills a template's first input and defaults fill the others; a template with nothing to fill gets the selection after its prompt. One that needs more opens its form in the side panel, handed over through `chrome.storage.session`. The content script is injected on the first run in a page. Rejected: a form inside the page, which would be a second run form to maintain inside markup the extension does not control.
+- **context:** every template was offered on selected text, but only `{selected_text}` was filled in, which no starter template uses. The model got prompts with the placeholders still in them. The content script that shows the result ran on every
+  page the user visited, and was missing from pages opened before the extension was installed.
+- **decision:** the selection fills a template's first input and defaults fill the others; a template with nothing to fill gets the selection after its prompt. One that needs more opens its form in the side panel, handed over through
+  `chrome.storage.session`. The content script is injected on the first run in a page. Rejected: a form inside the page, which would be a second run form to maintain inside markup the extension does not control.
 - **consequences:** the menu item id has to say which of the two a click does, because Chrome opens the side panel only synchronously with the click. Pages that take no scripts get a notification, with the result in History.
 - **constraints:** none
 - **rules:** none
@@ -18,7 +20,8 @@
 - **status:** accepted
 - **date:** 2026-12-14
 - **context:** agent steps rebuilt the assistant's turn from its text and tool calls. Claude and Gemini attach signed reasoning to those turns and can reject a conversation that comes back without it.
-- **decision:** an adapter returns the raw turn as `replay`, and callers hand it back untouched; only the adapter that wrote it reads it. Adapters, HTTP and the service are separate modules (`provider-adapters.js`, `provider-http.js`, `ai-service.js`).
+- **decision:** an adapter returns the raw turn as `replay`, and callers hand it back untouched; only the adapter that wrote it reads it. Adapters, HTTP and the service are separate modules (`provider-adapters.js`, `provider-http.js`,
+  `ai-service.js`).
 - **consequences:** `chat()` messages are no longer fully provider-neutral: a conversation moved to another provider loses `replay` and falls back to text and tool calls.
 - **constraints:** `MAX_OUTPUT_TOKENS`, `REQUEST_TIMEOUT_MS` (`chrome-extension/constraints/provider.constraints.js`)
 - **rules:** none
@@ -31,8 +34,11 @@
 - **status:** accepted
 - **date:** 2026-12-15
 - **context:** the chat could not use what the user had already written down as templates, and a template could only be run through its form, with every variable typed in again even when the conversation had already said it.
-- **decision:** every chat request lists the user's templates (name, description, variables) and offers one `use_template` tool. The model picks a template and passes the variables it read from the conversation; the tool returns the filled-in prompt, which the model carries out in the same conversation, or names the values still missing, which the model asks for. Kept in `shared/chat-templates.js`. Rejected: running the template as a separate request, which would answer without the conversation's context, and filling variables in the extension by matching words, which cannot read meaning.
-- **consequences:** each chat request is longer by the list of templates. A model that cannot use tools, and the demo provider, chat without templates. The conversation keeps the tool turns, so a later message still knows a template was used; the note shown to the user is not sent to the provider.
+- **decision:** every chat request lists the user's templates (name, description, variables) and offers one `use_template` tool. The model picks a template and passes the variables it read from the conversation; the tool returns the filled-in prompt,
+  which the model carries out in the same conversation, or names the values still missing, which the model asks for. Kept in `shared/chat-templates.js`. Rejected: running the template as a separate request, which would answer without the
+  conversation's context, and filling variables in the extension by matching words, which cannot read meaning.
+- **consequences:** each chat request is longer by the list of templates. A model that cannot use tools, and the demo provider, chat without templates. The conversation keeps the tool turns, so a later message still knows a template was used; the
+  note shown to the user is not sent to the provider.
 - **constraints:** `MAX_TEMPLATE_USES_PER_REPLY` (`chrome-extension/constraints/agent.constraints.js`)
 - **rules:** none
 - **spec_changes:** functional
@@ -43,11 +49,38 @@
 
 - **status:** accepted
 - **date:** 2026-12-15
-- **context:** Chrome ships Gemini Nano and lets extensions use it through the Prompt API (`LanguageModel`, Chrome 138): no key, no server, nothing leaving the computer. It is not an HTTP endpoint, it keeps a conversation in a session, it has to be downloaded from a user's click, and it has no tool calling. Whether it runs depends on the computer, not the user: settings sync to every computer, where it may be missing (Edge, Brave, old Chrome, weak hardware). Workers, the background service worker included, have no `LanguageModel`.
-- **decision:** two routes. When this computer has the model ready and "use it first" on (kept in `chrome.storage.local`, never synced), a request that names no provider and sends no tools goes to it (`aiService.defaultProviderId`); everything else goes to the provider chosen in Settings, an API provider or the demo one, whose replies say they are placeholders. It is a provider of its own kind, `chrome-prompt`, answered by `shared/chrome-ai.js`, left out of the Settings provider list (it has a section of its own) and still pickable per workflow step. Each request opens a session with the conversation so far and asks its last message, so the rest of the extension keeps sending whole conversations. The chat lets it pick a template and its values with a reply constrained to a JSON schema (`responseConstraint`) in place of the tool of extension.adr-3, then answer with the template filled in. In Google Chrome, the side panel and Settings offer the download or say how to turn it on; other browsers are told nothing. Rejected: a synced "chrome" provider choice, which breaks on every computer without the model; one session per chat, a second copy of the conversation that can drift from the one shown.
+- **context:** Chrome ships Gemini Nano and lets extensions use it through the Prompt API (`LanguageModel`, Chrome 138): no key, no server, nothing leaving the computer. It is not an HTTP endpoint, it keeps a conversation in a session, it has to be
+  downloaded from a user's click, and it has no tool calling. Whether it runs depends on the computer, not the user: settings sync to every computer, where it may be missing (Edge, Brave, old Chrome, weak hardware). Workers, the background service
+  worker included, have no `LanguageModel`.
+- **decision:** two routes. When this computer has the model ready and "use it first" on (kept in `chrome.storage.local`, never synced), a request that names no provider and sends no tools goes to it (`aiService.defaultProviderId`); everything else
+  goes to the provider chosen in Settings, an API provider or the demo one, whose replies say they are placeholders. It is a provider of its own kind, `chrome-prompt`, answered by `shared/chrome-ai.js`, left out of the Settings provider list (it has
+  a section of its own) and still pickable per workflow step. Each request opens a session with the conversation so far and asks its last message, so the rest of the extension keeps sending whole conversations. The chat lets it pick a template and
+  its values with a reply constrained to a JSON schema (`responseConstraint`) in place of the tool of extension.adr-3, then answer with the template filled in. In Google Chrome, the side panel and Settings offer the download or say how to turn it on;
+  other browsers are told nothing. Rejected: a synced "chrome" provider choice, which breaks on every computer without the model; one session per chat, a second copy of the conversation that can drift from the one shown.
 - **consequences:** a chat message that uses a template costs two requests on it. Agent steps and right-click actions go to the chosen provider. A conversation too long for it fails with a message, not a silent switch to a remote provider.
 - **constraints:** none
 - **rules:** none
 - **spec_changes:** functional · implementation
 - **specs_affected:** unit (`chrome-ai.spec.js`, `ai-service.spec.js`) · integration (`editor-tab.integration.spec.js`, `settings.integration.spec.js`, `sidepanel.integration.spec.js`)
 - **links:** extension.adr-3
+
+## extension.adr-5 — An animated toolbox, movable and over every page, gives notifications and hints, and can be turned off
+
+- **status:** accepted
+- **date:** 2026-12-15
+- **context:** Notifications were toasts and hints were banners, each placed its own way. The extension wants a character of its own that tells the user what happened, shows when it is working, and gives tips, without making that the only way
+  anything is said: some people don't want an animated character, and screen readers must hear the same messages either way.
+- **decision:** the toolbox is a figure of its own, standing over every page in the top layer (a manual popover, so above dialogs and dropdown panels), in the bottom-right corner at first, and moved by dragging or by the arrow keys; Home, or "Back to
+  its corner" in Settings, sends it back. Where it stands is kept in `chrome.storage.sync` (`assistant.place`) as distances from the bottom-right corner, so it keeps its corner on any window size. `toolbox-figure.js` draws it (inline SVG) and holds
+  its states as classes animated in `components.css`: lasting ones (walking, carried, thinking, asleep) and one-off reactions (talking, success, error, warning, news, landing, idle fidgets). `toolbox-assistant.js` places it and gives it its voice:
+  page elements marked `data-assistant-says`, the `#toastContainer` live region and the Chrome AI hint, are moved into its speech bubbles while it is on and put back when it is off, so the same messages are heard either way. It is told what happens
+  through DOM events from `assistant-signals.js` (`signalMood`, `signalBusy`), which `Toast.show`, chat and runs send whether or not anyone listens, so nothing depends on it. Whether it is shown is kept in `assistant.shown`, on at first, applied at
+  once on every open page through storage events. Rejected: docking it into a button or header, which ties it to one page's layout and leaves it under dialogs; a second notification channel for it, which would have to be kept in step with toasts and
+  announced twice.
+- **consequences:** the figure lies over page content wherever it is put, by design, and only it and its bubbles take clicks. Toast's slide-in becomes a pop from the toolbox while it is on. Arrow-key moves are saved once they stop, as sync storage
+  allows few writes a minute. Animations stop under prefers-reduced-motion through `base.css`, and every state also shows without them. History entries of failed runs now carry `error`, the reason shown in History.
+- **constraints:** none
+- **rules:** none
+- **spec_changes:** functional · implementation
+- **specs_affected:** unit (`markdown.spec.js`) · integration (`sidepanel.integration.spec.js`, `settings.integration.spec.js`, `editor-tab.integration.spec.js`)
+- **links:** extension.adr-4

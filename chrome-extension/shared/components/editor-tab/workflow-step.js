@@ -166,10 +166,15 @@ function optionsSectionHTML(step, id, context) {
           id,
           'outputKey',
           'Result name',
+          // Shown with the steps. it is referred to by, so the name typed
+          // here and the {steps.name} in later prompts read as one thing.
           (attributes) =>
-            `<input type="text" class="form-input" ${attributes} spellcheck="false"
-               value="${sanitizeText(step.outputKey || '')}" placeholder="findings" />`,
-          'Later steps use this step’s result by this name. Letters, numbers, - and _.'
+            `<div class="input-with-prefix">
+               <span class="input-prefix" aria-hidden="true">steps.</span>
+               <input type="text" class="form-input" ${attributes} spellcheck="false"
+                 value="${sanitizeText(step.outputKey || '')}" placeholder="findings" />
+             </div>`,
+          'Later steps get this result as <code>{steps.name}</code>, from the Insert buttons under their prompts: the <code>steps.</code> keeps it apart from inputs asked for at the start. Letters, numbers, - and _.'
         )}
         ${step.type === WORKFLOW_STEP_TYPES.AGENT ? roundsHTML(step, id) : ''}
         ${providerHTML(step, id, context)}

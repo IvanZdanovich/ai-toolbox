@@ -78,6 +78,10 @@ function neverAnswer() {
   globalThis.fetch = vi.fn(
     (url, { signal }) =>
       new Promise((resolve, reject) => {
+        // As fetch does, one cancelled before it was sent fails at once.
+        if (signal.aborted) {
+          reject(signal.reason);
+        }
         signal.addEventListener('abort', () => reject(signal.reason));
       })
   );
@@ -1456,6 +1460,159 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
 
       // The same node, so a screen reader hears only what is new.
       expect(tab.qa('.chat-message')[0]).toBe(earlier);
+    });
+
+    async function chatTab() {
+      return openTab({ type: 'chat', mode: null });
+    }
+
+    function say(tab, text) {
+      tab.q('[data-role="chat-input"]').value = text;
+      submit(tab, 'chat-form');
+    }
+
+    it('EditorTab: Then a reply in Markdown is drawn, and what the user wrote is not', async () => {
+      chatReplies.push('**Done**: `x < y`\n\n- one');
+      const tab = await chatTab();
+
+      say(tab, '**not bold** <b>');
+      await vi.waitFor(() =>
+        expect(tab.q('.chat-message--assistant strong')?.textContent).toBe(
+          'Done'
+        )
+      );
+
+      expect(tab.q('.chat-message--assistant code').textContent).toBe('x < y');
+      expect(tab.q('.chat-message--assistant li').textContent).toBe('one');
+      expect(tab.q('.chat-message--user').textContent).toContain(
+        '**not bold** <b>'
+      );
+      expect(tab.q('.chat-message--user b')).toBeNull();
+    });
+
+    it('EditorTab: Then while it waits it says so, and Stop gives the message back', async () => {
+      neverAnswer();
+      const tab = await chatTab();
+
+      say(tab, 'Take your time');
+      await vi.waitFor(() =>
+        expect(
+          tab.q('[data-role="chat-typing"]').classList.contains('hidden')
+        ).toBe(false)
+      );
+      expect(tab.q('[data-role="chat-send-btn"]').textContent.trim()).toBe(
+        'Stop'
+      );
+
+      submit(tab, 'chat-form');
+
+      await vi.waitFor(() =>
+        expect(tab.q('[data-role="chat-input"]').value).toBe('Take your time')
+      );
+      expect(tab.qa('.chat-message')).toHaveLength(0);
+      expect(
+        tab.q('[data-role="chat-typing"]').classList.contains('hidden')
+      ).toBe(true);
+      expect(tab.q('[data-role="chat-send-btn"]').textContent.trim()).toBe(
+        'Send'
+      );
+      expect(
+        tab.q('[data-role="chat-error"]').classList.contains('hidden')
+      ).toBe(true);
+    });
+
+    it('EditorTab: Then Enter while it waits does not stop it', async () => {
+      neverAnswer();
+      const tab = await chatTab();
+      say(tab, 'Wait');
+      await vi.waitFor(() => expect(tab.qa('.chat-message')).toHaveLength(1));
+
+      tab
+        .q('[data-role="chat-input"]')
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+      expect(tab.q('[data-role="chat-send-btn"]').textContent.trim()).toBe(
+        'Stop'
+      );
+    });
+
+    it('EditorTab: Then a failed reply is said in place, and Try again sends it again', async () => {
+      const tab = await chatTab();
+
+      say(tab, 'Hello?');
+      await vi.waitFor(() =>
+        expect(
+          tab.q('[data-role="chat-error"]').classList.contains('hidden')
+        ).toBe(false)
+      );
+      expect(tab.q('[data-role="chat-error-text"]').textContent).toContain(
+        'No reply'
+      );
+      expect(tab.q('[data-role="chat-input"]').value).toBe('Hello?');
+
+      chatReplies.push('Hi!');
+      tab.q('[data-role="chat-retry-btn"]').click();
+
+      await vi.waitFor(() =>
+        expect(tab.q('.chat-message--assistant')?.textContent).toContain('Hi!')
+      );
+      expect(
+        tab.q('[data-role="chat-error"]').classList.contains('hidden')
+      ).toBe(true);
+    });
+
+    it('EditorTab: Then a reply can be copied as it was written', async () => {
+      chatReplies.push('**Copy** me');
+      const write = vi.fn(async () => {});
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        clipboard: { writeText: write },
+      });
+      const tab = await chatTab();
+      say(tab, 'Say something');
+      await vi.waitFor(() => expect(tab.q('.chat-copy-btn')).not.toBeNull());
+
+      tab.q('.chat-copy-btn').click();
+
+      await vi.waitFor(() =>
+        expect(tab.q('.chat-copy-btn').textContent.trim()).toBe('Copied')
+      );
+      expect(write).toHaveBeenCalledWith('**Copy** me');
+      expect(tab.q('[data-role="chat-announce"]').textContent).toBe('Copied');
+      vi.unstubAllGlobals();
+    });
+
+    it('EditorTab: Then code in a reply can be copied on its own', async () => {
+      chatReplies.push('Here:\n\n```js\nconst x = 1;\n```\n\nDone.');
+      const write = vi.fn(async () => {});
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        clipboard: { writeText: write },
+      });
+      const tab = await chatTab();
+      say(tab, 'Some code please');
+      await vi.waitFor(() =>
+        expect(tab.q('.chat-code-copy-btn')).not.toBeNull()
+      );
+
+      tab.q('.chat-code-copy-btn').click();
+
+      await vi.waitFor(() =>
+        expect(write).toHaveBeenCalledWith('const x = 1;')
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it('EditorTab: Then Send sits under the message box', async () => {
+      const tab = await chatTab();
+
+      const input = tab.q('[data-role="chat-input"]');
+      const send = tab.q('[data-role="chat-send-btn"]');
+      expect(
+        input.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(send.closest('.chat-form-footer')).not.toBeNull();
+      expect(input.closest('.chat-form-footer')).toBeNull();
     });
   });
 });

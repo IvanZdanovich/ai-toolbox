@@ -1,4 +1,5 @@
 import { generateId, sanitizeText } from '../helpers.js';
+import { assistantShown, signalMood } from './assistant-signals.js';
 
 class Toast {
   constructor() {
@@ -41,6 +42,7 @@ class Toast {
 
     this.container.appendChild(toast);
     this.toasts.set(id, toast);
+    signalMood(type);
 
     setTimeout(() => {
       this.animateIn(toast);
@@ -118,18 +120,32 @@ class Toast {
     return icons[type] || icons.info;
   }
 
+  // With the toolbox assistant on, a notification is something it says: it
+  // grows out of the toolbox, above or below it, rather than sliding in from
+  // the side.
+  enterFrom() {
+    if (!assistantShown()) {
+      return 'translateX(100%)';
+    }
+    const below = this.container?.closest('.assistant-bubbles.below');
+    return `translateY(${below ? -12 : 12}px) scale(0.6)`;
+  }
+
   animateIn(toast) {
+    const from = this.enterFrom();
     toast.style.opacity = '0';
-    toast.style.transform = 'translateX(100%)';
+    toast.style.transform = from;
 
     const animation = toast.animate(
       [
-        { opacity: 0, transform: 'translateX(100%)' },
+        { opacity: 0, transform: from },
         { opacity: 1, transform: 'translateX(0)' },
       ],
       {
         duration: this.animationDuration(300),
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+        easing: assistantShown()
+          ? 'cubic-bezier(0.3, 1.4, 0.6, 1)'
+          : 'cubic-bezier(0.4, 0, 0.2, 1)',
         fill: 'forwards',
       }
     );
@@ -144,7 +160,7 @@ class Toast {
     const animation = toast.animate(
       [
         { opacity: 1, transform: 'translateX(0)' },
-        { opacity: 0, transform: 'translateX(100%)' },
+        { opacity: 0, transform: this.enterFrom() },
       ],
       {
         duration: this.animationDuration(200),

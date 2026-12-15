@@ -122,10 +122,14 @@ function createMockStorageArea(storageMap, { quota, quotaPerItem = Infinity }) {
       return Promise.resolve();
     },
 
+    // As Chrome does: null counts everything, else only the keys named.
     getBytesInUse: (keys, callback) => {
+      const named = keys === null ? null : new Set([keys].flat());
       let size = 0;
-      storageMap.forEach((value) => {
-        size += JSON.stringify(value).length;
+      storageMap.forEach((value, key) => {
+        if (!named || named.has(key)) {
+          size += itemBytes(key, value);
+        }
       });
       if (callback) {
         callback(size);

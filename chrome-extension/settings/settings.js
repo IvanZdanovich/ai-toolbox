@@ -5,11 +5,13 @@ import {
   normalizeProviderId,
 } from '../shared/index.js';
 import {
+  bindAssistantControls,
   bindModelPicker,
   enableTextEditing,
   forgetHistory,
   Modal,
   providerOptionsHTML,
+  startAssistant,
   Toast,
 } from '../shared/components/index.js';
 import { exportBackup, importBackup } from './backup.js';
@@ -354,6 +356,22 @@ class SettingsPage {
 
 // Module scripts are deferred, so the DOM is ready by the time this runs.
 enableTextEditing();
+// Opened in a tab of its own, the side panel and its toolbox are still open
+// beside it: one toolbox is enough, so here notifications are ordinary.
+const besidePanel =
+  new URLSearchParams(window.location.search).get('view') === 'tab';
+void startAssistant({
+  shown: !besidePanel,
+  onActivate: () =>
+    Toast.show(
+      'Hi! I tell you what happened here. Drag me anywhere, or turn me off under “Toolbox assistant”.',
+      'info'
+    ),
+});
+void bindAssistantControls(
+  document.getElementById('assistantShown'),
+  document.getElementById('assistantHomeBtn')
+);
 window.settingsPage = new SettingsPage();
 // Reports its own failure.
 void window.settingsPage.init();

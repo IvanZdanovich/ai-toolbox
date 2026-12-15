@@ -57,7 +57,7 @@ class WorkflowManager extends EventEmitter {
     }));
 
     this.workflows = defaults;
-    await storage.setWorkflows(this.workflows);
+    await storage.setWorkflows(this.workflows, { share: false });
     await storage.setWorkflowsSeeded(true);
   }
 

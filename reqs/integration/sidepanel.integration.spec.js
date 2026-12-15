@@ -72,6 +72,17 @@ async function bootSidePanel() {
   return app;
 }
 
+// As Settings in another tab does: the change arrives as a storage event.
+async function turnAssistantOffElsewhere() {
+  const value = { shown: false };
+  await chrome.storage.sync.set({ [STORAGE_KEYS.ASSISTANT]: value });
+  testUtils.triggerEvent(
+    'storage.onChanged',
+    { [STORAGE_KEYS.ASSISTANT]: { newValue: value } },
+    'sync'
+  );
+}
+
 describe('Sidepanel: Given the side panel booted against its real markup', () => {
   beforeEach(() => {
     installChromeMock();
@@ -198,6 +209,37 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       return list;
     }
 
+    it('Sidepanel: Then a kept chat shows as a chat, and Continue opens it where it was left', async () => {
+      const list = await showHistory({
+        id: 'chat-1',
+        kind: 'chat',
+        templateId: null,
+        templateName: 'Trip plan',
+        inputs: {},
+        messages: [
+          { role: 'user', content: 'Plan a trip' },
+          { role: 'assistant', content: 'Where to?' },
+        ],
+        result: 'You: Plan a trip\n\nAssistant: Where to?',
+        status: 'completed',
+        timestamp: new Date().toISOString(),
+      });
+
+      expect(list.querySelector('.status-badge').textContent).toBe('chat');
+      expect(list.querySelector('[data-action="rerun"]')).toBeNull();
+      list.querySelector('[data-action="continue"]').click();
+
+      await vi.waitFor(() =>
+        expect(
+          document.querySelectorAll('.editor-tab-section .chat-message')
+        ).toHaveLength(2)
+      );
+      expect(
+        document.querySelector('.editor-tab-section .editor-tab-title')
+          .textContent
+      ).toBe('Trip plan');
+    });
+
     it('Sidepanel: Then it names the delete button, which shows only an icon', async () => {
       const list = await showHistory({
         id: 'h1',
@@ -226,6 +268,223 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
 
       expect(list.querySelector('[data-action="copy"]')).toBeNull();
       expect(list.querySelector('[data-action="rerun"]')).not.toBeNull();
+    });
+
+    it('Sidepanel: Then a failed run says why it failed', async () => {
+      const list = await showHistory({
+        id: 'h3',
+        templateId: 't1',
+        templateName: 'Greeter',
+        inputs: {},
+        result: '',
+        error: 'OpenAI API key not configured.',
+        status: 'failed',
+        timestamp: new Date().toISOString(),
+      });
+
+      expect(list.querySelector('.history-entry-error').textContent).toBe(
+        'OpenAI API key not configured.'
+      );
+    });
+
+    it('Sidepanel: Then a long result starts folded and opens on request', async () => {
+      const list = await showHistory({
+        id: 'h4',
+        templateId: 't1',
+        templateName: 'Greeter',
+        inputs: {},
+        result: 'line\n'.repeat(10),
+        status: 'completed',
+        duration: 2300,
+        timestamp: new Date().toISOString(),
+      });
+      const result = list.querySelector('.history-entry-result');
+      const more = list.querySelector('[data-action="expand"]');
+      expect(result.classList.contains('folded')).toBe(true);
+      expect(list.querySelector('.history-entry-meta').textContent).toContain(
+        '2.3 s'
+      );
+
+      more.click();
+
+      await vi.waitFor(() =>
+        expect(
+          list
+            .querySelector('.history-entry-result')
+            .classList.contains('folded')
+        ).toBe(false)
+      );
+      const opened = list.querySelector('[data-action="expand"]');
+      expect(opened.getAttribute('aria-expanded')).toBe('true');
+      expect(opened.textContent).toBe('Show less');
+    });
+  });
+
+  describe('Sidepanel: When the toolbox assistant is on, as it is at first', () => {
+    const layer = () => document.querySelector('.assistant-layer');
+    const figure = () => document.querySelector('.assistant-figure');
+    const toolbox = () => document.querySelector('.assistant-layer .toolbox');
+    const bubbles = () => document.querySelector('.assistant-bubbles');
+    // Where it stands, from the translate its button is moved by.
+    const standsAt = () => {
+      const [x, y] = figure()
+        .style.transform.match(/-?[\d.]+/g)
+        .map(Number);
+      return { x, y };
+    };
+    const pointer = (type, x, y) =>
+      figure().dispatchEvent(
+        new MouseEvent(type, {
+          bubbles: true,
+          button: 0,
+          clientX: x,
+          clientY: y,
+        })
+      );
+    const press = (key) =>
+      figure().dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+      );
+    const chatTabs = () =>
+      document.querySelectorAll('.editor-tab-section').length;
+
+    it('Sidepanel: Then it stands on its own in the bottom-right corner, above everything, and says the notifications', async () => {
+      await bootSidePanel();
+
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+      expect(layer().getAttribute('popover')).toBe('manual');
+      expect(layer().parentElement).toBe(document.body);
+      expect(document.body.classList.contains('assistant-on')).toBe(true);
+      // jsdom's window is 1024 × 768 and lays out nothing, so the footer is 0
+      // high: 12 px from the right and 8 px from the bottom, less its size.
+      expect(standsAt()).toEqual({ x: 1024 - 12 - 56, y: 768 - 8 - 63 });
+      expect(document.getElementById('toastContainer').parentElement).toBe(
+        bubbles()
+      );
+      expect(bubbles().classList.contains('above')).toBe(true);
+      expect(bubbles().classList.contains('from-right')).toBe(true);
+    });
+
+    it('Sidepanel: Then it stands where it was last put, on any device', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.ASSISTANT]: {
+          shown: true,
+          place: { right: 100, bottom: 200 },
+        },
+      });
+
+      await bootSidePanel();
+
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+      expect(standsAt()).toEqual({ x: 1024 - 100 - 56, y: 768 - 200 - 63 });
+    });
+
+    it('Sidepanel: Then it talks and reacts to what it says, and thinks while something works', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+      const { Toast, signalBusy } =
+        await import('../../chrome-extension/shared/components/index.js');
+
+      Toast.show('Broke', 'error');
+      signalBusy(true);
+
+      expect(toolbox().classList.contains('do-talk')).toBe(true);
+      expect(toolbox().classList.contains('do-error')).toBe(true);
+      expect(toolbox().classList.contains('is-thinking')).toBe(true);
+      expect(bubbles().textContent).toContain('Broke');
+      signalBusy(false);
+      expect(toolbox().classList.contains('is-thinking')).toBe(false);
+    });
+
+    it('Sidepanel: Then dragged, it is carried, stays where it is dropped, and the drop opens nothing', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+      const from = standsAt();
+
+      pointer('pointerdown', 500, 500);
+      pointer('pointermove', 400, 300);
+      expect(toolbox().classList.contains('is-carried')).toBe(true);
+      pointer('pointerup', 400, 300);
+      figure().click();
+
+      expect(toolbox().classList.contains('is-carried')).toBe(false);
+      expect(toolbox().classList.contains('do-land')).toBe(true);
+      expect(standsAt()).toEqual({ x: from.x - 100, y: from.y - 200 });
+      expect(chatTabs()).toBe(0);
+      await vi.waitFor(() =>
+        expect(
+          testUtils.getStorageState('sync')[STORAGE_KEYS.ASSISTANT].place
+        ).toEqual({ right: 112, bottom: 208 })
+      );
+    });
+
+    it('Sidepanel: Then clicked, it opens a chat', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+
+      figure().click();
+
+      expect(chatTabs()).toBe(1);
+      expect(toolbox().classList.contains('do-giggle')).toBe(true);
+    });
+
+    it('Sidepanel: Then the arrow keys walk it, and Home sends it back to its corner', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+      const home = standsAt();
+
+      press('ArrowLeft');
+      press('ArrowUp');
+
+      expect(standsAt()).toEqual({ x: home.x - 24, y: home.y - 24 });
+      expect(toolbox().classList.contains('is-walking')).toBe(true);
+      expect(toolbox().classList.contains('faces-left')).toBe(false);
+      press('Home');
+      expect(standsAt()).toEqual(home);
+      await vi.waitFor(() =>
+        expect(
+          testUtils.getStorageState('sync')[STORAGE_KEYS.ASSISTANT].place
+        ).toBeNull()
+      );
+    });
+
+    it('Sidepanel: Then it never leaves the window', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+
+      pointer('pointerdown', 500, 500);
+      pointer('pointermove', 5000, 5000);
+      pointer('pointerup', 5000, 5000);
+
+      expect(standsAt()).toEqual({ x: 1024 - 56 - 6, y: 768 - 63 - 6 });
+    });
+
+    it('Sidepanel: Then turned off elsewhere, it goes and notifications are ordinary again', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+
+      await turnAssistantOffElsewhere();
+
+      await vi.waitFor(() => expect(layer()).toBeNull());
+      expect(document.body.classList.contains('assistant-on')).toBe(false);
+      expect(
+        document.getElementById('toastContainer').closest('.assistant-layer')
+      ).toBeNull();
+      expect(
+        document.getElementById('toastContainer').nextElementSibling.tagName
+      ).toBe('FOOTER');
+    });
+
+    it('Sidepanel: Then off from the start, nothing of it is drawn', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.ASSISTANT]: { shown: false },
+      });
+
+      await bootSidePanel();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(layer()).toBeNull();
+      expect(document.body.classList.contains('assistant-on')).toBe(false);
     });
   });
 
@@ -346,10 +605,10 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
 
       const { email, codeDoc } = fixtures.templates;
       const changed = [{ ...email, name: 'Email, renamed' }, codeDoc];
-      await chromeMock.storage.sync.set({ [STORAGE_KEYS.TEMPLATES]: changed });
+      await chromeMock.storage.local.set({ [STORAGE_KEYS.TEMPLATES]: changed });
       chromeMock.storage.onChanged._trigger(
         { [STORAGE_KEYS.TEMPLATES]: { newValue: changed } },
-        'sync'
+        'local'
       );
 
       await vi.waitFor(() =>
@@ -396,8 +655,8 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
         { ...fixtures.templates.email, name: 'Renamed' },
         fixtures.templates.codeDoc,
       ];
-      await chromeMock.storage.sync.set({ [STORAGE_KEYS.TEMPLATES]: changed });
-      chromeMock.storage.onChanged._trigger({ templates: {} }, 'sync');
+      await chromeMock.storage.local.set({ [STORAGE_KEYS.TEMPLATES]: changed });
+      chromeMock.storage.onChanged._trigger({ templates: {} }, 'local');
       await vi.waitFor(() =>
         expect(document.getElementById('templatesList').textContent).toContain(
           'Renamed'
@@ -538,6 +797,30 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       expect(document.querySelector('.editor-tab-section')).not.toBeNull();
     });
 
+    it('Sidepanel: Then a blank chat, as clicking the toolbox opens, does not send Settings to a tab of its own', async () => {
+      const app = await bootSidePanel();
+      app.editorTabs.add('chat', null);
+      const create = vi.spyOn(chromeMock.tabs, 'create');
+      // Opening in place navigates the page, which jsdom only reports.
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      document.getElementById('settingsBtn').click();
+
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('Sidepanel: Then a chat with something typed in it is kept, and Settings opens beside it', async () => {
+      const app = await bootSidePanel();
+      app.editorTabs.add('chat', null);
+      document.querySelector('[data-role="chat-input"]').value =
+        'Half a thought';
+      const create = vi.spyOn(chromeMock.tabs, 'create');
+
+      document.getElementById('settingsBtn').click();
+
+      expect(create.mock.calls[0][0].url).toMatch(/settings\.html\?view=tab$/);
+    });
+
     it('Sidepanel: Then an address naming nothing known opens no editor', async () => {
       window.history.replaceState(
         null,
@@ -575,6 +858,21 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       expect(document.getElementById('toastContainer').textContent).toContain(
         'ready'
       );
+    });
+
+    it('Sidepanel: Then with the toolbox on it is said by the toolbox, and a banner without', async () => {
+      installChromeModel({ status: 'downloadable' });
+      await bootSidePanel();
+      await vi.waitFor(() => expect(shown()).toBe(true));
+
+      expect(hint().parentElement.className).toContain('assistant-bubbles');
+
+      await turnAssistantOffElsewhere();
+
+      await vi.waitFor(() =>
+        expect(hint().closest('.assistant-layer')).toBeNull()
+      );
+      expect(hint().nextElementSibling.tagName).toBe('MAIN');
     });
 
     it('Sidepanel: Then “No thanks” hides it for good on this computer', async () => {

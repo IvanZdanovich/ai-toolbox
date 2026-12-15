@@ -35,8 +35,9 @@ async function bootBackground() {
 
 // The mock stores values without announcing them, so raise Chrome's event too.
 async function changeStored(key, newValue) {
-  await chromeMock.storage.sync.set({ [key]: newValue });
-  chromeMock.storage.onChanged._trigger({ [key]: { newValue } }, 'sync');
+  // Templates and history are kept on this computer.
+  await chromeMock.storage.local.set({ [key]: newValue });
+  chromeMock.storage.onChanged._trigger({ [key]: { newValue } }, 'local');
 }
 
 function createdMenus() {
@@ -350,15 +351,15 @@ describe('Background: Given the service worker booted against its real collabora
 
       await vi.waitFor(() =>
         expect(
-          Object.keys(testUtils.getStorageState()).some((key) =>
+          Object.keys(testUtils.getStorageState('local')).some((key) =>
             key.startsWith(STORAGE_KEYS.TEMPLATES)
           )
         ).toBe(true)
       );
       await vi.waitFor(() =>
-        expect(testUtils.getStorageState()[STORAGE_KEYS.TEMPLATES_SEEDED]).toBe(
-          true
-        )
+        expect(
+          testUtils.getStorageState('local')[STORAGE_KEYS.TEMPLATES_SEEDED]
+        ).toBe(true)
       );
     });
 

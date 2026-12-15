@@ -18,7 +18,10 @@ import {
 } from '../support/chrome-api.mock.js';
 import { fixtures, factories } from '../unit-examples/test-data.examples.js';
 import { MAX_HISTORY_ENTRIES } from '../../chrome-extension/constraints/history.constraints.js';
-import { STORAGE_CHUNK_SIZE } from '../../chrome-extension/constraints/storage.constraints.js';
+import {
+  STORAGE_CHUNK_SIZE,
+  STORAGE_KEYS,
+} from '../../chrome-extension/constraints/storage.constraints.js';
 
 describe('Storage: Given the storage service over a Chrome storage double', () => {
   let storage;
@@ -348,16 +351,22 @@ describe('Storage: Given templates already saved in chunks', () => {
     vi.restoreAllMocks();
   });
 
-  it('Storage: Then a refused save leaves the previous templates readable', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    const ok = await storage.setTemplates([
+  it('Storage: Then a library larger than sync is kept here, and its synced copy is dropped', async () => {
+    const library = [
       ...saved,
-      { id: 'b', name: 'Too big', prompt: 'y'.repeat(120000) },
-    ]);
+      { id: 'b', name: 'Too big to sync', prompt: 'y'.repeat(120000) },
+    ];
 
-    expect(ok).toBe(false);
-    expect(await (await reopenStorage()).getTemplates()).toEqual(saved);
+    const ok = await storage.setTemplates(library);
+
+    expect(ok).toBe(true);
+    expect(await (await reopenStorage()).getTemplates()).toEqual(library);
+    expect(
+      Object.keys(testUtils.getStorageState('sync')).filter((key) =>
+        key.startsWith(STORAGE_KEYS.LIBRARY_COPY)
+      )
+    ).toEqual([]);
+    expect(await storage.getLibrarySync()).toMatchObject({ shared: false });
   });
 
   it.each([

@@ -57,7 +57,12 @@
 
   /* Layout */
   --sidepanel-width: 250px;
-  --header-height: 48px;
+
+  /* Every bar across the top or the bottom of a page is this high, and every
+     button in one is --bar-button-size, so moving between pages nothing jumps. */
+  --header-height: 44px;
+  --bar-button-size: 32px;
+  --tabs-row-height: 36px;
   --button-height: 32px;
 
   /* Borders */

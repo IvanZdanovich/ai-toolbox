@@ -13,6 +13,7 @@ import {
   Toast,
   createSearchBox,
   enableTextEditing,
+  startAssistant,
 } from '../shared/components/index.js';
 import { offerBrowserAi } from './browser-ai-hint.js';
 import { EditorTabs } from './editor-tabs.js';
@@ -20,6 +21,7 @@ import { clearHistory, copyResult, deleteEntry } from './entry-actions.js';
 import { ListView } from './list-view.js';
 import { LISTS } from './lists.js';
 import { enableArrowKeys, selectTab } from './tab-list.js';
+import { toggleFold } from './entry-actions.js';
 
 const pageParams = new URLSearchParams(window.location.search);
 const isFullScreen = pageParams.get('view') === 'fullscreen';
@@ -54,6 +56,15 @@ class SidePanelApp {
     try {
       // First, so that Settings can be opened even if nothing else loads.
       this.setupEventListeners();
+      void startAssistant({
+        // Its corner is above the footer, clear of the buttons there.
+        home: () => ({
+          right: 12,
+          bottom: document.querySelector('.sidepanel-footer').offsetHeight + 8,
+        }),
+        onActivate: () => this.editorTabs.add('chat', null),
+        label: 'Toolbox assistant: open a chat',
+      });
 
       await Promise.all([
         templateManager.init(),
@@ -286,6 +297,12 @@ class SidePanelApp {
       case 'rerun':
         await this.openEntry(list, id);
         break;
+      case 'continue':
+        this.editorTabs.add('chat', null, id);
+        break;
+      case 'expand':
+        toggleFold(e.target.closest('[data-action]'));
+        break;
       default:
         if (list !== 'history' && !e.target.closest('.template-card-actions')) {
           await this.openEntry(list, id);
@@ -348,6 +365,8 @@ class SidePanelApp {
       id
     ) {
       this.editorTabs.add(type, mode, id);
+    } else if (isFullScreen && type === 'chat' && id) {
+      this.editorTabs.add('chat', null, id);
     }
   }
 
@@ -355,7 +374,7 @@ class SidePanelApp {
   // that failed over a wrong key can then be continued with the right one.
   openSettingsPage() {
     const url = chrome.runtime.getURL('settings/settings.html');
-    if (this.editorTabs.open.size > 0) {
+    if (this.editorTabs.hasWork()) {
       chrome.tabs.create({ url: `${url}?view=tab` });
     } else {
       window.location.href = `${url}${isFullScreen ? '?view=fullscreen' : ''}`;

@@ -1,22 +1,22 @@
-import {
-  STORAGE_KEYS,
-  DEFAULT_SETTINGS,
-  DEFAULT_PROVIDER_CONFIG,
-  EMPTY_API_KEYS,
-  LIMITS,
-} from './constants.js';
+import { STORAGE_KEYS, LIMITS } from './constants.js';
 import { splitIntoChunks } from './storage-chunks.js';
-import {
-  LEGACY_PROVIDER_ALIASES,
-  PROVIDERS,
-  normalizeProviderId,
-} from './providers.js';
+import { LibrarySync } from './library-sync.js';
+import { migrateSettings } from './settings-migration.js';
 
-// History stays on this device: 100 full results don't fit in the 100 KB that
-// sync shares between everything the user has made. So does the choice about
-// Chrome's built-in AI, which one computer can run and the next can't. The
-// rest is synced.
-const LOCAL_KEYS = new Set([STORAGE_KEYS.HISTORY, STORAGE_KEYS.BROWSER_AI]);
+// Sync holds 100 KB for everything. What the user makes stays on this device,
+// where there is no limit: history, and the library of templates and
+// workflows, which library-sync.js copies to sync while it fits. So does the
+// choice about Chrome's built-in AI, which one computer can run and the next
+// can't. Settings, keys and the toolbox's place are synced.
+const LOCAL_KEYS = new Set([
+  STORAGE_KEYS.HISTORY,
+  STORAGE_KEYS.BROWSER_AI,
+  STORAGE_KEYS.TEMPLATES,
+  STORAGE_KEYS.WORKFLOWS,
+  STORAGE_KEYS.TEMPLATES_SEEDED,
+  STORAGE_KEYS.WORKFLOWS_SEEDED,
+  STORAGE_KEYS.LIBRARY_STATE,
+]);
 
 function areaNameOf(key) {
   return LOCAL_KEYS.has(key) ? 'local' : 'sync';
@@ -36,6 +36,7 @@ class ChromeStorage {
   constructor() {
     this.cache = new Map();
     this.lastWrite = Promise.resolve();
+    this.library = new LibrarySync(this);
     this.keepOutOfWebPages();
   }
 
@@ -185,24 +186,46 @@ class ChromeStorage {
     }
   }
 
-  async getTemplates() {
-    return (await this.get(STORAGE_KEYS.TEMPLATES)) || [];
+  // The library is read only once it holds what other devices synced.
+  async getLibrary(key, fallback) {
+    await this.library.whenReady();
+    return (await this.get(key)) ?? fallback;
   }
 
-  async setTemplates(templates) {
-    return await this.set(STORAGE_KEYS.TEMPLATES, templates);
+  // `share: false` keeps starter templates from replacing, on every device,
+  // a library still on its way from sync.
+  async setLibrary(key, value, { share = true } = {}) {
+    await this.library.whenReady();
+    const saved = await this.set(key, value);
+    if (saved && share) {
+      await this.library.share();
+    }
+    return saved;
   }
 
-  async getWorkflows() {
-    return (await this.get(STORAGE_KEYS.WORKFLOWS)) || [];
+  /** Whether the library is synced, and its size; see library-sync.js. */
+  getLibrarySync() {
+    return this.library.status();
   }
 
-  async setWorkflows(workflows) {
-    return await this.set(STORAGE_KEYS.WORKFLOWS, workflows);
+  getTemplates() {
+    return this.getLibrary(STORAGE_KEYS.TEMPLATES, []);
   }
 
-  async getWorkflowsSeeded() {
-    return (await this.get(STORAGE_KEYS.WORKFLOWS_SEEDED)) || false;
+  setTemplates(templates, options) {
+    return this.setLibrary(STORAGE_KEYS.TEMPLATES, templates, options);
+  }
+
+  getWorkflows() {
+    return this.getLibrary(STORAGE_KEYS.WORKFLOWS, []);
+  }
+
+  setWorkflows(workflows, options) {
+    return this.setLibrary(STORAGE_KEYS.WORKFLOWS, workflows, options);
+  }
+
+  getWorkflowsSeeded() {
+    return this.getLibrary(STORAGE_KEYS.WORKFLOWS_SEEDED, false);
   }
 
   async setWorkflowsSeeded(seeded) {
@@ -248,67 +271,13 @@ class ChromeStorage {
   }
 
   async getSettings() {
-    const settings = await this.get(STORAGE_KEYS.SETTINGS);
-    const mergedSettings = { ...DEFAULT_SETTINGS, ...settings };
-    let migrated = false;
-
-    // Migrate old apiKey field to new apiKeys structure
-    if (settings && settings.apiKey && settings.provider && !settings.apiKeys) {
-      // Old format: single apiKey field
-      // Migrate to new format: apiKeys object
-      mergedSettings.apiKeys = { ...EMPTY_API_KEYS };
-      mergedSettings.apiKeys[settings.provider] = settings.apiKey;
-      migrated = true;
-      console.log(`Migrated API key for provider: ${settings.provider}`);
-    }
-
-    // Ensure every known provider has a slot, including ones added by an update.
-    mergedSettings.apiKeys = { ...EMPTY_API_KEYS, ...mergedSettings.apiKeys };
-    mergedSettings.providerConfig = {
-      ...structuredClone(DEFAULT_PROVIDER_CONFIG),
-      ...mergedSettings.providerConfig,
-    };
-
-    // Providers that were renamed or folded into another one keep working:
-    // point the selection at the replacement and carry its key across.
-    for (const [legacyId, replacementId] of Object.entries(
-      LEGACY_PROVIDER_ALIASES
-    )) {
-      const legacyKey = mergedSettings.apiKeys[legacyId];
-      if (legacyKey && !mergedSettings.apiKeys[replacementId]) {
-        mergedSettings.apiKeys[replacementId] = legacyKey;
-        migrated = true;
-      }
-      delete mergedSettings.apiKeys[legacyId];
-    }
-
-    const normalizedProvider = normalizeProviderId(mergedSettings.provider);
-    if (normalizedProvider !== mergedSettings.provider) {
-      console.log(
-        `Migrated provider "${mergedSettings.provider}" to "${normalizedProvider}"`
-      );
-      mergedSettings.provider = normalizedProvider;
-      migrated = true;
-    }
-
-    // The old single-purpose geminiModel field becomes providerConfig.gemini,
-    // but only if that model still exists — retired ids fall back to the default.
-    if (mergedSettings.geminiModel) {
-      if (PROVIDERS.gemini.models.includes(mergedSettings.geminiModel)) {
-        mergedSettings.providerConfig.gemini = {
-          ...mergedSettings.providerConfig.gemini,
-          model: mergedSettings.geminiModel,
-        };
-      }
-      delete mergedSettings.geminiModel;
-      migrated = true;
-    }
-
+    const { settings, migrated } = migrateSettings(
+      await this.get(STORAGE_KEYS.SETTINGS)
+    );
     if (migrated) {
-      await this.setSettings(mergedSettings);
+      await this.setSettings(settings);
     }
-
-    return mergedSettings;
+    return settings;
   }
 
   /** `useFirst`: answer with Chrome's model when it is ready. `hintHidden`:
@@ -328,12 +297,24 @@ class ChromeStorage {
     });
   }
 
+  /** `shown`: the animated toolbox gives notifications and hints. */
+  async getAssistant() {
+    return { shown: true, ...(await this.get(STORAGE_KEYS.ASSISTANT)) };
+  }
+
+  async setAssistant(changes) {
+    return this.set(STORAGE_KEYS.ASSISTANT, {
+      ...(await this.getAssistant()),
+      ...changes,
+    });
+  }
+
   async setSettings(settings) {
     return await this.set(STORAGE_KEYS.SETTINGS, settings);
   }
 
-  async getTemplatesSeeded() {
-    return (await this.get(STORAGE_KEYS.TEMPLATES_SEEDED)) || false;
+  getTemplatesSeeded() {
+    return this.getLibrary(STORAGE_KEYS.TEMPLATES_SEEDED, false);
   }
 
   async setTemplatesSeeded(seeded) {

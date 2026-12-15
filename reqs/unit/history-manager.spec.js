@@ -56,6 +56,73 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
     vi.clearAllMocks();
   });
 
+  describe('HistoryManager: When a chat is kept', () => {
+    beforeEach(() => {
+      storage.getHistory.mockResolvedValue([]);
+    });
+
+    const toolTurn = {
+      role: 'assistant',
+      content: '',
+      toolCalls: [{ id: 'c1', name: 'use_template', arguments: {} }],
+    };
+    const opening = [
+      { role: 'user', content: 'Plan a trip' },
+      toolTurn,
+      { role: 'tool', toolCallId: 'c1', content: '{"ok":true}' },
+      { role: 'assistant', content: 'Where to?' },
+    ];
+
+    it('HistoryManager: Then its transcript holds only what was said, without tool calls', async () => {
+      const entry = await historyManager.saveChat({
+        id: 'chat-1',
+        title: 'Trip',
+        messages: opening,
+      });
+
+      expect(entry.kind).toBe('chat');
+      expect(entry.result).toBe('You: Plan a trip\n\nAssistant: Where to?');
+      expect(entry.messages).toEqual(opening);
+    });
+
+    it('HistoryManager: Then the same chat stays one entry and moves to the top as it goes on', async () => {
+      await historyManager.saveChat({
+        id: 'chat-1',
+        title: 'Trip',
+        messages: opening,
+      });
+      await historyManager.addHistoryEntry('t1', 'Greeter', {}, 'Hello');
+
+      await historyManager.saveChat({
+        id: 'chat-1',
+        title: 'Trip',
+        messages: [...opening, { role: 'user', content: 'Lisbon' }],
+      });
+
+      expect(historyManager.history.map(({ id }) => id)[0]).toBe('chat-1');
+      expect(historyManager.history).toHaveLength(2);
+      expect(storage.setHistory).toHaveBeenCalledTimes(3);
+    });
+
+    it('HistoryManager: Then it says whether the chat was added or updated', async () => {
+      const events = [];
+      historyManager.on('history-updated', ({ type }) => events.push(type));
+
+      await historyManager.saveChat({
+        id: 'chat-1',
+        title: 'Trip',
+        messages: opening,
+      });
+      await historyManager.saveChat({
+        id: 'chat-1',
+        title: 'Trip',
+        messages: opening,
+      });
+
+      expect(events).toEqual(['added', 'updated']);
+    });
+  });
+
   describe('HistoryManager: When the first execution is recorded', () => {
     it('HistoryManager: Then it initializes with empty history', async () => {
       // Given: A new user with no history

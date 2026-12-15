@@ -90,15 +90,15 @@ body {
   background: none;
   border: none;
   cursor: pointer;
-  padding: var(--spacing-sm);
   border-radius: var(--border-radius);
   color: var(--color-text-secondary);
   transition: all var(--transition-fast);
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  height: 40px;
+  min-width: var(--bar-button-size);
+  height: var(--bar-button-size);
+  padding: 0;
 }
 
 .back-btn:hover {
@@ -459,4 +459,16 @@ body {
   min-height: 24px;
   font-size: var(--font-size-sm);
   cursor: pointer;
+}
+
+.storage-library {
+  margin: var(--spacing-sm) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.storage-library.warning {
+  padding-left: var(--spacing-sm);
+  border-left: 3px solid var(--color-warning);
+  color: var(--color-text-primary);
 }

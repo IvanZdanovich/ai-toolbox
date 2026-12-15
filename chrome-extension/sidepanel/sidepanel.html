@@ -55,6 +55,12 @@
           d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1m3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m0 16H8V7h11v14Z"
         />
       </symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17Z"
+        />
+      </symbol>
       <symbol id="icon-chat" viewBox="0 0 24 24">
         <path
           fill="currentColor"
@@ -144,6 +150,7 @@
       <!-- Offers Chrome's built-in AI while it could be used and isn't -->
       <div
         id="browserAiHint"
+        data-assistant-says
         class="browser-ai-hint hidden"
         role="region"
         aria-label="Chrome built-in AI"
@@ -317,8 +324,11 @@
           </div>
 
           <div id="historyEmpty" class="empty-state hidden">
-            <h3>No history yet</h3>
-            <p>Create your first template to get started</p>
+            <h3>Nothing run yet</h3>
+            <p>
+              Every template and workflow you run shows up here, with what it
+              ran on and what came back, so you can copy it or run it again.
+            </p>
           </div>
 
           <div id="historyNoMatches" class="empty-state hidden">
@@ -333,6 +343,7 @@
          created on first use. -->
       <div
         id="toastContainer"
+        data-assistant-says
         class="toast-container"
         role="status"
         aria-live="polite"

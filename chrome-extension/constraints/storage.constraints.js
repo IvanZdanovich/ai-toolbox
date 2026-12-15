@@ -14,4 +14,11 @@ export const STORAGE_KEYS = {
   WORKFLOWS_SEEDED: 'workflows_seeded',
   // Whether to use Chrome's built-in AI on this computer.
   BROWSER_AI: 'browser_ai',
+  // Whether the animated toolbox speaks for the extension, on every device.
+  ASSISTANT: 'assistant',
+  // The synced copy of templates and workflows, while it fits (sync).
+  LIBRARY_COPY: 'library',
+  // Which version of the library this device holds, and whether it is
+  // synced (local).
+  LIBRARY_STATE: 'library_sync',
 };

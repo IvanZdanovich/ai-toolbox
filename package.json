@@ -18,11 +18,13 @@
     "lint:css": "stylelint \"chrome-extension/**/*.css\"",
     "lint:html": "htmlhint chrome-extension/sidepanel/*.html chrome-extension/settings/*.html",
     "lint:fix": "npm run lint:js -- --fix && npm run lint:css -- --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "prettier --write . && npm run format:md",
+    "format:check": "prettier --check . && npm run format:md:check",
     "sonar": "node tools/sonar.js",
     "sonar:stop": "docker compose -f compose.sonar.yaml stop",
-    "sonar:reset": "docker compose -f compose.sonar.yaml down --volumes && rm -rf .sonar .scannerwork"
+    "sonar:reset": "docker compose -f compose.sonar.yaml down --volumes && rm -rf .sonar .scannerwork",
+    "format:md": "uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.1.2 --with markdown-it-py==4.2.0 --with mdit-py-plugins==0.6.1 mdformat README.md reqs .claude",
+    "format:md:check": "uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.1.2 --with markdown-it-py==4.2.0 --with mdit-py-plugins==0.6.1 mdformat --check README.md reqs .claude"
   },
   "private": true,
   "repository": {

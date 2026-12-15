@@ -7,3 +7,5 @@ build/
 coverage/
 .sonar/
 .scannerwork/
+# Markdown is formatted by mdformat with ai-core's settings (npm run format:md).
+*.md

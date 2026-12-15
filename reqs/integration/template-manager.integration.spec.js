@@ -32,7 +32,7 @@ async function freshManager() {
 }
 
 function storedTemplates() {
-  return testUtils.getStorageState()[STORAGE_KEYS.TEMPLATES] || [];
+  return testUtils.getStorageState('local')[STORAGE_KEYS.TEMPLATES] || [];
 }
 
 describe('TemplateManager: Given the template manager against the real storage module', () => {
@@ -56,9 +56,9 @@ describe('TemplateManager: Given the template manager against the real storage m
       // chunks; a fresh manager reading it back is what proves it persisted.
       const reopened = await freshManager();
       expect((await reopened.getAllTemplates()).length).toBeGreaterThan(0);
-      expect(testUtils.getStorageState()[STORAGE_KEYS.TEMPLATES_SEEDED]).toBe(
-        true
-      );
+      expect(
+        testUtils.getStorageState('local')[STORAGE_KEYS.TEMPLATES_SEEDED]
+      ).toBe(true);
     });
 
     it('TemplateManager: Then it leaves an emptied library empty on the next run', async () => {
@@ -114,9 +114,12 @@ describe('TemplateManager: Given the template manager against the real storage m
       ]);
     });
 
-    it('TemplateManager: Then it carries a library too large for one sync item through chunked storage', async () => {
+    it('TemplateManager: Then it keeps a library too large for one sync item here whole, and syncs it in chunks', async () => {
       const manager = await freshManager();
-      testUtils.setStorageState({ [STORAGE_KEYS.TEMPLATES_SEEDED]: true });
+      testUtils.setStorageState(
+        { [STORAGE_KEYS.TEMPLATES_SEEDED]: true },
+        'local'
+      );
       await manager.init();
       const longPrompt = `{text} ${'y'.repeat(MAX_TEMPLATE_PROMPT_LENGTH - 20)}`;
       for (let index = 0; index < 5; index++) {
@@ -126,8 +129,11 @@ describe('TemplateManager: Given the template manager against the real storage m
         });
       }
 
-      // Chunked, not plain: the plain key is removed when a value is split.
-      expect(storedTemplates()).toHaveLength(0);
+      expect(storedTemplates()).toHaveLength(5);
+      // The synced copy is split under the item limit.
+      const sync = testUtils.getStorageState('sync');
+      expect(sync[`${STORAGE_KEYS.LIBRARY_COPY}_chunks`]).toBeGreaterThan(1);
+      expect(sync[STORAGE_KEYS.LIBRARY_COPY]).toBeUndefined();
       const reopened = await freshManager();
       const all = await reopened.getAllTemplates();
       expect(all).toHaveLength(5);
@@ -138,7 +144,7 @@ describe('TemplateManager: Given the template manager against the real storage m
       const manager = await freshManager();
       await manager.init();
       const before = (await manager.getAllTemplates()).length;
-      vi.spyOn(chromeMock.storage.sync, 'set').mockRejectedValue(
+      vi.spyOn(chromeMock.storage.local, 'set').mockRejectedValue(
         new Error('QUOTA_BYTES quota exceeded')
       );
 
@@ -153,7 +159,7 @@ describe('TemplateManager: Given the template manager against the real storage m
       const manager = await freshManager();
       await manager.init();
       const victim = (await manager.getAllTemplates())[0];
-      vi.spyOn(chromeMock.storage.sync, 'set').mockRejectedValue(
+      vi.spyOn(chromeMock.storage.local, 'set').mockRejectedValue(
         new Error('write failed')
       );
 
@@ -167,14 +173,17 @@ describe('TemplateManager: Given the template manager against the real storage m
 
   describe('TemplateManager: When the library cannot be read', () => {
     it('TemplateManager: Then nothing is saved over it', async () => {
-      testUtils.setStorageState({
-        [STORAGE_KEYS.TEMPLATES]: [{ id: 't1', name: 'Mine', prompt: 'x' }],
-        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
-      });
+      testUtils.setStorageState(
+        {
+          [STORAGE_KEYS.TEMPLATES]: [{ id: 't1', name: 'Mine', prompt: 'x' }],
+          [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+        },
+        'local'
+      );
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const manager = await freshManager();
       const read = vi
-        .spyOn(chromeMock.storage.sync, 'get')
+        .spyOn(chromeMock.storage.local, 'get')
         .mockRejectedValue(new Error('read failed'));
 
       await expect(

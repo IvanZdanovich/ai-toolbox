@@ -81,7 +81,7 @@ class TemplateManager extends EventEmitter {
     }));
 
     this.templates = defaultTemplates;
-    await storage.setTemplates(this.templates);
+    await storage.setTemplates(this.templates, { share: false });
     await storage.setTemplatesSeeded(true);
   }
 

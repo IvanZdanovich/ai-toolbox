@@ -5,7 +5,7 @@ import {
   downloadChromeModel,
   storage,
 } from '../shared/index.js';
-import { Toast } from '../shared/components/index.js';
+import { Toast, signalMood } from '../shared/components/index.js';
 
 // Offers Chrome's built-in AI above the lists until it is ready, or until the
 // user says no. In a browser that can't have it, nothing is shown at all: the
@@ -61,4 +61,5 @@ export async function offerBrowserAi() {
     void storage.setBrowserAi({ hintHidden: true });
   };
   hint.classList.remove('hidden');
+  signalMood('info');
 }

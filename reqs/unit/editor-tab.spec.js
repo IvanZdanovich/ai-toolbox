@@ -32,6 +32,8 @@ const mockWorkflowManager = {
 
 const mockHistoryManager = {
   addHistoryEntry: vi.fn().mockResolvedValue(undefined),
+  saveChat: vi.fn().mockResolvedValue(undefined),
+  getAllHistory: vi.fn().mockResolvedValue([]),
 };
 
 const mockAiService = {
@@ -202,6 +204,66 @@ describe('EditorTab: Given the editor tab mounted with its collaborators doubled
       expect(tab.qa('.chat-message')).toHaveLength(2);
       expect(tab.root.textContent).toContain('Hi, how can I help?');
       expect(consoleErrorSpy).not.toHaveBeenCalled();
+    });
+
+    it('EditorTab: Then each answered message keeps the chat in History under one id', async () => {
+      mockAiService.chat.mockResolvedValue({ content: 'Kept.' });
+
+      const tab = await mountAndSettle({
+        type: 'chat',
+        mode: null,
+        prefillInputs: 'Remember this',
+      });
+
+      await vi.waitFor(() =>
+        expect(mockHistoryManager.saveChat).toHaveBeenCalledWith({
+          id: tab.id,
+          title: 'Remember this',
+          messages: [
+            { role: 'user', content: 'Remember this' },
+            expect.objectContaining({ role: 'assistant', content: 'Kept.' }),
+          ],
+        })
+      );
+      expect(tab.id).toEqual(expect.any(String));
+    });
+
+    it('EditorTab: Then opened from History it carries on with the saved conversation', async () => {
+      mockHistoryManager.getAllHistory.mockResolvedValueOnce([
+        {
+          id: 'chat-1',
+          kind: 'chat',
+          templateName: 'Trip plan',
+          messages: [
+            { role: 'user', content: 'Plan a trip' },
+            { role: 'assistant', content: 'Where to?' },
+          ],
+        },
+      ]);
+
+      const tab = await mountAndSettle({
+        type: 'chat',
+        mode: null,
+        id: 'chat-1',
+      });
+
+      expect(tab.title).toBe('Trip plan');
+      expect(tab.qa('.chat-message')).toHaveLength(2);
+      expect(tab.root.textContent).toContain('Where to?');
+    });
+
+    it('EditorTab: Then a chat no longer in History starts afresh and says so', async () => {
+      mockHistoryManager.getAllHistory.mockResolvedValueOnce([]);
+
+      const tab = await mountAndSettle({
+        type: 'chat',
+        mode: null,
+        id: 'gone',
+      });
+
+      expect(tab.title).toBe('New Chat');
+      expect(tab.id).toBeNull();
+      expect(tab.qa('.chat-message')).toHaveLength(0);
     });
 
     it('EditorTab: Then it titles the tab after the first message instead of leaving it "New Chat"', async () => {

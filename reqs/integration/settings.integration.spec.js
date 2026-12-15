@@ -142,6 +142,20 @@ describe('Settings: Given the settings page booted against its real markup', () 
         expect(field('storageInfo').textContent).toMatch(/KB/);
       });
     });
+
+    it('Settings: Then it says templates and workflows are kept here only once they no longer fit in sync', async () => {
+      const { default: storage } =
+        await import('../../chrome-extension/shared/storage.js');
+      await storage.setTemplates([{ id: 'big', prompt: 'y'.repeat(150000) }]);
+
+      await bootSettings();
+
+      await vi.waitFor(() =>
+        expect(field('librarySyncStatus').textContent).toContain(
+          'kept on this computer only'
+        )
+      );
+    });
   });
 
   describe('Settings: When the selected provider changes', () => {
@@ -541,6 +555,64 @@ describe('Settings: Given the settings page booted against its real markup', () 
     });
   });
 
+  describe('Settings: When the toolbox assistant is switched', () => {
+    const toolbox = () => document.querySelector('.assistant-layer .toolbox');
+
+    it('Settings: Then it is on at first, and off is kept for every device', async () => {
+      await bootSettings();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+      expect(field('assistantShown').checked).toBe(true);
+
+      field('assistantShown').click();
+
+      await vi.waitFor(() =>
+        expect(document.querySelector('.assistant-layer')).toBeNull()
+      );
+      expect(document.body.classList.contains('assistant-on')).toBe(false);
+      await vi.waitFor(() =>
+        expect(
+          testUtils.getStorageState('sync')[STORAGE_KEYS.ASSISTANT]
+        ).toEqual({ shown: false })
+      );
+    });
+
+    it('Settings: Then opened in a tab of its own, beside the panel’s toolbox, it draws none', async () => {
+      window.history.replaceState(null, '', '/?view=tab');
+      try {
+        await bootSettings();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        expect(document.querySelector('.assistant-layer')).toBeNull();
+        expect(document.body.classList.contains('assistant-on')).toBe(false);
+        expect(field('assistantShown').checked).toBe(true);
+      } finally {
+        window.history.replaceState(null, '', '/');
+      }
+    });
+
+    it('Settings: Then “Back to its corner” forgets where it was put', async () => {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.ASSISTANT]: {
+          shown: true,
+          place: { right: 300, bottom: 300 },
+        },
+      });
+      await bootSettings();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+
+      field('assistantHomeBtn').click();
+
+      await vi.waitFor(() =>
+        expect(
+          testUtils.getStorageState('sync')[STORAGE_KEYS.ASSISTANT].place
+        ).toBeNull()
+      );
+      expect(document.querySelector('.assistant-figure').style.transform).toBe(
+        'translate(956px, 693px)'
+      );
+    });
+  });
+
   describe('Settings: When the browser may have Chrome’s built-in AI', () => {
     const shown = (id) => !field(id).classList.contains('hidden');
     const ready = () =>
@@ -765,7 +837,7 @@ describe('Settings: Given the settings page booted against its real markup', () 
 
       await page.importData(new File([JSON.stringify(backup)], 'b.json'));
 
-      const stored = testUtils.getStorageState();
+      const stored = testUtils.getStorageState('local');
       const template = stored[STORAGE_KEYS.TEMPLATES].find(
         ({ name }) => name === 'Greeter'
       );

@@ -2,7 +2,7 @@
  * Workflow manager — integration.
  *
  * Primary module: chrome-extension/shared/workflow-manager.js, whose contract
- * is with storage.js (what reaches chrome.storage.sync, and what comes back
+ * is with storage.js (what reaches chrome.storage, and what comes back
  * out of it) and with agent-tools.js (which tool names an agent step may
  * name). Both stay real; only chrome.storage — the platform edge — is
  * doubled, so a changed persisted shape, a dropped chunk or a renamed tool
@@ -64,7 +64,7 @@ describe('WorkflowManager: Given the workflow manager against the real storage m
 
       await manager.init();
 
-      const stored = testUtils.getStorageState()[STORAGE_KEYS.WORKFLOWS];
+      const stored = testUtils.getStorageState('local')[STORAGE_KEYS.WORKFLOWS];
       expect(stored.length).toBeGreaterThan(0);
       expect(stored.map((workflow) => workflow.name)).toContain(
         'Research Brief'
@@ -103,9 +103,9 @@ describe('WorkflowManager: Given the workflow manager against the real storage m
       const all = await manager.getAllWorkflows();
       expect(all).toHaveLength(1);
       expect(all[0].name).toBe('Mine');
-      expect(testUtils.getStorageState()[STORAGE_KEYS.WORKFLOWS_SEEDED]).toBe(
-        true
-      );
+      expect(
+        testUtils.getStorageState('local')[STORAGE_KEYS.WORKFLOWS_SEEDED]
+      ).toBe(true);
     });
   });
 
@@ -153,7 +153,7 @@ describe('WorkflowManager: Given the workflow manager against the real storage m
       const manager = await freshManager();
       await manager.init();
       const before = (await manager.getAllWorkflows()).length;
-      vi.spyOn(chromeMock.storage.sync, 'set').mockRejectedValue(
+      vi.spyOn(chromeMock.storage.local, 'set').mockRejectedValue(
         new Error('QUOTA_BYTES quota exceeded')
       );
 
@@ -181,10 +181,10 @@ describe('WorkflowManager: Given the workflow manager against the real storage m
           steps: [promptStep({ id: 's9' })],
         },
       ];
-      await chromeMock.storage.sync.set({ [STORAGE_KEYS.WORKFLOWS]: written });
+      await chromeMock.storage.local.set({ [STORAGE_KEYS.WORKFLOWS]: written });
       chromeMock.storage.onChanged._trigger(
         { [STORAGE_KEYS.WORKFLOWS]: { newValue: written } },
-        'sync'
+        'local'
       );
 
       await manager.refresh();

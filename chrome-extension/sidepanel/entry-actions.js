@@ -6,10 +6,15 @@ import {
 } from '../shared/index.js';
 import { Modal, Toast } from '../shared/components/index.js';
 
-export async function copyResult({ result }) {
+export async function copyResult({ result, kind }) {
   try {
     await copyToClipboard(result);
-    Toast.show('Result copied to clipboard', 'success');
+    Toast.show(
+      kind === 'chat'
+        ? 'Chat copied to clipboard'
+        : 'Result copied to clipboard',
+      'success'
+    );
   } catch {
     Toast.show('Failed to copy result', 'error');
   }
@@ -73,4 +78,12 @@ export async function clearHistory() {
     console.error('Failed to clear history:', error);
     Toast.show('Failed to clear history', 'error');
   }
+}
+
+// A long history result opens to its full length and folds back.
+export function toggleFold(button) {
+  const result = button.previousElementSibling;
+  const open = result.classList.toggle('folded') === false;
+  button.textContent = open ? 'Show less' : 'Show more';
+  button.setAttribute('aria-expanded', String(open));
 }

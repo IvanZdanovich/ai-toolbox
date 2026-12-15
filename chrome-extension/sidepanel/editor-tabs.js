@@ -119,6 +119,11 @@ export class EditorTabs {
     });
   }
 
+  // Something open that leaving the panel would lose; a blank chat isn't.
+  hasWork() {
+    return [...this.open.values()].some(({ tab }) => !tab.isBlank());
+  }
+
   hasUnsavedChanges() {
     return [...this.open.values()].some(({ tab }) => tab.hasUnsavedChanges());
   }

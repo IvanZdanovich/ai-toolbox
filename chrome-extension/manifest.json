@@ -8,7 +8,8 @@
     "scripting",
     "contextMenus",
     "sidePanel",
-    "notifications"
+    "notifications",
+    "unlimitedStorage"
   ],
   "host_permissions": ["<all_urls>"],
   "action": {

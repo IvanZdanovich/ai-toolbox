@@ -4,6 +4,7 @@ import { copyToClipboard, sanitizeText } from '../../helpers.js';
 import { HISTORY_STATUS } from '../../constants.js';
 import { textToolsHTML } from '../text-editing.js';
 import Toast from '../toast.js';
+import { signalBusy } from '../assistant-signals.js';
 
 export function templateRunHTML() {
   return `
@@ -118,6 +119,7 @@ export const templateRunMethods = {
 
     const controller = new AbortController();
     this.runController = controller;
+    signalBusy(true);
 
     try {
       const result = await aiService.processTemplate(template, inputs, {
@@ -165,7 +167,9 @@ export const templateRunMethods = {
         template.name,
         inputs,
         '',
-        stopped ? HISTORY_STATUS.CANCELLED : HISTORY_STATUS.FAILED
+        stopped ? HISTORY_STATUS.CANCELLED : HISTORY_STATUS.FAILED,
+        0,
+        stopped ? '' : error.message
       );
       if (!this.root) {
         return;
@@ -177,6 +181,7 @@ export const templateRunMethods = {
       errorEl.classList.remove('hidden');
     } finally {
       this.runController = null;
+      signalBusy(false);
       if (this.root) {
         loadingEl.classList.add('hidden');
         this.showRunning(runBtn, stopBtn, false, 'Run Template');

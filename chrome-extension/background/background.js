@@ -233,7 +233,14 @@ class AIToolboxBackground {
       }
     } catch (error) {
       console.error('Failed to process template:', error);
-      await this.recordRun(template, inputs, '', HISTORY_STATUS.FAILED);
+      await this.recordRun(
+        template,
+        inputs,
+        '',
+        HISTORY_STATUS.FAILED,
+        0,
+        error.message
+      );
 
       this.setBadge('✗', '#dc2626');
       this.clearBadgeAfter(5000);

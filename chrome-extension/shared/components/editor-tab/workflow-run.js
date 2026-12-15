@@ -13,6 +13,7 @@ import {
   textToolsHTML,
 } from '../text-editing.js';
 import Toast from '../toast.js';
+import { signalBusy } from '../assistant-signals.js';
 import { formatSeconds } from './run-timeline.js';
 
 export function workflowRunHTML() {
@@ -257,6 +258,7 @@ export const workflowRunMethods = {
 
     const controller = new AbortController();
     this.runController = controller;
+    signalBusy(true);
     this.resume = null;
     this.hasRun = true;
     this.resetRunUi(workflow, resume?.steps);
@@ -318,7 +320,9 @@ export const workflowRunMethods = {
         `${workflow.name} (workflow)`,
         inputs,
         '',
-        stopped ? HISTORY_STATUS.CANCELLED : HISTORY_STATUS.FAILED
+        stopped ? HISTORY_STATUS.CANCELLED : HISTORY_STATUS.FAILED,
+        0,
+        stopped ? '' : error.message
       );
       if (!this.root) {
         return;
@@ -330,6 +334,7 @@ export const workflowRunMethods = {
       errorEl.classList.remove('hidden');
     } finally {
       this.runController = null;
+      signalBusy(false);
       if (this.root) {
         this.showRunButtons();
         if (this.changedWorkflow) {
