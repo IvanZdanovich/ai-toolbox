@@ -1,6 +1,8 @@
 import { IconHelper, sanitizeText } from '../shared/index.js';
 import { EditorTab, Modal } from '../shared/components/index.js';
 
+const OPEN_TABS_KEY = 'aiToolbox.openEditorTabs';
+
 /**
  * The second row of tabs: template/workflow editors, runs and chats, any number
  * of which — including several for the same item — can be open at once, instead
@@ -21,12 +23,13 @@ export class EditorTabs {
     return this.open.get(uid)?.tab;
   }
 
-  add(type, mode, id = null, prefillInputs = null) {
+  add(type, mode, id = null, prefillInputs = null, entryId = null) {
     const tab = new EditorTab({
       type,
       mode,
       id,
       prefillInputs,
+      entryId,
       onTitleChange: ({ uid }) => this.updateLabel(uid),
       onOpen: (...request) => this.add(...request),
     });
@@ -119,9 +122,27 @@ export class EditorTabs {
     });
   }
 
-  // Something open that leaving the panel would lose; a blank chat isn't.
-  hasWork() {
-    return [...this.open.values()].some(({ tab }) => !tab.isBlank());
+  // Kept for this page to reopen when it is replaced by Settings and comes
+  // back: the same tabs, the lists still in front. Only for as long as the
+  // panel stays open.
+  remember() {
+    const tabs = [...this.open.values()]
+      .map(({ tab }) => tab.restorable())
+      .filter(Boolean);
+    window.sessionStorage.setItem(OPEN_TABS_KEY, JSON.stringify(tabs));
+  }
+
+  restore() {
+    const tabs = JSON.parse(
+      window.sessionStorage.getItem(OPEN_TABS_KEY) ?? '[]'
+    );
+    window.sessionStorage.removeItem(OPEN_TABS_KEY);
+    tabs.forEach(({ type, mode, id, inputs, entryId }) =>
+      this.add(type, mode, id, inputs, entryId)
+    );
+    if (tabs.length > 0) {
+      this.onSelect(null);
+    }
   }
 
   hasUnsavedChanges() {

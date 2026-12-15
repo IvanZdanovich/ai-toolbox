@@ -340,6 +340,96 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       );
     });
 
+    it('EditorTab: Then the run’s History entry keeps the conversation as it goes on', async () => {
+      const template = await modules.templateManager.createTemplate({
+        name: 'Greeter',
+        prompt: 'Say hello to {name}',
+      });
+      const tab = await openTab({
+        type: 'template',
+        mode: 'run',
+        id: template.id,
+      });
+      chatReplies.push('Hello Ada', 'Hi Ada');
+      fill(tab, 'name', 'Ada');
+      submit(tab, 'execute-form');
+      await vi.waitFor(() =>
+        expect(tab.q('[data-role="chat-thread"]').textContent).toContain(
+          'Hello Ada'
+        )
+      );
+
+      tab.q('[data-role="chat-input"]').value = 'Shorter';
+      submit(tab, 'chat-form');
+
+      await vi.waitFor(async () => {
+        const [entry] = await modules.historyManager.getAllHistory();
+        expect(entry.messages.map(({ content }) => content).slice(-2)).toEqual([
+          'Shorter',
+          'Hi Ada',
+        ]);
+      });
+    });
+
+    it('EditorTab: Then a run reopened from its History entry shows its result and conversation', async () => {
+      const template = await modules.templateManager.createTemplate({
+        name: 'Greeter',
+        prompt: 'Say hello to {name}',
+      });
+      const run = await modules.historyManager.addHistoryEntry(
+        template.id,
+        template.name,
+        { name: 'Ada' },
+        'Hello Ada'
+      );
+      await modules.historyManager.saveConversation(run.id, [
+        { role: 'user', content: 'Say hello to Ada' },
+        { role: 'assistant', content: 'Hello Ada' },
+      ]);
+
+      const tab = await openTab({
+        type: 'template',
+        mode: 'run',
+        id: template.id,
+        entryId: run.id,
+      });
+
+      await vi.waitFor(() => expect(tab.qa('.chat-message')).toHaveLength(2));
+      expect(tab.q('[data-role="result-content"]').textContent).toBe(
+        'Hello Ada'
+      );
+      expect(tab.restorable()).toMatchObject({ entryId: run.id });
+    });
+
+    it('EditorTab: Then a run recorded before conversations were kept can still be carried on', async () => {
+      const template = await modules.templateManager.createTemplate({
+        name: 'Greeter',
+        prompt: 'Say hello to {name}',
+      });
+      const run = await modules.historyManager.addHistoryEntry(
+        template.id,
+        template.name,
+        { name: 'Ada' },
+        'Hello Ada'
+      );
+
+      const tab = await openTab({
+        type: 'template',
+        mode: 'run',
+        id: template.id,
+        entryId: run.id,
+      });
+
+      await vi.waitFor(() =>
+        expect(tab.q('[data-role="chat-thread"]').textContent).toContain(
+          'Hello Ada'
+        )
+      );
+      expect(tab.q('[data-role="chat-thread"]').textContent).toContain(
+        'name: Ada'
+      );
+    });
+
     it('EditorTab: Then it sends the whole thread, so a follow-up keeps the run’s context', async () => {
       const tab = await openTab({ type: 'chat' });
       chatReplies.push('Hi there', 'Still here');

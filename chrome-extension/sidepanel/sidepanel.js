@@ -23,6 +23,7 @@ import { ListView } from './list-view.js';
 import { LISTS } from './lists.js';
 import { enableArrowKeys, selectTab } from './tab-list.js';
 import { toggleFold } from './entry-actions.js';
+import { openSettings } from './open-settings.js';
 
 const pageParams = new URLSearchParams(window.location.search);
 const isFullScreen = pageParams.get('view') === 'fullscreen';
@@ -81,6 +82,7 @@ class SidePanelApp {
       this.settings = await storage.getSettings();
 
       await this.restoreUIState();
+      this.editorTabs.restore();
       this.openFromAddress();
       this.setupExternalChangeListener();
       await this.answerRunRequests();
@@ -173,7 +175,9 @@ class SidePanelApp {
     enableArrowKeys(document.querySelector('.nav-tabs'));
     enableArrowKeys(document.getElementById('editorTabsRow'));
 
-    onClick('settingsBtn', () => this.openSettingsPage());
+    onClick('settingsBtn', () =>
+      openSettings(this.editorTabs, this.currentSection, isFullScreen)
+    );
     onClick('expandBtn', () => this.openFullScreen());
     onClick('newChatBtn', () => this.editorTabs.add('chat', null));
     document
@@ -303,7 +307,11 @@ class SidePanelApp {
         await this.openEntry(list, id);
         break;
       case 'continue':
-        this.editorTabs.add('chat', null, id);
+        if (entry.kind === 'chat') {
+          this.editorTabs.add('chat', null, id);
+        } else {
+          await this.openEntry(list, id, true);
+        }
         break;
       case 'expand':
         toggleFold(e.target.closest('[data-action]'));
@@ -316,8 +324,9 @@ class SidePanelApp {
   }
 
   // Opens the run form for a template or workflow, or for what a history entry
-  // ran, filled in with what it ran on.
-  async openEntry(list, id) {
+  // ran, filled in with what it ran on; `continuing`, with its result and the
+  // conversation about it as well.
+  async openEntry(list, id, continuing = false) {
     if (list !== 'history') {
       this.editorTabs.add(LISTS[list].prefix, 'run', id);
       return;
@@ -328,10 +337,11 @@ class SidePanelApp {
       return;
     }
     const { templateId, templateName, inputs } = entry;
+    const entryId = continuing ? id : null;
     if (await templateManager.getTemplate(templateId)) {
-      this.editorTabs.add('template', 'run', templateId, inputs);
+      this.editorTabs.add('template', 'run', templateId, inputs, entryId);
     } else if (await workflowManager.getWorkflow(templateId)) {
-      this.editorTabs.add('workflow', 'run', templateId, inputs);
+      this.editorTabs.add('workflow', 'run', templateId, inputs, entryId);
     } else {
       Toast.show(
         `“${templateName}” has been deleted, so it can't be run again`,
@@ -372,17 +382,6 @@ class SidePanelApp {
       this.editorTabs.add(type, mode, id);
     } else if (isFullScreen && type === 'chat' && id) {
       this.editorTabs.add('chat', null, id);
-    }
-  }
-
-  // In place of the panel, unless that would close what is open in it: a run
-  // that failed over a wrong key can then be continued with the right one.
-  openSettingsPage() {
-    const url = chrome.runtime.getURL('settings/settings.html');
-    if (this.editorTabs.hasWork()) {
-      chrome.tabs.create({ url: `${url}?view=tab` });
-    } else {
-      window.location.href = `${url}${isFullScreen ? '?view=fullscreen' : ''}`;
     }
   }
 }

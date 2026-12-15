@@ -11,6 +11,7 @@ import { workflowStepsMethods } from './workflow-steps-edit.js';
 import { runTimelineMethods } from './run-timeline.js';
 import { workflowRunHTML, workflowRunMethods } from './workflow-run.js';
 import { chatSectionHTML, chatMethods } from './chat.js';
+import { runConversationMethods } from './run-conversation.js';
 
 let uidCounter = 0;
 
@@ -30,6 +31,7 @@ class EditorTab {
     mode,
     id = null,
     prefillInputs = null,
+    entryId = null,
     onTitleChange = null,
     onOpen = null,
   }) {
@@ -39,6 +41,11 @@ class EditorTab {
     // For type 'chat', prefillInputs is the seed message text (if any)
     // rather than an inputs object.
     this.prefillInputs = prefillInputs;
+    // For a run: the History entry to reopen it from, with its result and
+    // the conversation about it.
+    this.entryId = entryId;
+    // The History entry of the run shown, which its conversation is kept in.
+    this.runEntryId = null;
     this.onTitleChange = onTitleChange;
     // Opens another tab: onOpen(type, mode, id).
     this.onOpen = onOpen;
@@ -89,6 +96,22 @@ class EditorTab {
     );
   }
 
+  // What reopens this tab as it is once the page has been left: a run with
+  // what is typed into it and the result it got, an editor on what it edits,
+  // a chat from History. Null for a chat History doesn't have yet.
+  restorable() {
+    const { type, mode, id } = this;
+    if (type === 'chat') {
+      return id ? { type, mode, id } : null;
+    }
+    const form = this.root?.querySelector('form') ?? undefined;
+    const inputs =
+      mode === 'run' && form
+        ? Object.fromEntries(new FormData(form).entries())
+        : this.prefillInputs;
+    return { type, mode, id, inputs, entryId: this.runEntryId };
+  }
+
   markSaved() {
     this.savedState = this.formState();
   }
@@ -135,12 +158,14 @@ class EditorTab {
   }
 
   // Not being able to note a run down is no reason to withhold its result.
+  // Resolves to the entry, or null.
   async recordRun(...entry) {
     try {
-      await historyManager.addHistoryEntry(...entry);
+      return await historyManager.addHistoryEntry(...entry);
     } catch (error) {
       console.error('Failed to record the run:', error);
       Toast.show(`This run is not in History: ${error.message}`, 'warning');
+      return null;
     }
   }
 
@@ -227,10 +252,12 @@ class EditorTab {
       await this.initTemplateEdit();
     } else if (this.type === 'template' && this.mode === 'run') {
       await this.initTemplateRun();
+      await this.reopenRun();
     } else if (this.type === 'workflow' && this.mode === 'edit') {
       await this.initWorkflowEdit();
     } else if (this.type === 'workflow' && this.mode === 'run') {
       await this.initWorkflowRun();
+      await this.reopenRun();
     } else if (this.type === 'chat') {
       await this.initChatTab(this.prefillInputs);
     } else {
@@ -296,7 +323,8 @@ Object.assign(
   workflowStepsMethods,
   workflowRunMethods,
   runTimelineMethods,
-  chatMethods
+  chatMethods,
+  runConversationMethods
 );
 
 export default EditorTab;

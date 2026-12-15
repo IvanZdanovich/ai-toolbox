@@ -64,7 +64,9 @@ html {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
   border-bottom: 2px solid transparent;
   position: relative;
   white-space: nowrap;
@@ -120,12 +122,14 @@ html {
   display: flex;
   align-items: center;
 
-  /* One row, however many are open: wrapped rows pushed the form down. */
+  /* One row, however many are open: wrapped rows pushed the form down.
+     Scrolling sideways clips top and bottom too, so the row keeps room above
+     and below the pills for the selected one's focus ring. */
   overflow-x: auto;
   scrollbar-width: none;
   gap: var(--spacing-xs, 4px);
   min-height: var(--tabs-row-height);
-  padding: 0 var(--spacing-sm);
+  padding: 6px var(--spacing-sm);
   background: var(--color-background);
   border-bottom: var(--border-width) solid var(--color-border);
   flex-shrink: 0;
@@ -145,7 +149,10 @@ html {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 /* The pill's own border marks the selected one. */
@@ -261,6 +268,71 @@ html {
 .footer-btn:hover {
   background: var(--color-background-hover);
   color: var(--color-text-primary);
+}
+
+/* Chat and full screen say what they do when pointed at: the bubble types,
+   the corners open out. Movement only, so it stays on the compositor; with
+   reduced motion the dots fade in turn instead and the corners stay put. */
+.footer-btn .chat-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.footer-btn:is(:hover, :focus-visible) .chat-dot {
+  animation: chat-typing 900ms ease-in-out infinite;
+}
+
+.footer-btn .chat-dot:nth-child(3) {
+  animation-delay: 150ms;
+}
+
+.footer-btn .chat-dot:nth-child(4) {
+  animation-delay: 300ms;
+}
+
+@keyframes chat-typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+
+  30% {
+    transform: translateY(-2px);
+  }
+}
+
+.footer-btn .expand-corner {
+  transition: transform 200ms ease-out;
+}
+
+.footer-btn:is(:hover, :focus-visible) .expand-corner {
+  transform: translate(var(--dx), var(--dy));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Over base.css's rule, which would play it once, near instantly. */
+  .footer-btn:is(:hover, :focus-visible) .chat-dot {
+    animation-name: chat-dots-fade;
+    animation-timing-function: linear;
+    animation-duration: 900ms !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .footer-btn:is(:hover, :focus-visible) .expand-corner {
+    transform: none;
+  }
+}
+
+@keyframes chat-dots-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .footer-btn-text {

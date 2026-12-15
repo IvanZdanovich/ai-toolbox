@@ -104,3 +104,16 @@
 - **spec_changes:** functional
 - **specs_affected:** unit (`workflow-schema.spec.js`, `agent-runtime.spec.js`) · integration (`editor-tab.integration.spec.js`)
 - **links:** extension.adr-3
+
+## extension.adr-7 — A run's History entry keeps the conversation about it
+
+- **status:** accepted
+- **date:** 2026-12-15
+- **context:** the follow-up conversation under a template or workflow run lived only in its tab, so it was gone once the tab closed, and History could rerun a run but not carry on from it. Opening Settings in the panel's place also dropped every open tab, as the panel's page was replaced.
+- **decision:** a run's History entry carries `messages`, the conversation about its result, saved by `historyManager.saveConversation` as the run is recorded and after each reply. An `EditorTab` opened with `entryId` reopens that run with its result and conversation; History offers Continue on any run with a result, and an entry recorded before `messages` existed is carried on from its inputs and result. Before Settings replaces the panel, `EditorTabs.remember()` keeps each tab's `restorable()` description in `sessionStorage`, and the panel reopens them when it boots again. Rejected: turning a continued run into a chat entry, which would lose its inputs, status and Rerun; showing Settings as a layer inside the panel, which makes the Settings page something the panel embeds; keeping unsaved editor fields across the trip, which no other path through the panel does.
+- **consequences:** run entries grow by their conversation in storage, within the same History limits. What is unsaved in an editor is still lost on going to Settings from a list, after a confirmation; a chat that History does not have yet is not reopened. `sessionStorage` lives as long as the panel stays open, so the remembered tabs are cleared on boot and never come back in a later session.
+- **constraints:** none
+- **rules:** none
+- **spec_changes:** functional
+- **specs_affected:** unit (`history-manager.spec.js`) · integration (`editor-tab.integration.spec.js`, `sidepanel.integration.spec.js`)
+- **links:** none

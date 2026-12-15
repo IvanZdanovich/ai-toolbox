@@ -62,7 +62,7 @@
      button in one is --bar-button-size, so moving between pages nothing jumps. */
   --header-height: 44px;
   --bar-button-size: 32px;
-  --tabs-row-height: 36px;
+  --tabs-row-height: 44px;
   --button-height: 32px;
 
   /* Borders */

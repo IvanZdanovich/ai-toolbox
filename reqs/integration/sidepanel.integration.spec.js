@@ -240,6 +240,65 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       ).toBe('Trip plan');
     });
 
+    it('Sidepanel: Then Continue on a run opens it with its result and the conversation about it', async () => {
+      const template = fixtures.templates.email;
+      testUtils.setStorageState({
+        [STORAGE_KEYS.TEMPLATES]: [template],
+        [STORAGE_KEYS.HISTORY]: [
+          {
+            id: 'run-1',
+            templateId: template.id,
+            templateName: template.name,
+            inputs: {},
+            messages: [
+              { role: 'user', content: 'Go' },
+              { role: 'assistant', content: 'Done' },
+              { role: 'user', content: 'Again' },
+              { role: 'assistant', content: 'Done twice' },
+            ],
+            result: 'Done',
+            status: 'completed',
+            timestamp: new Date().toISOString(),
+          },
+        ],
+        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+        [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
+      });
+      await bootSidePanel();
+      document.getElementById('tab-history').click();
+      const list = document.getElementById('historyList');
+      await vi.waitFor(() =>
+        expect(list.querySelector('[data-action="continue"]')).not.toBeNull()
+      );
+
+      list.querySelector('[data-action="continue"]').click();
+
+      await vi.waitFor(() =>
+        expect(
+          document.querySelectorAll('.editor-tab-section .chat-message')
+        ).toHaveLength(4)
+      );
+      expect(
+        document.querySelector(
+          '.editor-tab-section [data-role="result-content"]'
+        ).textContent
+      ).toBe('Done');
+    });
+
+    it('Sidepanel: Then a run that returned nothing offers no Continue', async () => {
+      const list = await showHistory({
+        id: 'run-1',
+        templateId: 't1',
+        templateName: 'Greeter',
+        inputs: {},
+        result: '',
+        status: 'failed',
+        timestamp: new Date().toISOString(),
+      });
+
+      expect(list.querySelector('[data-action="continue"]')).toBeNull();
+    });
+
     it('Sidepanel: Then it names the delete button, which shows only an icon', async () => {
       const list = await showHistory({
         id: 'h1',
@@ -836,6 +895,56 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       document.getElementById('settingsBtn').click();
 
       expect(create).not.toHaveBeenCalled();
+    });
+
+    it('Sidepanel: Then from a list Settings opens in the panel, even with a tab open behind it', async () => {
+      const app = await bootSidePanel();
+      app.editorTabs.add('template', 'edit');
+      document.getElementById('tab-history').click();
+      const create = vi.spyOn(chromeMock.tabs, 'create');
+      // Opening in place navigates the page, which jsdom only reports.
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      document.getElementById('settingsBtn').click();
+      await testUtils.waitFor(0);
+
+      expect(create).not.toHaveBeenCalled();
+      expect(document.querySelector('.modal-overlay')).toBeNull();
+    });
+
+    it('Sidepanel: Then the tabs left open for Settings are there again on coming back, behind the list', async () => {
+      const app = await bootSidePanel();
+      app.editorTabs.add('template', 'edit');
+      app.editorTabs.add('chat', null);
+      document.getElementById('tab-history').click();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      document.getElementById('settingsBtn').click();
+      await testUtils.waitFor(0);
+
+      const back = await bootSidePanel();
+
+      await vi.waitFor(() => expect(back.editorTabs.open.size).toBe(1));
+      expect([...back.editorTabs.open.values()][0].tab.type).toBe('template');
+      expect(back.currentSection).toBe('history');
+    });
+
+    it('Sidepanel: Then from a list, unsaved changes behind it are not lost without asking', async () => {
+      const app = await bootSidePanel();
+      app.editorTabs.add('template', 'edit');
+      await app.editorTabs.get(app.currentSection).ready;
+      document.querySelector('[data-role="template-name"]').value = 'Half done';
+      document.getElementById('tab-templates').click();
+      const create = vi.spyOn(chromeMock.tabs, 'create');
+
+      document.getElementById('settingsBtn').click();
+
+      expect(document.querySelector('.modal-title').textContent).toBe(
+        'Discard unsaved changes?'
+      );
+      document.querySelector('.cancel-btn').click();
+      await testUtils.waitFor(0);
+      expect(create).not.toHaveBeenCalled();
+      expect(document.querySelector('.editor-tab-section')).not.toBeNull();
     });
 
     it('Sidepanel: Then a chat with something typed in it is kept, and Settings opens beside it', async () => {

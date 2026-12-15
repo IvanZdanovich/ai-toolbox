@@ -261,6 +261,7 @@ export const workflowRunMethods = {
     signalBusy(true);
     this.resume = null;
     this.hasRun = true;
+    this.runEntryId = null;
     this.resetRunUi(workflow, resume?.steps);
     this.showRunButtons();
 
@@ -271,7 +272,7 @@ export const workflowRunMethods = {
         onEvent: (event) => this.handleRunEvent(event),
       });
 
-      await this.recordRun(
+      const entry = await this.recordRun(
         workflow.id,
         `${workflow.name} (workflow)`,
         inputs,
@@ -304,6 +305,8 @@ export const workflowRunMethods = {
         { role: 'user', content: `Workflow inputs:\n${inputsSummary}` },
         { role: 'assistant', content: run.output },
       ]);
+      this.runEntryId = entry?.id ?? null;
+      void this.keepRunConversation();
     } catch (error) {
       const stopped = controller.signal.aborted;
       if (!stopped) {

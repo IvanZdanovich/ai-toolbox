@@ -169,6 +169,25 @@ class HistoryManager extends EventEmitter {
     return entry;
   }
 
+  /** Keeps the conversation about a run with the run's entry, moved to the
+   * top as a chat is. Resolves to null when the entry has gone meanwhile. */
+  async saveConversation(id, messages) {
+    await this.requireLoaded();
+
+    const entry = this.history.find((other) => other.id === id);
+    if (!entry) {
+      return null;
+    }
+    const updated = {
+      ...entry,
+      messages,
+      timestamp: new Date().toISOString(),
+    };
+    await this.save([updated, ...this.history.filter((e) => e !== entry)]);
+    this.emit(EVENTS.HISTORY_UPDATED, { type: 'updated', entry: updated });
+    return updated;
+  }
+
   /** Drops what is past the limits now, as when they were just tightened.
    * Returns how many entries went. */
   async applyLimits() {

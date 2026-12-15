@@ -119,6 +119,11 @@ export function historyEntryHTML(entry) {
               ? '<button type="button" class="btn btn-small btn-secondary" data-action="copy">Copy Result</button>'
               : ''
           }
+          ${
+            entry.result
+              ? `<button type="button" class="btn btn-small btn-primary" data-action="continue" aria-label="Continue the conversation: ${sanitizeText(entry.templateName)}">Continue</button>`
+              : ''
+          }
           <button type="button" class="btn btn-small btn-secondary" data-action="rerun" aria-label="Rerun ${sanitizeText(entry.templateName)}">Rerun</button>
           <button type="button" class="btn btn-small btn-secondary" data-action="delete" title="Delete entry" aria-label="Delete entry: ${sanitizeText(entry.templateName)}">${IconHelper.iconHTML('delete', 'sm')}</button>
         </div>

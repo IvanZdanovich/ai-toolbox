@@ -116,6 +116,7 @@ export const templateRunMethods = {
     resultEl.classList.add('hidden');
     this.q('[data-role="chat-section"]').classList.add('hidden');
     this.showRunning(runBtn, stopBtn, true, 'Processing...');
+    this.runEntryId = null;
 
     const controller = new AbortController();
     this.runController = controller;
@@ -129,7 +130,7 @@ export const templateRunMethods = {
         },
       });
 
-      await this.recordRun(
+      const entry = await this.recordRun(
         template.id,
         template.name,
         inputs,
@@ -156,6 +157,8 @@ export const templateRunMethods = {
       seedMessages.push({ role: 'user', content: result.processedPrompt });
       seedMessages.push({ role: 'assistant', content: result.result });
       this.initChatThread(seedMessages);
+      this.runEntryId = entry?.id ?? null;
+      void this.keepRunConversation();
     } catch (error) {
       const stopped = controller.signal.aborted;
       if (!stopped) {

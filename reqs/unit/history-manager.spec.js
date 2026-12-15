@@ -139,6 +139,63 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
     });
   });
 
+  describe('HistoryManager: When the conversation about a run is kept', () => {
+    beforeEach(() => {
+      storage.getHistory.mockResolvedValue([]);
+    });
+
+    const followUp = [
+      { role: 'user', content: 'Say hello to Ada' },
+      { role: 'assistant', content: 'Hello Ada' },
+      { role: 'user', content: 'Shorter' },
+    ];
+
+    it('HistoryManager: Then the run keeps what it ran on and returned, with the conversation added', async () => {
+      const run = await historyManager.addHistoryEntry(
+        't1',
+        'Greeter',
+        { name: 'Ada' },
+        'Hello Ada'
+      );
+
+      const entry = await historyManager.saveConversation(run.id, followUp);
+
+      expect(entry).toMatchObject({
+        id: run.id,
+        templateId: 't1',
+        inputs: { name: 'Ada' },
+        result: 'Hello Ada',
+        messages: followUp,
+      });
+      expect(entry.kind).toBeUndefined();
+    });
+
+    it('HistoryManager: Then the run moves to the top, still one entry', async () => {
+      const run = await historyManager.addHistoryEntry(
+        't1',
+        'Greeter',
+        {},
+        'Hi'
+      );
+      await historyManager.addHistoryEntry('t2', 'Other', {}, 'Yo');
+
+      await historyManager.saveConversation(run.id, followUp);
+
+      expect(historyManager.history.map(({ id }) => id)).toEqual([
+        run.id,
+        expect.any(String),
+      ]);
+    });
+
+    it('HistoryManager: Then a run deleted meanwhile is not brought back', async () => {
+      const entry = await historyManager.saveConversation('gone', followUp);
+
+      expect(entry).toBeNull();
+      expect(historyManager.history).toHaveLength(0);
+      expect(storage.setHistory).not.toHaveBeenCalled();
+    });
+  });
+
   describe('HistoryManager: When the first execution is recorded', () => {
     it('HistoryManager: Then it initializes with empty history', async () => {
       // Given: A new user with no history

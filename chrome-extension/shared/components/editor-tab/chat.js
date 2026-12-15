@@ -353,6 +353,8 @@ export const chatMethods = {
       this.renderChatThread();
       if (this.type === 'chat') {
         void this.keepChat();
+      } else {
+        void this.keepRunConversation();
       }
     } catch (error) {
       if (controller.signal.aborted && !stoppedHere()) {

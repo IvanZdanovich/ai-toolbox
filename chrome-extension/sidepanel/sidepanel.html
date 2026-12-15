@@ -185,12 +185,6 @@
           d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17Z"
         />
       </symbol>
-      <symbol id="icon-chat" viewBox="0 0 24 24">
-        <path
-          fill="currentColor"
-          d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2m0 2v12.2L7.3 15H20V5H4Z"
-        />
-      </symbol>
       <symbol id="icon-undo" viewBox="0 0 24 24">
         <path
           fill="currentColor"
@@ -213,12 +207,6 @@
         <path
           fill="currentColor"
           d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12M19 4h-3.5l-1-1h-5l-1 1H5v2h14V4Z"
-        />
-      </symbol>
-      <symbol id="icon-expand" viewBox="0 0 24 24">
-        <path
-          fill="currentColor"
-          d="M7 14H5v5h5v-2H7v-3m-2-4h2V7h3V5H5v5m12 7h-3v2h5v-5h-2v3M14 5v2h3v3h2V5h-5Z"
         />
       </symbol>
     </svg>
@@ -499,8 +487,13 @@
             id="newChatBtn"
             title="Chat with the AI; your templates are used when they fit"
           >
-            <svg class="icon icon--md" aria-hidden="true">
-              <use href="#icon-chat"></use></svg
+            <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2m0 2v12.2L7.3 15H20V5H4Z"
+              />
+              <circle class="chat-dot" cx="8" cy="10" r="1.25" />
+              <circle class="chat-dot" cx="12" cy="10" r="1.25" />
+              <circle class="chat-dot" cx="16" cy="10" r="1.25" /></svg
             >Chat
           </button>
           <div class="footer-spacer"></div>
@@ -510,8 +503,27 @@
             title="Open in full screen"
             aria-label="Open in full screen"
           >
-            <svg class="icon icon--md" aria-hidden="true">
-              <use href="#icon-expand"></use>
+            <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                class="expand-corner"
+                style="--dx: -1.5px; --dy: -1.5px"
+                d="M5 10h2V7h3V5H5v5Z"
+              />
+              <path
+                class="expand-corner"
+                style="--dx: 1.5px; --dy: -1.5px"
+                d="M14 5v2h3v3h2V5h-5Z"
+              />
+              <path
+                class="expand-corner"
+                style="--dx: -1.5px; --dy: 1.5px"
+                d="M7 14H5v5h5v-2H7v-3Z"
+              />
+              <path
+                class="expand-corner"
+                style="--dx: 1.5px; --dy: 1.5px"
+                d="M17 17h-3v2h5v-5h-2v3Z"
+              />
             </svg>
           </button>
           <button
