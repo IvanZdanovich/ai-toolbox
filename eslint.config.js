@@ -70,6 +70,21 @@ export default [
     },
   },
 
+  {
+    // Developer scripts run by npm under Node.
+    files: ['tools/**/*.js'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        Buffer: 'readonly',
+        URLSearchParams: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
+  },
+
   sharedBoundary,
   complexity,
   specTitles,

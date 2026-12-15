@@ -46,7 +46,7 @@ export class EditorTabs {
     // on `ready` because the fields do not exist until the tab has loaded
     // its template/workflow, and skips anything hidden — the header's
     // Duplicate/Export buttons start that way and cannot take focus.
-    tab.ready.then(() => {
+    void tab.ready.then(() => {
       const firstShown = (selector) =>
         [...section.querySelectorAll(selector)].find(
           (element) => element.offsetParent !== null
@@ -83,7 +83,7 @@ export class EditorTabs {
     `;
     navTab.addEventListener('click', (e) => {
       if (e.target.closest('.nav-tab-close')) {
-        this.close(tab.uid);
+        void this.close(tab.uid);
       } else {
         this.onSelect(tab.uid);
       }
@@ -91,7 +91,7 @@ export class EditorTabs {
     navTab.addEventListener('keydown', (e) => {
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        this.close(tab.uid);
+        void this.close(tab.uid);
       }
     });
     return navTab;

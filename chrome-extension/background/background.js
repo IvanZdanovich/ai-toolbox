@@ -22,7 +22,6 @@ const KEEP_AWAKE_INTERVAL_MS = 20 * 1000;
 class AIToolboxBackground {
   constructor() {
     this.badgeClearTimer = null;
-    this.init();
   }
 
   async init() {
@@ -36,24 +35,26 @@ class AIToolboxBackground {
         this.showWelcomeNotification();
         // Puts the starter templates in place, so the right-click menu offers
         // them before the panel is first opened.
-        templateManager.init();
+        void templateManager.init();
       }
     });
 
     chrome.runtime.onStartup.addListener(() => {
-      this.setupContextMenus();
+      void this.setupContextMenus();
     });
 
     // Rebuilt when the templates change rather than on every right-click: the
     // menu is already on screen by the time a right-click could update it.
     storage.onChanged((keys) => {
       if (keys.has(STORAGE_KEYS.TEMPLATES)) {
-        this.setupContextMenus();
+        void this.setupContextMenus();
       }
     });
 
     chrome.contextMenus.onClicked.addListener((info, tab) => {
-      this.handleContextMenuClick(info, tab);
+      this.handleContextMenuClick(info, tab).catch((error) =>
+        console.error('Context menu action failed:', error)
+      );
     });
 
     // Side panel integration
@@ -353,13 +354,15 @@ class AIToolboxBackground {
     }
   }
 
-  async cleanup() {
+  cleanup() {
     clearTimeout(this.badgeClearTimer);
     this.setBadge('', '');
   }
 }
 
 const aiToolboxBackground = new AIToolboxBackground();
+// Rebuilding the menu catches its own errors.
+void aiToolboxBackground.init();
 
 chrome.runtime.onSuspend?.addListener(() => {
   aiToolboxBackground.cleanup();

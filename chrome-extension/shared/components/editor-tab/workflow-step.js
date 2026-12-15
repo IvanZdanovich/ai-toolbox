@@ -118,10 +118,19 @@ function roundsHTML(step, id) {
 // The provider and model of one step, for running a cheap model on the easy
 // steps. The model is only asked for once a provider is chosen: with none, both
 // come from Settings.
-function providerHTML(step, id, { providers, defaultProvider }) {
+function providerHTML(
+  step,
+  id,
+  { providers, defaultProvider, defaultForTools }
+) {
   const provider = providers.find((p) => p.id === step.provider);
-  const missingKey = ({ requiresApiKey, hasKey }) =>
-    requiresApiKey && !hasKey ? ' — no key in Settings' : '';
+  const isAgent = step.type === WORKFLOW_STEP_TYPES.AGENT;
+  const missingKey = ({ requiresApiKey, hasKey, builtIn }) => {
+    if (isAgent && builtIn) {
+      return " — can't use tools";
+    }
+    return requiresApiKey && !hasKey ? ' — no key in Settings' : '';
+  };
 
   return (
     fieldHTML(
@@ -130,11 +139,11 @@ function providerHTML(step, id, { providers, defaultProvider }) {
       'AI provider',
       (attributes) => `
       <select class="form-input" ${attributes}>
-        <option value="">Same as in Settings: ${sanitizeText(defaultProvider)}</option>
+        <option value="">Same as in Settings: ${sanitizeText(isAgent ? defaultForTools : defaultProvider)}</option>
         ${providerOptionsHTML(providers, step.provider, missingKey)}
       </select>`
     ) +
-    (provider && provider.id !== AI_PROVIDERS.MOCK
+    (provider && provider.id !== AI_PROVIDERS.MOCK && !provider.builtIn
       ? `
     <div class="workflow-field">
       <label class="input-mini-label" for="${id}-model">Model</label>

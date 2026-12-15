@@ -85,6 +85,50 @@
       <!-- Main Content -->
       <main class="settings-content">
         <form id="settingsForm" class="settings-form">
+          <!-- Chrome's own model; left out in browsers without one -->
+          <section class="settings-section hidden" id="browserAiSection">
+            <h2 class="section-title">Chrome built-in AI</h2>
+            <div role="status">
+              <p id="chromeModelStatus" class="form-help"></p>
+            </div>
+            <div class="form-group hidden" id="browserAiUseFirstGroup">
+              <label class="checkbox-row">
+                <input
+                  type="checkbox"
+                  id="browserAiUseFirst"
+                  aria-describedby="browserAiUseFirstHelp"
+                />
+                Use it first on this computer
+              </label>
+              <p class="form-help" id="browserAiUseFirstHelp">
+                Once it's ready it answers chats and templates and picks the
+                template that fits in the chat. The provider below answers steps
+                that use tools, and everything while it's off or not ready.
+                Applies at once, on this computer only.
+              </p>
+            </div>
+            <div class="button-group hidden" id="chromeModelActions">
+              <button
+                type="button"
+                class="btn btn-small btn-secondary hidden"
+                id="chromeModelDownloadBtn"
+              >
+                Download the model
+              </button>
+              <button
+                type="button"
+                class="btn btn-small btn-secondary hidden"
+                id="chromeModelOpenBtn"
+              ></button>
+            </div>
+            <progress
+              id="chromeModelProgress"
+              class="model-progress hidden"
+              max="1"
+              aria-label="Downloading the model"
+            ></progress>
+          </section>
+
           <!-- AI Provider Section -->
           <section class="settings-section">
             <h2 class="section-title">AI Provider</h2>
@@ -250,6 +294,7 @@
               <input
                 type="file"
                 id="importFileInput"
+                aria-label="Backup file to import"
                 accept=".json"
                 class="hidden"
               />

@@ -38,6 +38,7 @@ const mockAiService = {
   processTemplate: vi.fn(),
   chat: vi.fn(),
   ensureSettings: vi.fn(async () => ({ provider: 'mock' })),
+  defaultProviderId: vi.fn(async () => 'mock'),
   getAvailableProviders: vi.fn(() => [
     { id: 'mock', name: 'Mock AI (Demo)', models: [] },
   ]),

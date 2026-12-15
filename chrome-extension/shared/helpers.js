@@ -87,9 +87,21 @@ export function validateTemplate(template) {
   return findTemplateProblems(template).map(({ message }) => message);
 }
 
+export function stripTrailingSlash(url) {
+  if (typeof url !== 'string') {
+    return url;
+  }
+  let end = url.length;
+  while (url[end - 1] === '/') {
+    end -= 1;
+  }
+  return url.slice(0, end);
+}
+
 export function extractVariables(prompt) {
   const variables = [];
-  const regex = /\{([^}]+)\}/g;
+  // [^{}], not [^}]: a run of { with no } would be tried from every one.
+  const regex = /\{([^{}]+)\}/g;
   let match;
 
   while ((match = regex.exec(prompt)) !== null) {
@@ -111,7 +123,7 @@ export function variablePlaceholder(variable) {
 }
 
 export function replaceVariables(template, values) {
-  return template.replace(/\{([^}]+)\}/g, (match, name) => {
+  return template.replace(/\{([^{}]+)\}/g, (match, name) => {
     const key = name.trim();
     return Object.hasOwn(values, key) ? String(values[key]) : match;
   });

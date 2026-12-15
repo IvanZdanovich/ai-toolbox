@@ -93,6 +93,13 @@ describe('AiService: Given the AI service over a doubled network', () => {
       expect(result).toHaveProperty('timestamp');
     });
 
+    it('AiService: Then the reply says it is a placeholder, not a real answer', async () => {
+      const result = await aiService.processTemplate({ prompt: 'Hi' }, {});
+
+      expect(result.result).toContain('not a real answer');
+      expect(result.result).toContain('Settings');
+    });
+
     it('AiService: Then a variable nobody filled in takes its default', async () => {
       const { processedPrompt } = await aiService.processTemplate(
         {

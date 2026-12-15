@@ -2,7 +2,6 @@ import {
   aiService,
   storage,
   EMPTY_API_KEYS,
-  AI_PROVIDERS,
   normalizeProviderId,
 } from '../shared/index.js';
 import {
@@ -16,6 +15,8 @@ import {
 import { exportBackup, importBackup } from './backup.js';
 import { ConnectionTest, missingField } from './connection-test.js';
 import { showStorageUsage } from './storage-usage.js';
+import { showProviderFields } from './provider-fields.js';
+import { setUpChromeModel } from './chrome-model-setup.js';
 
 class SettingsPage {
   constructor() {
@@ -26,7 +27,6 @@ class SettingsPage {
     // What the Model list offers: the known models, or those just listed.
     this.models = [];
     this.connectionTest = new ConnectionTest();
-    this.init();
   }
 
   async init() {
@@ -56,7 +56,7 @@ class SettingsPage {
     // Covers the Save button too: it is this form's submit button.
     on('settingsForm', 'submit', (e) => {
       e.preventDefault();
-      this.saveSettings();
+      void this.saveSettings();
     });
 
     on('aiProvider', 'change', (e) => {
@@ -87,13 +87,17 @@ class SettingsPage {
     const currentProvider = normalizeProviderId(this.settings.provider);
     this.showProviders(currentProvider);
     this.selectProvider(currentProvider);
-    showStorageUsage();
+    void showStorageUsage();
+    void setUpChromeModel();
   }
 
   // Marks which providers have a key saved, so drawn again after saving.
   showProviders(selected) {
     const providerSelect = document.getElementById('aiProvider');
-    const providers = aiService.getAvailableProviders();
+    // Chrome's model has a section of its own: it goes first when it can.
+    const providers = aiService
+      .getAvailableProviders()
+      .filter(({ builtIn }) => !builtIn);
 
     providerSelect.innerHTML = providerOptionsHTML(
       providers,
@@ -132,7 +136,7 @@ class SettingsPage {
 
     this.models = provider.models;
     this.connectionTest.clear();
-    this.updateProviderVisibility(provider);
+    showProviderFields(provider);
   }
 
   // Says so next to the fields and leads to the one to fill in.
@@ -258,51 +262,6 @@ class SettingsPage {
     }
   }
 
-  updateProviderVisibility(provider) {
-    const apiKeyGroup = document.getElementById('apiKeyGroup');
-    const apiKeyHelp = document.getElementById('apiKeyHelp');
-    const providerDescription = document.getElementById('providerDescription');
-
-    providerDescription.textContent = provider.description || '';
-    providerDescription.style.display = provider.description ? 'block' : 'none';
-
-    // Local endpoints take an optional key (some proxies want one), so the
-    // field stays available whenever a key could plausibly be used.
-    const showApiKey = provider.requiresApiKey || provider.configurableBaseUrl;
-    apiKeyGroup.style.display = showApiKey ? 'block' : 'none';
-    apiKeyGroup.querySelector('#apiKey').placeholder = provider.requiresApiKey
-      ? 'Enter your API key...'
-      : 'Optional for this endpoint';
-
-    if (showApiKey && provider.apiKeyUrl) {
-      apiKeyHelp.href = provider.apiKeyUrl;
-      apiKeyHelp.textContent = provider.local ? 'Setup guide' : 'Get a key';
-      apiKeyHelp.style.display = 'inline';
-    } else {
-      apiKeyHelp.style.display = 'none';
-    }
-
-    document
-      .getElementById('baseUrlGroup')
-      .classList.toggle('hidden', !provider.configurableBaseUrl);
-
-    document.getElementById('baseUrlHelp').textContent = provider.local
-      ? 'Leave empty unless your server listens somewhere else.'
-      : 'Where the server answers, up to and including /v1.';
-
-    const isMock = provider.id === AI_PROVIDERS.MOCK;
-    document.getElementById('modelGroup').classList.toggle('hidden', isMock);
-    document
-      .getElementById('connectionGroup')
-      .classList.toggle('hidden', isMock);
-    document
-      .getElementById('refreshModelsBtn')
-      .classList.toggle('hidden', !provider.supportsModelListing);
-    document.getElementById('modelHelp').textContent = provider.local
-      ? 'Type a model you have pulled locally, or press Refresh to list them.'
-      : 'Pick a model, or type any other id the provider supports.';
-  }
-
   testConnection() {
     return this.connectionTest.run(
       this.selectedProvider,
@@ -350,7 +309,7 @@ class SettingsPage {
       const { added, errors } = await importBackup(file);
       if (added.length > 0) {
         Toast.show(`Imported ${added.join(' and ')}`, 'success');
-        showStorageUsage();
+        void showStorageUsage();
       }
       if (errors.length > 0) {
         console.warn('Import errors:', errors);
@@ -396,3 +355,5 @@ class SettingsPage {
 // Module scripts are deferred, so the DOM is ready by the time this runs.
 enableTextEditing();
 window.settingsPage = new SettingsPage();
+// Reports its own failure.
+void window.settingsPage.init();

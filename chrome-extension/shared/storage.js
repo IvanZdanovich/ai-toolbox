@@ -13,9 +13,13 @@ import {
 } from './providers.js';
 
 // History stays on this device: 100 full results don't fit in the 100 KB that
-// sync shares between everything the user has made. The rest is synced.
+// sync shares between everything the user has made. So does the choice about
+// Chrome's built-in AI, which one computer can run and the next can't. The
+// rest is synced.
+const LOCAL_KEYS = new Set([STORAGE_KEYS.HISTORY, STORAGE_KEYS.BROWSER_AI]);
+
 function areaNameOf(key) {
-  return key === STORAGE_KEYS.HISTORY ? 'local' : 'sync';
+  return LOCAL_KEYS.has(key) ? 'local' : 'sync';
 }
 
 function areaOf(key) {
@@ -305,6 +309,23 @@ class ChromeStorage {
     }
 
     return mergedSettings;
+  }
+
+  /** `useFirst`: answer with Chrome's model when it is ready. `hintHidden`:
+   * the side panel no longer offers it. */
+  async getBrowserAi() {
+    return {
+      useFirst: true,
+      hintHidden: false,
+      ...(await this.get(STORAGE_KEYS.BROWSER_AI)),
+    };
+  }
+
+  async setBrowserAi(changes) {
+    return this.set(STORAGE_KEYS.BROWSER_AI, {
+      ...(await this.getBrowserAi()),
+      ...changes,
+    });
   }
 
   async setSettings(settings) {

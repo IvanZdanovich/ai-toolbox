@@ -66,3 +66,50 @@ describe('AgentTools: Given several tabs in the window', () => {
     });
   });
 });
+
+describe('AgentTools: Given a page fetched where there is no DOMParser', () => {
+  const fetchPage = (html) => {
+    vi.stubGlobal('DOMParser', undefined);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        url: 'https://example.com/',
+        headers: { get: () => 'text/html' },
+        text: async () => html,
+      })
+    );
+    return AGENT_TOOLS.fetch_url.run(
+      { url: 'https://example.com/' },
+      { fetchScope: { allows: () => true, show() {} } }
+    );
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  describe('AgentTools: When its HTML is turned into text', () => {
+    it('AgentTools: Then scripts, styles and tags are left out', async () => {
+      const text = await fetchPage(
+        '<p>Hello</p><SCRIPT>steal()</SCRIPT><style>p{}</style><b>world</b> &amp; more'
+      );
+
+      expect(text).toBe('URL: https://example.com/\n\nHello world & more');
+    });
+
+    it('AgentTools: Then an unclosed script hides everything after it', async () => {
+      const text = await fetchPage('<p>Before</p><script>never closed <p>x');
+
+      expect(text).toBe('URL: https://example.com/\n\nBefore');
+    });
+
+    it('AgentTools: Then a page made to stall it is still quick', async () => {
+      const started = performance.now();
+
+      await fetchPage('<script'.repeat(20000) + '<'.repeat(20000));
+
+      expect(performance.now() - started).toBeLessThan(500);
+    });
+  });
+});

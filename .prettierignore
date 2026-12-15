@@ -5,3 +5,5 @@ package-lock.json
 dist/
 build/
 coverage/
+.sonar/
+.scannerwork/

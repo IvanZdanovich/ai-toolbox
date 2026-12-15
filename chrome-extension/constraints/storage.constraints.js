@@ -12,4 +12,6 @@ export const STORAGE_KEYS = {
   SETTINGS: 'settings',
   TEMPLATES_SEEDED: 'templates_seeded',
   WORKFLOWS_SEEDED: 'workflows_seeded',
+  // Whether to use Chrome's built-in AI on this computer.
+  BROWSER_AI: 'browser_ai',
 };

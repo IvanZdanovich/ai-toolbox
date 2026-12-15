@@ -313,7 +313,7 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
     it('HistoryManager: Then it emits event when history entry is added', async () => {
       // Given: A listener for history events
       const eventSpy = vi.fn();
-      historyManager.on?.('history-updated', eventSpy);
+      historyManager.on('history-updated', eventSpy);
 
       // When: Adding history entry
       await historyManager.addHistoryEntry(
@@ -324,7 +324,10 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
         'completed'
       );
 
-      // Then: Event should be emitted (if implemented)
+      // Then: Event should be emitted
+      expect(eventSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'added' })
+      );
     });
   });
 });

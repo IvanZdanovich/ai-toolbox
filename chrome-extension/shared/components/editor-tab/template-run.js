@@ -81,7 +81,7 @@ export const templateRunMethods = {
 
     this.q('[data-role="execute-form"]').addEventListener('submit', (e) => {
       e.preventDefault();
-      this.executeTemplate();
+      void this.executeTemplate();
     });
 
     this.q('[data-role="execute-stop-btn"]').addEventListener('click', () => {

@@ -26,7 +26,8 @@ export default defineConfig({
 
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'json', 'html'],
+      // lcov is what `npm run sonar` reads.
+      reporter: ['text', 'json', 'html', 'lcov'],
       reportsDirectory: './coverage',
       include: ['chrome-extension/**/*.js'],
       // Setting `exclude` replaces Vitest's defaults, so node_modules and the

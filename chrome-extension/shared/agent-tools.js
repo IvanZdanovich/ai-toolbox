@@ -34,17 +34,41 @@ function htmlToText(html) {
       .trim();
   }
 
-  return html
-    .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s{2,}/g, ' ')
-    .trim();
+  return (
+    dropElements(html, /<(script|style|noscript|svg)\b/gi)
+      // [^<>], not [^>]: a run of < with no > would be tried from every one.
+      .replace(/<[^<>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+  );
+}
+
+// Cuts out each element `opening` finds, up to its closing tag, or to the end
+// when it has none. Page text is anyone's, so this stays linear: a single
+// regex with a lazy match backtracks over every unclosed tag.
+function dropElements(html, opening) {
+  const lower = html.toLowerCase();
+  let kept = '';
+  let from = 0;
+  for (const match of html.matchAll(opening)) {
+    if (match.index < from) {
+      continue;
+    }
+    const closing = `</${match[1].toLowerCase()}>`;
+    const end = lower.indexOf(closing, match.index);
+    kept += `${html.slice(from, match.index)} `;
+    if (end === -1) {
+      return kept;
+    }
+    from = end + closing.length;
+  }
+  return kept + html.slice(from);
 }
 
 // The page the user means by "this page". In full screen the active tab is the

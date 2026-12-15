@@ -28,3 +28,9 @@ export {
   templateForSelection,
 } from './selection-run.js';
 export { onRunRequested, requestRun } from './run-request.js';
+export {
+  CHROME_PAGES,
+  OFFER_TEXT,
+  chromeModelOffer,
+  downloadChromeModel,
+} from './chrome-ai.js';

@@ -101,7 +101,7 @@ export function createSearchBox({
 
   function ask() {
     onAsk(input.value.trim());
-    reset();
+    void reset();
   }
 
   // Picks the highlighted or clicked row, whichever kind it is.
@@ -110,7 +110,7 @@ export function createSearchBox({
       ask();
     } else {
       onSelect(option.dataset.id);
-      reset();
+      void reset();
     }
   }
 

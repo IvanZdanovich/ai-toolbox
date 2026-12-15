@@ -57,3 +57,7 @@ temp/
 playwright-report/
 test-results/
 blob-report/
+
+# SonarQube (npm run sonar)
+.sonar/
+.scannerwork/

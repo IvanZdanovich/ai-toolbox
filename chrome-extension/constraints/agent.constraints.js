@@ -7,3 +7,7 @@ export const MAX_TOOL_OUTPUT_CHARS = 8000;
 
 // How long the agent waits for a page it fetches.
 export const TOOL_FETCH_TIMEOUT_MS = 30 * 1000;
+
+// How many times one chat reply may use a saved template before it has to
+// answer.
+export const MAX_TEMPLATE_USES_PER_REPLY = 3;

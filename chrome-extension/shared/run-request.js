@@ -29,7 +29,9 @@ export async function onRunRequested(callback) {
 
   chrome.storage.session.onChanged.addListener((changes) => {
     if (changes[KEY]?.newValue) {
-      answer();
+      answer().catch((error) =>
+        console.error('Failed to take the run request:', error)
+      );
     }
   });
   await answer();

@@ -17,6 +17,11 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import {
+  browserIs,
+  installChromeModel,
+  noChromeModel,
+} from '../support/chrome-model.double.js';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import {
@@ -533,6 +538,101 @@ describe('Settings: Given the settings page booted against its real markup', () 
       );
       expect(document.activeElement).toBe(field('apiKey'));
       expect(globalThis.fetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Settings: When the browser may have Chrome’s built-in AI', () => {
+    const shown = (id) => !field(id).classList.contains('hidden');
+    const ready = () =>
+      vi.waitFor(() =>
+        expect(field('chromeModelStatus').textContent).toContain('Ready')
+      );
+
+    beforeEach(() => {
+      browserIs('Google Chrome');
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('Settings: Then a ready model gets its own section, used first, and leaves the provider list', async () => {
+      installChromeModel();
+      await bootSettings();
+
+      await ready();
+
+      expect(shown('browserAiSection')).toBe(true);
+      expect(field('browserAiUseFirst').checked).toBe(true);
+      expect(shown('chromeModelDownloadBtn')).toBe(false);
+      expect(field('aiProvider').querySelector('[value="chrome"]')).toBeNull();
+    });
+
+    it('Settings: Then a model not yet downloaded can be downloaded from a click', async () => {
+      const model = installChromeModel({ status: 'downloadable' });
+      await bootSettings();
+      await vi.waitFor(() =>
+        expect(shown('chromeModelDownloadBtn')).toBe(true)
+      );
+
+      field('chromeModelDownloadBtn').click();
+
+      await ready();
+      expect(model.create).toHaveBeenCalledOnce();
+      expect(shown('chromeModelDownloadBtn')).toBe(false);
+      expect(shown('chromeModelProgress')).toBe(false);
+    });
+
+    it('Settings: Then turning “use it first” off is kept on this computer only', async () => {
+      installChromeModel();
+      await bootSettings();
+      await ready();
+
+      field('browserAiUseFirst').click();
+
+      await vi.waitFor(() =>
+        expect(
+          testUtils.getStorageState('local')[STORAGE_KEYS.BROWSER_AI]
+        ).toMatchObject({ useFirst: false })
+      );
+      expect(
+        testUtils.getStorageState('sync')[STORAGE_KEYS.BROWSER_AI]
+      ).toBeUndefined();
+    });
+
+    it('Settings: Then a Chrome that has it turned off says how to turn it on', async () => {
+      noChromeModel();
+      const open = vi.spyOn(chrome.tabs, 'create');
+      await bootSettings();
+      await vi.waitFor(() => expect(shown('browserAiSection')).toBe(true));
+
+      field('chromeModelOpenBtn').click();
+
+      expect(field('chromeModelStatus').textContent).toContain('turned off');
+      expect(shown('browserAiUseFirstGroup')).toBe(false);
+      expect(open).toHaveBeenCalledWith({
+        url: 'chrome://flags/#prompt-api',
+      });
+    });
+
+    it('Settings: Then a computer that can’t run it is sent to Chrome’s AI settings', async () => {
+      installChromeModel({ status: 'unavailable' });
+      await bootSettings();
+
+      await vi.waitFor(() =>
+        expect(field('chromeModelStatus').textContent).toContain('On-device AI')
+      );
+      expect(field('chromeModelOpenBtn').textContent).toContain('AI settings');
+    });
+
+    it('Settings: Then another browser without it never mentions it', async () => {
+      noChromeModel();
+      browserIs('Microsoft Edge');
+      await bootSettings();
+      // Nothing to wait for: the section never appears.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(shown('browserAiSection')).toBe(false);
     });
   });
 

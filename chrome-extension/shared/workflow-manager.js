@@ -50,7 +50,8 @@ class WorkflowManager extends EventEmitter {
     const defaults = DEFAULT_WORKFLOWS.map((workflow) => ({
       id: generateId(),
       ...workflow,
-      steps: workflow.steps.map(normalizeStep),
+      // Its position names a step that has no name.
+      steps: workflow.steps.map((step, index) => normalizeStep(step, index)),
       createdAt: now,
       updatedAt: now,
     }));

@@ -17,6 +17,10 @@ import {
 } from '../support/chrome-api.mock.js';
 import { fixtures, factories } from '../unit-examples/test-data.examples.js';
 import { MAX_TEMPLATES } from '../../chrome-extension/constraints/template.constraints.js';
+import {
+  extractVariables,
+  replaceVariables,
+} from '../../chrome-extension/shared/helpers.js';
 
 // Mock the modules before importing
 vi.mock('../../chrome-extension/shared/storage.js', async () => {
@@ -306,8 +310,7 @@ describe('TemplateManager: Given the template manager over a doubled storage', (
       await templateManager.init();
 
       const eventSpy = vi.fn();
-      templateManager.on?.('template-created', eventSpy) ||
-        templateManager.addEventListener?.('template-created', eventSpy);
+      templateManager.on('template-created', eventSpy);
 
       // When: Template is created
       await templateManager.createTemplate({
@@ -316,7 +319,9 @@ describe('TemplateManager: Given the template manager over a doubled storage', (
       });
 
       // Then: Event should be emitted
-      // Note: Implementation may vary
+      expect(eventSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Event Test Template' })
+      );
     });
 
     it('TemplateManager: Then it emits event when template is deleted', async () => {
@@ -326,13 +331,15 @@ describe('TemplateManager: Given the template manager over a doubled storage', (
       await templateManager.init();
 
       const eventSpy = vi.fn();
-      templateManager.on?.('template-deleted', eventSpy);
+      templateManager.on('template-deleted', eventSpy);
 
       // When: Template is deleted
       await templateManager.deleteTemplate(template.id);
 
       // Then: Event should be emitted
-      // Note: Implementation may vary
+      expect(eventSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ id: template.id })
+      );
     });
   });
 });
@@ -369,5 +376,20 @@ describe('TemplateManager: Given a storage layer that fails', () => {
     expect(templateManager.initialized).toBe(false);
 
     consoleSpy.mockRestore();
+  });
+});
+
+describe('TemplateManager: Given a prompt full of unmatched braces', () => {
+  describe('TemplateManager: When its variables are read and filled in', () => {
+    it('TemplateManager: Then the one variable in it is found, quickly', () => {
+      const prompt = `${'{'.repeat(20000)}{topic}`;
+      const started = performance.now();
+
+      expect(extractVariables(prompt)).toEqual(['topic']);
+      expect(replaceVariables(prompt, { topic: 'otters' })).toBe(
+        `${'{'.repeat(20000)}otters`
+      );
+      expect(performance.now() - started).toBeLessThan(500);
+    });
   });
 });

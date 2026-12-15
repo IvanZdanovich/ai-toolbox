@@ -1,15 +1,22 @@
 import storage from './storage.js';
-import { MOCK_RESPONSES, STORAGE_KEYS } from './constants.js';
+import { MOCK_NOTE, MOCK_RESPONSES, STORAGE_KEYS } from './constants.js';
 import {
   AI_PROVIDERS,
   PROVIDER_KIND,
   getProvider,
   listProviders,
   normalizeProviderId,
+  setupProblem,
 } from './providers.js';
 import { ADAPTERS } from './provider-adapters.js';
 import { requestJson } from './provider-http.js';
-import { defaultInputs, replaceVariables, sleep } from './helpers.js';
+import {
+  defaultInputs,
+  replaceVariables,
+  sleep,
+  stripTrailingSlash,
+} from './helpers.js';
+import { chromeModelFirst, promptChromeModel } from './chrome-ai.js';
 import {
   MAX_OUTPUT_TOKENS,
   MAX_REQUESTS_PER_WINDOW,
@@ -18,10 +25,6 @@ import {
 } from '../constraints/provider.constraints.js';
 
 export const TRUNCATION_NOTE = '[Cut off: the reply reached its length limit]';
-
-function stripTrailingSlash(url) {
-  return typeof url === 'string' ? url.replace(/\/+$/, '') : url;
-}
 
 class AIService {
   constructor() {
@@ -73,48 +76,40 @@ class AIService {
     signal,
     onWait,
     settings: candidate,
+    responseConstraint,
   }) {
     const settings = candidate || (await this.ensureSettings());
 
-    const provider = getProvider(providerId || settings.provider);
+    const provider = getProvider(
+      providerId ||
+        (candidate ? settings.provider : await this.defaultProviderId(tools))
+    );
     const model = modelOverride || this.resolveModel(provider.id, settings);
 
     if (provider.kind === PROVIDER_KIND.MOCK) {
       return {
-        content: await this.processWithMock(
-          messages.map((message) => message.content).join('\n'),
-          signal
-        ),
+        content: await this.processWithMock(signal),
         toolCalls: [],
         provider: provider.id,
         model,
       };
     }
 
+    if (provider.kind === PROVIDER_KIND.CHROME) {
+      const content = await promptChromeModel({
+        messages,
+        tools,
+        signal,
+        responseConstraint,
+      });
+      return { content, toolCalls: [], provider: provider.id, model };
+    }
+
     const apiKey = this.getApiKey(provider.id, settings);
-    if (provider.requiresApiKey && !apiKey) {
-      throw new Error(
-        `${provider.name} API key not configured. Please add your API key in settings.`
-      );
-    }
-
     const baseUrl = this.resolveBaseUrl(provider.id, settings);
-    if (!baseUrl) {
-      throw new Error(
-        `${provider.name} endpoint not configured. Please set a base URL in settings.`
-      );
-    }
-
-    if (!model) {
-      throw new Error(
-        `No model selected for ${provider.name}. Please choose a model in settings.`
-      );
-    }
-
-    if (tools.length > 0 && provider.modelsWithoutTools?.includes(model)) {
-      throw new Error(
-        `${model} can't use tools here. Choose another ${provider.name} model for this step, such as ${provider.defaultModel}.`
-      );
+    const problem = setupProblem(provider, { apiKey, baseUrl, model, tools });
+    if (problem) {
+      throw new Error(problem);
     }
 
     const adapter = ADAPTERS[provider.kind];
@@ -173,7 +168,10 @@ class AIService {
       ...defaultInputs(template),
       ...inputs,
     });
-    const provider = getProvider(options.provider || settings.provider);
+    const provider = getProvider(
+      options.provider ||
+        (options.settings ? settings.provider : await this.defaultProviderId())
+    );
 
     try {
       const startTime = Date.now();
@@ -211,21 +209,16 @@ class AIService {
     }
   }
 
-  async processWithMock(prompt, signal) {
+  async processWithMock(signal) {
     await sleep(Math.random() * 2000 + 500, signal);
 
     if (Math.random() < this.mockFailureRate) {
       throw new Error('Simulated AI service error for testing');
     }
 
-    const responses = [
-      ...MOCK_RESPONSES,
-      `Mock AI Response: Processing completed for your prompt. This is a simulated response that would normally come from an AI service.`,
-      `Demo Response: Your template has been processed successfully. Original prompt length: ${prompt.length} characters.`,
-      `Simulated Output: This response demonstrates how the AI would interpret and respond to your template inputs.`,
-    ];
-
-    return responses[Math.floor(Math.random() * responses.length)];
+    const reply =
+      MOCK_RESPONSES[Math.floor(Math.random() * MOCK_RESPONSES.length)];
+    return `${reply}\n\n${MOCK_NOTE}`;
   }
 
   // Past the limit, requests queue instead of failing: a long agent run would
@@ -331,6 +324,15 @@ class AIService {
     return stripTrailingSlash((configured || '').trim() || provider.baseUrl);
   }
 
+  // Chrome's model when this computer has it on and ready and the request needs
+  // no tools; otherwise the provider chosen in Settings, remote or the demo.
+  async defaultProviderId(tools = []) {
+    const settings = await this.ensureSettings();
+    return tools.length === 0 && (await chromeModelFirst())
+      ? AI_PROVIDERS.CHROME
+      : settings.provider;
+  }
+
   getAvailableProviders() {
     return listProviders().map((provider) => ({
       id: provider.id,
@@ -341,6 +343,7 @@ class AIService {
       configurableBaseUrl: !!provider.configurableBaseUrl,
       supportsModelListing: !!provider.supportsModelListing,
       local: !!provider.local,
+      builtIn: !!provider.builtIn,
       models: provider.models,
       defaultModel: provider.defaultModel,
       defaultBaseUrl: provider.baseUrl || '',

@@ -86,13 +86,26 @@ frontier model for the final write-up.
 
 1. Click the AI Toolbox icon in your browser toolbar
 2. In Settings, pick a provider, then set its API key (or endpoint URL for a local
-   server) and model. Use **Test** to confirm it works.
+   server) and model. Use **Test connection** to confirm it works.
+   **Chrome built-in AI** goes first when your Chrome has it: Gemini Nano,
+   running on your computer, free, with nothing sent anywhere. The side panel
+   offers the one-time download (or says how to turn it on), and once it's
+   ready it answers chats and templates and picks the template that fits in the
+   chat. The provider you pick answers whenever it's off, not ready, or asked
+   for something it can't do, such as agent steps that use tools, and
+   right-click actions. In browsers without it (Edge, Brave, older Chrome) it is
+   never mentioned. With no provider set up, a demo provider gives placeholder
+   replies. Turn it off per computer with **Use it first on this computer**
 3. **Templates** tab: pick a template, fill in the variables, click Run
 4. **Workflows** tab: pick a workflow, fill in its inputs, and watch each step
    run — including which tools an agent step calls. If a run stops or fails,
    **Continue** goes on from that step with the earlier results, and **Restart**
    runs everything again
-5. View results in the History tab
+5. **Chat** (bottom left): ask anything. When a request fits one of your
+   templates, it is used, with its variables filled in from what you have said;
+   anything the conversation hasn't said is asked for. A note under the reply
+   shows which template was used and with what
+6. View results in the History tab
 
 The full screen button at the bottom opens the panel in a tab of its own, with the
 editor or run you had open.

@@ -23,6 +23,11 @@ import {
   uninstallChromeMock,
   testUtils,
 } from '../support/chrome-api.mock.js';
+import {
+  browserIs,
+  installChromeModel,
+  noChromeModel,
+} from '../support/chrome-model.double.js';
 import { fixtures } from '../unit-examples/test-data.examples.js';
 import { STORAGE_KEYS } from '../../chrome-extension/constraints/storage.constraints.js';
 
@@ -543,6 +548,78 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       await bootSidePanel();
 
       expect(document.querySelector('.editor-tab-section')).toBeNull();
+    });
+  });
+
+  describe('Sidepanel: When Chrome’s built-in AI could be used and isn’t', () => {
+    const hint = () => document.getElementById('browserAiHint');
+    const shown = () => !hint().classList.contains('hidden');
+    const action = () => hint().querySelector('[data-hint-action]');
+
+    beforeEach(() => {
+      browserIs('Google Chrome');
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('Sidepanel: Then it offers the download, and a finished download says so', async () => {
+      installChromeModel({ status: 'downloadable' });
+      await bootSidePanel();
+      await vi.waitFor(() => expect(shown()).toBe(true));
+
+      action().click();
+
+      await vi.waitFor(() => expect(shown()).toBe(false));
+      expect(document.getElementById('toastContainer').textContent).toContain(
+        'ready'
+      );
+    });
+
+    it('Sidepanel: Then “No thanks” hides it for good on this computer', async () => {
+      installChromeModel({ status: 'downloadable' });
+      await bootSidePanel();
+      await vi.waitFor(() => expect(shown()).toBe(true));
+
+      hint().querySelector('[data-hint-hide]').click();
+
+      expect(shown()).toBe(false);
+      await vi.waitFor(() =>
+        expect(
+          testUtils.getStorageState('local')[STORAGE_KEYS.BROWSER_AI]
+        ).toMatchObject({ hintHidden: true })
+      );
+    });
+
+    it('Sidepanel: Then an old Chrome is told to update', async () => {
+      noChromeModel();
+      browserIs('Google Chrome', 130);
+      const open = vi.spyOn(chrome.tabs, 'create');
+      await bootSidePanel();
+      await vi.waitFor(() => expect(shown()).toBe(true));
+
+      action().click();
+
+      expect(action().textContent).toBe('Update Chrome');
+      expect(open).toHaveBeenCalledWith({ url: 'chrome://settings/help' });
+    });
+
+    it.each([
+      ['a ready model', () => installChromeModel()],
+      [
+        'Edge',
+        () => {
+          noChromeModel();
+          browserIs('Microsoft Edge');
+        },
+      ],
+    ])('Sidepanel: Then with %s nothing is offered', async (_, setUp) => {
+      setUp();
+      await bootSidePanel();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(shown()).toBe(false);
     });
   });
 });

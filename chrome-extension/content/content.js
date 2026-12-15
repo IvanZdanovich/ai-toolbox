@@ -5,6 +5,9 @@
   class AIToolboxContent {
     constructor() {
       this.overlay = null;
+    }
+
+    start() {
       this.setupEventListeners();
       this.setupMessageListeners();
     }
@@ -380,5 +383,5 @@
     }
   }
 
-  new AIToolboxContent();
+  new AIToolboxContent().start();
 }

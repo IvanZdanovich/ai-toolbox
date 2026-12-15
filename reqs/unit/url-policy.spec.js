@@ -75,3 +75,24 @@ describe('UrlPolicy: Given a run that may read the open page', () => {
     expect(scope.allows('https://evil.test/42')).toBe(false);
   });
 });
+
+describe('UrlPolicy: Given text with an address in it', () => {
+  describe('UrlPolicy: When the address is followed by punctuation', () => {
+    it('UrlPolicy: Then the punctuation is not part of the address', () => {
+      const scope = new FetchScope([]);
+      scope.pageRead('See https://example.com/a?b=1!?.. for more');
+
+      expect(scope.allows('https://example.com/a?b=1')).toBe(true);
+    });
+
+    it('UrlPolicy: Then a long run of it is trimmed quickly', () => {
+      const started = performance.now();
+      const scope = new FetchScope([]);
+      scope.pageRead(
+        `https://example.com/${'.x'.repeat(20000)}${'.'.repeat(20000)}`
+      );
+
+      expect(performance.now() - started).toBeLessThan(500);
+    });
+  });
+});

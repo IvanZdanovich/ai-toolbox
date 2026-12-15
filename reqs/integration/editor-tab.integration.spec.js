@@ -17,6 +17,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { installChromeModel } from '../support/chrome-model.double.js';
+import { MAX_TEMPLATE_USES_PER_REPLY } from '../../chrome-extension/constraints/agent.constraints.js';
 import {
   installChromeMock,
   uninstallChromeMock,
@@ -63,7 +65,10 @@ function installFetchDouble() {
         json: async () => ({ error: { message: 'No reply queued' } }),
       };
     }
-    return { ok: true, status: 200, json: async () => modelSays(reply) };
+    // A string is what the model says; an object is a whole reply, such as
+    // one calling a tool.
+    const data = typeof reply === 'string' ? modelSays(reply) : reply;
+    return { ok: true, status: 200, json: async () => data };
   });
   return globalThis.fetch;
 }
@@ -348,11 +353,11 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       await vi.waitFor(() => {
         expect(chatRequests).toHaveLength(2);
       });
-      expect(chatRequests[1].messages.map((m) => m.content)).toEqual([
-        'Hello',
-        'Hi there',
-        'And again',
-      ]);
+      expect(
+        chatRequests[1].messages
+          .filter(({ role }) => role !== 'system')
+          .map((m) => m.content)
+      ).toEqual(['Hello', 'Hi there', 'And again']);
     });
 
     it('EditorTab: Then it hands an unanswered message back so it can be sent again', async () => {
@@ -584,6 +589,244 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       await vi.waitFor(() =>
         expect(tab.q('[name="topic"]')?.value).toBe('otters')
       );
+    });
+  });
+
+  describe('EditorTab: When a chat request fits a saved template', () => {
+    const callsTemplate = (name, variables) => ({
+      choices: [
+        {
+          finish_reason: 'tool_calls',
+          message: {
+            content: null,
+            tool_calls: [
+              {
+                id: `call-${name}`,
+                type: 'function',
+                function: {
+                  name: 'use_template',
+                  arguments: JSON.stringify({
+                    template_name: name,
+                    variables: Object.entries(variables).map(
+                      ([key, value]) => ({ name: key, value })
+                    ),
+                  }),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const thread = (tab) => tab.q('[data-role="chat-thread"]').textContent;
+    const toolResult = (request) =>
+      request.messages.find(({ role }) => role === 'tool')?.content;
+
+    async function chatWith(...replies) {
+      await modules.templateManager.createTemplate({
+        name: 'Trip planner',
+        description: 'Plans a trip day by day',
+        prompt: 'Plan {days} days in {city} for {travellers}',
+        inputs: [
+          { name: 'days', label: 'Days' },
+          { name: 'city', label: 'City' },
+          { name: 'travellers', label: 'Travellers', defaultValue: 'two' },
+        ],
+      });
+      const tab = await openTab({ type: 'chat' });
+      chatReplies.push(...replies);
+      tab.q('[data-role="chat-input"]').value = 'Three days in Rome, please';
+      submit(tab, 'chat-form');
+      return tab;
+    }
+
+    it('EditorTab: Then the model is told of the template and may use it', async () => {
+      await chatWith('Sure');
+
+      await vi.waitFor(() => expect(chatRequests).toHaveLength(1));
+      const [request] = chatRequests;
+      expect(request.messages[0].content).toContain(
+        '"Trip planner": Plans a trip day by day (variables: days, city, travellers)'
+      );
+      expect(
+        request.tools[0].function.parameters.properties.template_name.enum
+      ).toContain('Trip planner');
+    });
+
+    it('EditorTab: Then the variables come from the chat and the reply follows the template', async () => {
+      const tab = await chatWith(
+        callsTemplate('Trip planner', { days: '3', city: 'Rome' }),
+        'Day 1: the Forum'
+      );
+
+      await vi.waitFor(() => expect(thread(tab)).toContain('Day 1: the Forum'));
+      expect(toolResult(chatRequests[1])).toContain(
+        'Plan 3 days in Rome for two'
+      );
+      expect(thread(tab)).toContain('Used template “Trip planner”');
+      expect(tab.q('.chat-note-values').textContent).toBe(
+        'days3cityRometravellerstwo'
+      );
+    });
+
+    it('EditorTab: Then a value the chat does not give is asked for, not made up', async () => {
+      const tab = await chatWith(
+        callsTemplate('Trip planner', { city: 'Rome' }),
+        'How many days?'
+      );
+
+      await vi.waitFor(() => expect(thread(tab)).toContain('How many days?'));
+      expect(toolResult(chatRequests[1])).toContain('still needs: Days (days)');
+      expect(tab.q('.chat-note')).toBeNull();
+    });
+
+    it('EditorTab: Then it has to answer after MAX_TEMPLATE_USES_PER_REPLY uses', async () => {
+      const use = callsTemplate('Trip planner', { days: '1', city: 'Oslo' });
+      const tab = await chatWith(
+        ...Array(MAX_TEMPLATE_USES_PER_REPLY).fill(use),
+        'Done'
+      );
+
+      await vi.waitFor(() => expect(thread(tab)).toContain('Done'));
+      expect(chatRequests).toHaveLength(MAX_TEMPLATE_USES_PER_REPLY + 1);
+      expect(chatRequests.at(-1).tools).toBeUndefined();
+    });
+  });
+
+  describe('EditorTab: When Chrome’s built-in model can answer first', () => {
+    let model;
+    // The template picked, as JSON, when asked for it; otherwise a reply.
+    function answerWith(choice) {
+      return (text, { responseConstraint }) =>
+        responseConstraint ? JSON.stringify(choice) : `Reply to: ${text}`;
+    }
+
+    // With OpenAI saved in Settings, as the second choice.
+    async function chatOnChrome(choice, { status, useFirst = true } = {}) {
+      testUtils.setStorageState(
+        { [STORAGE_KEYS.BROWSER_AI]: { useFirst } },
+        'local'
+      );
+      await loadModules();
+      model = installChromeModel({ answer: answerWith(choice), status });
+      await modules.templateManager.createTemplate({
+        name: 'Trip planner',
+        prompt: 'Plan {days} days in {city}',
+        inputs: [
+          { name: 'days', label: 'Days' },
+          { name: 'city', label: 'City' },
+        ],
+      });
+      const tab = await openTab({ type: 'chat' });
+      tab.q('[data-role="chat-input"]').value = 'Three days in Rome';
+      submit(tab, 'chat-form');
+      await vi.waitFor(() =>
+        expect(tab.q('[data-role="chat-thread"]').textContent).toMatch(
+          /Reply to:|From OpenAI/
+        )
+      );
+      return tab;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('EditorTab: Then it picks the template and its values first, as JSON', async () => {
+      await chatOnChrome({
+        template_name: 'Trip planner',
+        variables: [
+          { name: 'days', value: '3' },
+          { name: 'city', value: 'Rome' },
+        ],
+      });
+
+      const [choosing, replying] = model.sessions;
+      expect(
+        choosing.prompts[0].responseConstraint.properties.template_name.enum
+      ).toEqual(['(none)', 'Trip planner']);
+      expect(replying.prompts[0].text).toContain('Plan 3 days in Rome');
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+    });
+
+    it('EditorTab: Then the chat shows the template it used', async () => {
+      const tab = await chatOnChrome({
+        template_name: 'Trip planner',
+        variables: [
+          { name: 'days', value: '3' },
+          { name: 'city', value: 'Rome' },
+        ],
+      });
+
+      expect(tab.q('.chat-note').textContent).toContain(
+        'Used template “Trip planner”'
+      );
+      // What the template asked of the model is not shown as said by the user.
+      expect(tab.qa('.chat-message--user')).toHaveLength(1);
+    });
+
+    it('EditorTab: Then a missing value is asked for', async () => {
+      const tab = await chatOnChrome({
+        template_name: 'Trip planner',
+        variables: [{ name: 'city', value: 'Rome' }],
+      });
+
+      expect(model.sessions[1].prompts[0].text).toContain(
+        'still needs: Days (days)'
+      );
+      expect(tab.q('.chat-note')).toBeNull();
+    });
+
+    it('EditorTab: Then a template run is answered on this computer too', async () => {
+      await loadModules();
+      model = installChromeModel({ answer: () => 'Answered locally' });
+      const template = await modules.templateManager.createTemplate({
+        name: 'Greeter',
+        prompt: 'Say hello',
+      });
+      const tab = await openTab({
+        type: 'template',
+        mode: 'run',
+        id: template.id,
+      });
+
+      submit(tab, 'execute-form');
+
+      await vi.waitFor(() =>
+        expect(tab.q('[data-role="result-content"]').textContent).toBe(
+          'Answered locally'
+        )
+      );
+      expect(model.sessions[0].prompts[0].text).toBe('Say hello');
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+    });
+
+    it('EditorTab: Then with “use it first” turned off, the provider in Settings answers', async () => {
+      chatReplies.push('From OpenAI');
+
+      const tab = await chatOnChrome(null, { useFirst: false });
+
+      expect(model.sessions).toHaveLength(0);
+      expect(globalThis.fetch).toHaveBeenCalled();
+      expect(tab.q('[data-role="chat-thread"]').textContent).toContain(
+        'From OpenAI'
+      );
+    });
+
+    it('EditorTab: Then until it is downloaded, the provider in Settings answers', async () => {
+      chatReplies.push('From OpenAI');
+
+      await chatOnChrome(null, { status: 'downloadable' });
+
+      expect(model.sessions).toHaveLength(0);
+      expect(globalThis.fetch).toHaveBeenCalled();
+    });
+
+    it('EditorTab: Then with no template fitting it just answers', async () => {
+      const tab = await chatOnChrome({ template_name: '(none)' });
+
+      expect(model.sessions[1].prompts[0].text).toBe('Three days in Rome');
+      expect(tab.q('.chat-note')).toBeNull();
     });
   });
 

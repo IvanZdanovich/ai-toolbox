@@ -15,6 +15,8 @@ export const PROVIDER_KIND = {
   OPENAI: 'openai-chat',
   ANTHROPIC: 'anthropic-messages',
   GEMINI: 'gemini-generate',
+  // Chrome's own model, through the Prompt API rather than HTTP.
+  CHROME: 'chrome-prompt',
 };
 
 export const AI_PROVIDERS = {
@@ -30,6 +32,7 @@ export const AI_PROVIDERS = {
   OLLAMA: 'ollama',
   LLAMACPP: 'llamacpp',
   LMSTUDIO: 'lmstudio',
+  CHROME: 'chrome',
   CUSTOM: 'custom',
 };
 
@@ -236,6 +239,20 @@ export const PROVIDERS = {
     defaultModel: '',
   },
 
+  [AI_PROVIDERS.CHROME]: {
+    id: AI_PROVIDERS.CHROME,
+    name: 'Chrome built-in AI (local)',
+    description:
+      'Gemini Nano, built into Chrome. Runs on this computer — nothing leaves it, and no key is needed. A small model: best for short, simple tasks. Agent steps that use tools need another provider.',
+    kind: PROVIDER_KIND.CHROME,
+    local: true,
+    requiresApiKey: false,
+    // Nothing to choose: Chrome has the one model.
+    builtIn: true,
+    models: ['gemini-nano'],
+    defaultModel: 'gemini-nano',
+  },
+
   [AI_PROVIDERS.CUSTOM]: {
     id: AI_PROVIDERS.CUSTOM,
     name: 'Custom (OpenAI-compatible)',
@@ -266,4 +283,21 @@ export function getProvider(id) {
 
 export function listProviders() {
   return PROVIDER_IDS.map((id) => PROVIDERS[id]);
+}
+
+/** What stops a request to `provider` from being sent, or null. */
+export function setupProblem(provider, { apiKey, baseUrl, model, tools }) {
+  if (provider.requiresApiKey && !apiKey) {
+    return `${provider.name} API key not configured. Please add your API key in settings.`;
+  }
+  if (!baseUrl) {
+    return `${provider.name} endpoint not configured. Please set a base URL in settings.`;
+  }
+  if (!model) {
+    return `No model selected for ${provider.name}. Please choose a model in settings.`;
+  }
+  if (tools.length > 0 && provider.modelsWithoutTools?.includes(model)) {
+    return `${model} can't use tools here. Choose another ${provider.name} model for this step, such as ${provider.defaultModel}.`;
+  }
+  return null;
 }

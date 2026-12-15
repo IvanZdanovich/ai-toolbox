@@ -110,10 +110,14 @@ export const workflowEditMethods = {
       hasKey: Boolean(aiService.getApiKey(provider.id, settings)),
       currentModel: aiService.resolveModel(provider.id, settings),
     }));
-    const current = normalizeProviderId(settings.provider);
+    const nameOf = (id) =>
+      providers.find((provider) => provider.id === normalizeProviderId(id))
+        .name;
     return {
       providers,
-      defaultProvider: providers.find(({ id }) => id === current).name,
+      defaultProvider: nameOf(await aiService.defaultProviderId()),
+      // Agent steps send tools, which Chrome's model can't use.
+      defaultForTools: nameOf(settings.provider),
     };
   },
 

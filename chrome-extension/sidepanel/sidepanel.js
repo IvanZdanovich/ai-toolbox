@@ -14,6 +14,7 @@ import {
   createSearchBox,
   enableTextEditing,
 } from '../shared/components/index.js';
+import { offerBrowserAi } from './browser-ai-hint.js';
 import { EditorTabs } from './editor-tabs.js';
 import { clearHistory, copyResult, deleteEntry } from './entry-actions.js';
 import { ListView } from './list-view.js';
@@ -47,8 +48,6 @@ class SidePanelApp {
       content: document.querySelector('.sidepanel-content'),
       onSelect: (uid) => this.switchSection(uid ?? this.lastList),
     });
-
-    this.init();
   }
 
   async init() {
@@ -69,6 +68,7 @@ class SidePanelApp {
       this.openFromAddress();
       this.setupExternalChangeListener();
       await this.answerRunRequests();
+      void offerBrowserAi();
     } catch (error) {
       console.error('Failed to initialize SidePanelApp:', error);
       Toast.show('Failed to initialize application', 'error');
@@ -159,6 +159,7 @@ class SidePanelApp {
 
     onClick('settingsBtn', () => this.openSettingsPage());
     onClick('expandBtn', () => this.openFullScreen());
+    onClick('newChatBtn', () => this.editorTabs.add('chat', null));
     document
       .getElementById('expandBtn')
       .classList.toggle('hidden', isFullScreen);
@@ -280,7 +281,7 @@ class SidePanelApp {
         await deleteEntry(list, entry);
         break;
       case 'copy':
-        copyResult(entry);
+        await copyResult(entry);
         break;
       case 'rerun':
         await this.openEntry(list, id);
@@ -367,4 +368,6 @@ document.addEventListener('DOMContentLoaded', () => {
   enableTextEditing();
   // Exposed for debugging
   window.aiToolboxSidePanel = new SidePanelApp();
+  // Reports its own failure.
+  void window.aiToolboxSidePanel.init();
 });

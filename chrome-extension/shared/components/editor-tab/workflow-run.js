@@ -82,19 +82,19 @@ export const workflowRunMethods = {
       EVENTS.WORKFLOW_UPDATED,
       (workflow) => {
         if (workflow.id === this.id) {
-          this.followWorkflow(workflow);
+          void this.followWorkflow(workflow);
         }
       }
     );
 
     this.q('[data-role="run-form"]').addEventListener('submit', (e) => {
       e.preventDefault();
-      this.runWorkflow();
+      void this.runWorkflow();
     });
 
-    this.q('[data-role="run-continue-btn"]').addEventListener('click', () =>
-      this.runWorkflow(this.resume)
-    );
+    this.q('[data-role="run-continue-btn"]').addEventListener('click', () => {
+      void this.runWorkflow(this.resume);
+    });
 
     // Whether there is anything to continue depends on what is typed here.
     this.q('[data-role="run-inputs"]').addEventListener('input', () =>
@@ -163,7 +163,11 @@ export const workflowRunMethods = {
     }
 
     this.currentWorkflow = workflow;
-    await this.showRunWorkflow(this.readRunInputs());
+    try {
+      await this.showRunWorkflow(this.readRunInputs());
+    } catch (error) {
+      console.error('Failed to show the edited workflow:', error);
+    }
     if (!this.root) {
       return;
     }
@@ -329,7 +333,7 @@ export const workflowRunMethods = {
       if (this.root) {
         this.showRunButtons();
         if (this.changedWorkflow) {
-          this.followWorkflow(this.changedWorkflow);
+          void this.followWorkflow(this.changedWorkflow);
           this.changedWorkflow = null;
         }
       }

@@ -93,6 +93,28 @@ html {
 /* Second row: open template/workflow editor tabs. Pill-shaped so they read
    as a distinct, dismissable layer under the main Templates/Workflows/History
    tabs, and several can stay open — including several for the same item. */
+.browser-ai-hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  background: var(--color-background);
+  border-bottom: var(--border-width) solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
+  flex-shrink: 0;
+}
+
+.browser-ai-hint.hidden {
+  display: none;
+}
+
+.browser-ai-hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
 .editor-tabs-row {
   display: flex;
   align-items: center;
@@ -228,6 +250,14 @@ html {
 .footer-btn:hover {
   background: var(--color-background-hover);
   color: var(--color-text-primary);
+}
+
+.footer-btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .footer-btn-right {
@@ -786,6 +816,12 @@ html {
 
 /* What a prompt can refer to, inserted by clicking */
 
+/* What a chat reply used: see .chat-note further down */
+.chat-note summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+
 /* Undo, redo, copy and clear, under a large text field */
 .text-tools {
   display: flex;
@@ -1164,6 +1200,32 @@ html {
 
 .chat-message--assistant .chat-message-role {
   color: var(--color-primary-text);
+}
+
+.chat-intro {
+  margin-bottom: var(--spacing-sm);
+}
+
+.chat-note {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.chat-note-values {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--spacing-xxs) var(--spacing-sm);
+  margin: var(--spacing-xs) 0 0;
+}
+
+.chat-note-values dt {
+  font-family: var(--font-family-mono);
+}
+
+.chat-note-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .chat-form {

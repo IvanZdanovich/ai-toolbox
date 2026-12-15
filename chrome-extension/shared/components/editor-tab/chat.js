@@ -1,4 +1,5 @@
-import aiService from '../../ai-service.js';
+import templateManager from '../../template-manager.js';
+import { replyUsingTemplates } from '../../chat-templates.js';
 import { sanitizeText, truncateText } from '../../helpers.js';
 import Toast from '../toast.js';
 
@@ -10,6 +11,7 @@ export function chatSectionHTML(title = 'Continue the conversation') {
   return `
     <div data-role="chat-section" class="chat-section hidden">
       ${title ? `<h3 class="chat-section-title">${sanitizeText(title)}</h3>` : ''}
+      <p data-role="chat-intro" class="form-help chat-intro hidden"></p>
       <div
         data-role="chat-thread"
         class="chat-thread"
@@ -33,6 +35,39 @@ export function chatSectionHTML(title = 'Continue the conversation') {
   `;
 }
 
+// A template the model used, and what it filled in: shown so that nobody has to
+// wonder where an answer's shape came from.
+function usedTemplateHTML({ name, values }) {
+  const entries = Object.entries(values);
+  return `
+    <div class="chat-message chat-note">
+      <details>
+        <summary>Used template “${sanitizeText(name)}”</summary>
+        ${
+          entries.length > 0
+            ? `<dl class="chat-note-values">${entries
+                .map(
+                  ([key, value]) =>
+                    `<dt>${sanitizeText(key)}</dt><dd>${sanitizeText(value)}</dd>`
+                )
+                .join('')}</dl>`
+            : '<p>It has no variables.</p>'
+        }
+      </details>
+    </div>`;
+}
+
+function messageHTML({ role, content, usedTemplate }) {
+  if (usedTemplate) {
+    return usedTemplateHTML(usedTemplate);
+  }
+  return `
+    <div class="chat-message chat-message--${role}">
+      <span class="chat-message-role">${role === 'user' ? 'You' : 'Assistant'}</span>
+      <p class="chat-message-content">${sanitizeText(content)}</p>
+    </div>`;
+}
+
 export const chatMethods = {
   // Standalone chat tab (type: 'chat'), opened straight from the search box
   // in any list section instead of a fixed Chat tab. `seedText`, when given,
@@ -40,6 +75,17 @@ export const chatMethods = {
   async initChatTab(seedText) {
     this.setTitle('New Chat');
     this.initChatThread([]);
+
+    const { length } = await templateManager.getAllTemplates();
+    if (!this.root) {
+      return;
+    }
+    const intro = this.q('[data-role="chat-intro"]');
+    intro.textContent =
+      length > 0
+        ? `Ask anything. When what you ask fits one of your ${length} templates, it is used, with its variables filled in from what you have said.`
+        : 'Ask anything. Templates you save are used here when what you ask fits one.';
+    intro.classList.remove('hidden');
 
     if (seedText) {
       this.q('[data-role="chat-input"]').value = seedText;
@@ -64,13 +110,13 @@ export const chatMethods = {
 
     this.q('[data-role="chat-form"]').addEventListener('submit', (e) => {
       e.preventDefault();
-      this.sendChatMessage();
+      void this.sendChatMessage();
     });
 
     this.q('[data-role="chat-input"]').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        this.sendChatMessage();
+        void this.sendChatMessage();
       }
     });
   },
@@ -80,20 +126,15 @@ export const chatMethods = {
   renderChatThread() {
     const thread = this.q('[data-role="chat-thread"]');
     const messages = this.conversation.filter(
-      ({ role }) => role === 'user' || role === 'assistant'
+      ({ role, content, usedTemplate }) =>
+        role === 'user' || (role === 'assistant' && content) || usedTemplate
     );
 
     while (thread.children.length > messages.length) {
       thread.lastElementChild.remove();
     }
-    messages.slice(thread.children.length).forEach(({ role, content }) => {
-      thread.insertAdjacentHTML(
-        'beforeend',
-        `<div class="chat-message chat-message--${role}">
-          <span class="chat-message-role">${role === 'user' ? 'You' : 'Assistant'}</span>
-          <p class="chat-message-content">${sanitizeText(content)}</p>
-        </div>`
-      );
+    messages.slice(thread.children.length).forEach((message) => {
+      thread.insertAdjacentHTML('beforeend', messageHTML(message));
     });
     thread.scrollTop = thread.scrollHeight;
   },
@@ -126,17 +167,18 @@ export const chatMethods = {
     try {
       // A copy, not the live array — the thread keeps mutating while the
       // request is in flight.
-      const { content } = await aiService.chat({
-        messages: [...conversation],
+      const added = await replyUsingTemplates([...conversation], {
         signal: controller.signal,
+        onUse: (name) => {
+          sendBtn.textContent = `Using “${truncateText(name, 20)}”…`;
+        },
       });
       if (controller.signal.aborted) {
         return;
       }
-      conversation.push({
-        role: 'assistant',
-        content: content || 'No response generated',
-      });
+      const reply = added.at(-1);
+      reply.content ||= 'No response generated';
+      conversation.push(...added);
       this.renderChatThread();
     } catch (error) {
       if (controller.signal.aborted) {

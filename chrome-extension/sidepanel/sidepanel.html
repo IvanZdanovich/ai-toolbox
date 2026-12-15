@@ -55,6 +55,12 @@
           d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1m3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m0 16H8V7h11v14Z"
         />
       </symbol>
+      <symbol id="icon-chat" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2m0 2v12.2L7.3 15H20V5H4Z"
+        />
+      </symbol>
       <symbol id="icon-undo" viewBox="0 0 24 24">
         <path
           fill="currentColor"
@@ -134,6 +140,30 @@
         role="tablist"
         aria-label="Open editors"
       ></nav>
+
+      <!-- Offers Chrome's built-in AI while it could be used and isn't -->
+      <div
+        id="browserAiHint"
+        class="browser-ai-hint hidden"
+        role="region"
+        aria-label="Chrome built-in AI"
+      >
+        <p class="browser-ai-hint-text"></p>
+        <div class="browser-ai-hint-actions">
+          <button
+            type="button"
+            class="btn btn-small btn-primary"
+            data-hint-action
+          ></button>
+          <button
+            type="button"
+            class="btn btn-small btn-secondary"
+            data-hint-hide
+          >
+            No thanks
+          </button>
+        </div>
+      </div>
 
       <!-- Main Content -->
       <main class="sidepanel-content">
@@ -310,6 +340,16 @@
       <!-- Footer -->
       <footer class="sidepanel-footer">
         <div class="footer-content">
+          <button
+            type="button"
+            class="footer-btn footer-btn-text"
+            id="newChatBtn"
+            title="Chat with the AI; your templates are used when they fit"
+          >
+            <svg class="icon icon--md" aria-hidden="true">
+              <use href="#icon-chat"></use></svg
+            >Chat
+          </button>
           <div class="footer-spacer"></div>
           <button
             class="footer-btn footer-btn-right"

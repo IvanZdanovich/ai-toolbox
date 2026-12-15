@@ -20,6 +20,15 @@ const PRIVATE_IPV4 = [
   ['224.0.0.0', 3], // multicast and reserved
 ].map(([address, prefix]) => [toNumber(address), 2 ** (32 - prefix)]);
 
+// Without a regex: one anchored at the end is tried from every position.
+function trimEnd(text, characters) {
+  let end = text.length;
+  while (end > 0 && characters.includes(text[end - 1])) {
+    end -= 1;
+  }
+  return text.slice(0, end);
+}
+
 function parseUrl(url) {
   try {
     return new URL(url);
@@ -79,7 +88,7 @@ export class FetchScope {
     for (const [match] of String(text).matchAll(
       /https?:\/\/[^\s"'<>()[\]]+/g
     )) {
-      const url = parseUrl(match.replace(/[.,;:!?]+$/, ''));
+      const url = parseUrl(trimEnd(match, '.,;:!?'));
       if (url) {
         this.shown.add(url.href);
       }

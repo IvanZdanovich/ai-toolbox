@@ -90,6 +90,10 @@ export const EVENTS = {
   WORKFLOW_DELETED: 'workflow-deleted',
 };
 
+// Under every demo reply, so that it is never taken for a real answer.
+export const MOCK_NOTE =
+  'This is a placeholder from the demo provider, not a real answer. Choose an AI provider in Settings to get real ones.';
+
 export const MOCK_RESPONSES = [
   'This is a mock AI response. The actual AI integration would process your template here.',
   'Mock AI processing complete. Your template has been successfully processed with placeholder content.',
