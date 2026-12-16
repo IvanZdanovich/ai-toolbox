@@ -8,6 +8,11 @@ import { assertPublicUrl } from '../agent/url-policy.js';
 import { INCOGNITO_OFF } from '../site-access.js';
 import { CdpSession } from './cdp-session.js';
 import { outlinePage } from './page-outline.js';
+import { chooseOption, clickNode, typeInto } from './page-input.js';
+
+// Controls that take typed text. A native drop-down is a combobox too, but it
+// lists its options, and is chosen in with `choose`.
+const TYPED_INTO = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
 
 function isPublic(url) {
   try {
@@ -64,6 +69,9 @@ function withDeadline(promise, ms, signal, message) {
  * a background tab of the user's profile, and `close` detaches and leaves it
  * where the agent left it.
  *
+ * It reads a page as a numbered outline and acts on the numbered controls
+ * with real clicks and typing (page-input.js).
+ *
  * Every page the tab loads, in any frame, is checked before it is requested:
  * a public page can redirect, or navigate by script, to an address on the
  * user's own network, and this tab carries the user's sign-ins. An answer
@@ -78,6 +86,9 @@ export class BrowserTab {
     this.session = null;
     this.mainFrameId = null;
     this.blocked = null;
+    // What the last outline numbered, and what was typed on this page.
+    this.refs = new Map();
+    this.typed = new Map();
   }
 
   get isOpen() {
@@ -118,7 +129,122 @@ export class BrowserTab {
     }
     await loaded;
     await sleep(BROWSER_SETTLE_MS, signal);
+    this.refs = new Map();
+    this.typed = new Map();
     // The page may have tried to leave by script after it loaded.
+    if (this.blocked) {
+      throw new Error(this.blocked);
+    }
+  }
+
+  /** The control numbered `ref` in the last outline. */
+  control(ref) {
+    const found = this.refs.get(Number(ref));
+    if (!found?.node) {
+      throw new Error(
+        `There is no [${ref}] in the last outline of the page; read the page again for its current numbers`
+      );
+    }
+    return found;
+  }
+
+  async click(ref, signal) {
+    const { node } = this.control(ref);
+    await this.act(() => clickNode(this.session, node), signal);
+  }
+
+  async type(ref, text, signal) {
+    const control = this.control(ref);
+    if (!TYPED_INTO.has(control.role) || control.options) {
+      throw new Error(
+        control.options
+          ? `[${ref}] is a drop-down; choose one of its options with "select"`
+          : `[${ref}] is a ${control.role}, not a field to type in`
+      );
+    }
+    if (control.masked) {
+      throw new Error('The browser tab does not type into password fields');
+    }
+    await this.act(() => typeInto(this.session, control.node, text), signal);
+    this.typed.set(control.name || `[${ref}]`, text);
+  }
+
+  /** Chooses the option labelled `option`, in any case, in drop-down `ref`. */
+  async choose(ref, option, signal) {
+    const control = this.control(ref);
+    if (!control.options) {
+      throw new Error(
+        `[${ref}] does not list its options; click it, then click the option`
+      );
+    }
+    const label = control.options.find(
+      (candidate) => candidate.toLowerCase() === option.trim().toLowerCase()
+    );
+    if (!label) {
+      throw new Error(
+        `"${option}" is not an option of [${ref}]; its options are ${control.options.map((o) => `"${o}"`).join(', ')}`
+      );
+    }
+    await this.act(
+      () => chooseOption(this.session, control.node, label),
+      signal
+    );
+    const { nodes } = await this.session.send('Accessibility.getFullAXTree');
+    const chosen = nodes.find((n) => n.backendDOMNodeId === control.node);
+    if (chosen?.value?.value !== label) {
+      throw new Error(
+        `"${label}" could not be chosen in [${ref}]; click it, then click the option`
+      );
+    }
+    this.typed.set(control.name || `[${ref}]`, label);
+  }
+
+  /** What was typed and chosen on the page the tab shows, field by field. */
+  typedOnPage() {
+    return [...this.typed];
+  }
+
+  // Runs one action on the page, then waits as `open` does if it led to
+  // another page. Numbers of the old outline no longer hold either way.
+  async act(action, signal) {
+    this.blocked = null;
+    let navigated = false;
+    let markLoaded;
+    const loaded = new Promise((resolve) => {
+      markLoaded = resolve;
+    });
+    const stopWatching = this.session.on((method, params) => {
+      if (
+        method === 'Page.frameStartedLoading' &&
+        params.frameId === this.mainFrameId
+      ) {
+        navigated = true;
+      } else if (method === 'Page.loadEventFired') {
+        markLoaded();
+      }
+    });
+    try {
+      await action();
+      await sleep(BROWSER_SETTLE_MS, signal);
+      if (navigated) {
+        await withDeadline(
+          loaded,
+          BROWSER_LOAD_TIMEOUT_MS,
+          signal,
+          'slow'
+        ).catch((error) => {
+          // A page slow to load is read as far as it got.
+          if (signal?.aborted) {
+            throw error;
+          }
+        });
+        await sleep(BROWSER_SETTLE_MS, signal);
+        this.typed = new Map();
+      }
+    } finally {
+      stopWatching();
+      this.refs = new Map();
+    }
     if (this.blocked) {
       throw new Error(this.blocked);
     }
@@ -217,7 +343,8 @@ export class BrowserTab {
       this.session.send('Accessibility.getFullAXTree'),
       chrome.tabs.get(this.tabId),
     ]);
-    const { text } = outlinePage(nodes, MAX_OUTLINE_ITEMS);
+    const { text, refs } = outlinePage(nodes, MAX_OUTLINE_ITEMS);
+    this.refs = refs;
     return { title: tab.title || '', url: tab.url || '', text };
   }
 

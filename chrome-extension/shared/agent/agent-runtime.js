@@ -86,6 +86,9 @@ export class AgentRuntime {
   async runSteps(workflow, inputs, options) {
     const {
       onEvent = () => {},
+      // Asks the user to allow an action, answering true or false. Without
+      // someone to ask, nothing that needs asking is done.
+      confirm = async () => false,
       signal,
       startedAt,
       fetchScope,
@@ -109,6 +112,7 @@ export class AgentRuntime {
       try {
         const output = await this.runStep(step, context, {
           onEvent,
+          confirm,
           signal,
           fetchScope,
         });
@@ -203,7 +207,7 @@ export class AgentRuntime {
     return result.result;
   }
 
-  async runAgentStep(step, context, { onEvent, signal, fetchScope }) {
+  async runAgentStep(step, context, { onEvent, confirm, signal, fetchScope }) {
     const tools = resolveTools(step.tools);
     // Its own tab for the step, detached when the step ends however it ends.
     const browser = tools.some(({ name }) => name === BROWSER_TOOL.name)
@@ -212,6 +216,7 @@ export class AgentRuntime {
     try {
       return await this.runAgentLoop(step, context, tools, {
         onEvent,
+        confirm,
         signal,
         fetchScope,
         browser,
@@ -225,7 +230,7 @@ export class AgentRuntime {
     step,
     context,
     tools,
-    { onEvent, signal, fetchScope, browser }
+    { onEvent, confirm, signal, fetchScope, browser }
   ) {
     const request = {
       tools: tools.map(({ name, description, parameters }) => ({
@@ -269,6 +274,7 @@ export class AgentRuntime {
         abortIfCancelled(signal);
         const output = await this.invokeTool(call, tools, {
           onEvent,
+          confirm,
           step,
           signal,
           fetchScope,
@@ -305,7 +311,7 @@ export class AgentRuntime {
   async invokeTool(
     call,
     tools,
-    { onEvent, step, signal, fetchScope, browser }
+    { onEvent, confirm, step, signal, fetchScope, browser }
   ) {
     const tool = tools.find((candidate) => candidate.name === call.name);
     onEvent({ type: 'tool-call', step, tool: call.name, args: call.args });
@@ -321,6 +327,7 @@ export class AgentRuntime {
         fetchScope,
         browser,
         signal,
+        confirm: (question) => confirm({ step, question }),
       });
       onEvent({ type: 'tool-result', step, tool: call.name, output });
       return output;

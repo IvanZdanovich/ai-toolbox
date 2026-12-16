@@ -90,6 +90,53 @@ export const runTimelineMethods = {
     element.querySelector('.run-step-body').append(details);
   },
 
+  /**
+   * Asks, in the step's row, whether the agent may go ahead with an action,
+   * such as a click that sends a form. Answers false if the run is stopped
+   * or its tab closed before the user answers.
+   */
+  confirmAction({ step, question }) {
+    const element = this.root
+      ? [...this.qa('.run-step')].find(
+          ({ dataset }) => dataset.stepId === String(step.id)
+        )
+      : null;
+    const signal = this.runController?.signal;
+    if (!element || signal?.aborted) {
+      return Promise.resolve(false);
+    }
+
+    const ask = document.createElement('div');
+    ask.className = 'run-step-ask';
+    ask.setAttribute('role', 'group');
+    ask.setAttribute('aria-label', 'The agent asks to go ahead');
+    ask.innerHTML = `
+      <p class="run-step-question" tabindex="-1">${sanitizeText(question)}</p>
+      <div class="run-step-ask-actions">
+        <button type="button" class="btn btn-small btn-primary" data-answer="allow">Allow</button>
+        <button type="button" class="btn btn-small btn-secondary" data-answer="deny">Don't allow</button>
+      </div>`;
+    element.querySelector('.run-step-body').append(ask);
+    this.updateRunStep(step.id, RUN_STATUS.RUNNING, 'waiting for you…');
+    ask.querySelector('.run-step-question').focus();
+
+    return new Promise((resolve) => {
+      const answer = (allowed) => {
+        signal?.removeEventListener('abort', stopped);
+        ask.remove();
+        resolve(allowed);
+      };
+      const stopped = () => answer(false);
+      signal?.addEventListener('abort', stopped, { once: true });
+      ask.addEventListener('click', (event) => {
+        const choice = event.target.closest('[data-answer]')?.dataset.answer;
+        if (choice) {
+          answer(choice === 'allow');
+        }
+      });
+    });
+  },
+
   handleRunEvent(event) {
     switch (event.type) {
       case 'step-start':

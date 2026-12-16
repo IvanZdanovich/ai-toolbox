@@ -11,22 +11,26 @@ import {
   uninstallChromeMock,
 } from '../support/chrome-api.mock.js';
 import { AGENT_TOOLS } from '../../../chrome-extension/shared/agent/agent-tools.js';
+import { FetchScope } from '../../../chrome-extension/shared/agent/url-policy.js';
 import { MAX_FETCH_BYTES } from '../../../chrome-extension/constraints/agent.constraints.js';
 import { pageTwiceMaxFetchBytes } from '../unit-examples/agent-tools.examples.js';
 
 describe('AgentTools: Given several tabs in the window', () => {
   let executeScript;
 
-  const read = () =>
-    AGENT_TOOLS.read_page.run({}, { fetchScope: { pageRead() {} } });
+  let fetchScope;
+  const read = () => AGENT_TOOLS.read_page.run({}, { fetchScope });
   const tabs = (list) =>
     vi.spyOn(chromeMock.tabs, 'query').mockResolvedValue(list);
 
   beforeEach(() => {
     installChromeMock();
+    fetchScope = new FetchScope([]);
     executeScript = vi
       .spyOn(chromeMock.scripting, 'executeScript')
-      .mockResolvedValue([{ result: { title: 't', url: 'u', text: 'x' } }]);
+      .mockResolvedValue([
+        { result: { title: 't', url: 'https://www.mine.test/p', text: 'x' } },
+      ]);
   });
 
   afterEach(() => {
@@ -35,6 +39,15 @@ describe('AgentTools: Given several tabs in the window', () => {
   });
 
   describe('AgentTools: When the current page is read', () => {
+    it('AgentTools: Then its site counts as one the user named, as the page they chose to run on', async () => {
+      tabs([{ id: 2, active: true }]);
+
+      await read();
+
+      expect(fetchScope.isNamedSite('https://mine.test/form')).toBe(true);
+      expect(fetchScope.isNamedSite('https://other.test/')).toBe(false);
+    });
+
     it('AgentTools: Then from the side panel it is the active tab', async () => {
       tabs([
         { id: 1, url: 'https://a.test' },
@@ -228,7 +241,7 @@ describe('AgentTools: Given websites the user has not allowed', () => {
       const executeScript = vi.spyOn(chromeMock.scripting, 'executeScript');
 
       await expect(
-        AGENT_TOOLS.read_page.run({}, { fetchScope: { pageRead() {} } })
+        AGENT_TOOLS.read_page.run({}, { fetchScope: new FetchScope([]) })
       ).rejects.toThrow('not allowed to open websites');
       expect(executeScript).not.toHaveBeenCalled();
     });

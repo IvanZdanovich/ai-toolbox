@@ -1347,6 +1347,27 @@ html {
 
 /* Run timeline */
 
+.run-step-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-xs);
+  padding: var(--spacing-sm);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--border-radius);
+}
+
+.run-step-question {
+  margin: 0;
+  white-space: pre-line;
+  color: var(--color-text-primary);
+}
+
+.run-step-ask-actions {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+
 .run-description {
   margin: 0 0 var(--spacing-md);
 }

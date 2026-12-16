@@ -16,7 +16,10 @@ import {
   BROWSER_LOAD_TIMEOUT_MS,
   BROWSER_SETTLE_MS,
 } from '../../../chrome-extension/constraints/agent.constraints.js';
-import { signInPage } from '../unit-examples/page-outline.examples.js';
+import {
+  contactForm,
+  signInPage,
+} from '../unit-examples/page-outline.examples.js';
 
 // The settle wait is checked by its call, not sat through.
 vi.mock('../../../chrome-extension/shared/helpers.js', async (original) => ({
@@ -445,6 +448,216 @@ describe('BrowserTab: Given a step that browses signed out', () => {
       );
       expect(createWindow).not.toHaveBeenCalled();
       expect(createTab).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('BrowserTab: Given a page whose controls the agent acts on', () => {
+  let tab;
+  let sendCommand;
+  let tree;
+  // What Chrome reports as the drop-down's value once a key is typed in it.
+  let chosen;
+
+  const pageEvent = (method, params) =>
+    chromeMock.debugger.onEvent._trigger({ tabId: TAB }, method, params);
+
+  beforeEach(async () => {
+    installChromeMock();
+    vi.spyOn(chromeMock.tabs, 'create').mockResolvedValue({ id: TAB });
+    tree = signInPage;
+    chosen = null;
+    sendCommand = vi
+      .spyOn(chromeMock.debugger, 'sendCommand')
+      .mockImplementation(async (target, method) => {
+        switch (method) {
+          case 'Page.getFrameTree':
+            return { frameTree: { frame: { id: MAIN } } };
+          case 'Page.navigate':
+            setTimeout(() => pageEvent('Page.loadEventFired'));
+            return { frameId: MAIN };
+          case 'Accessibility.getFullAXTree':
+            return {
+              nodes: tree.map((node) =>
+                chosen && node.backendDOMNodeId === 40
+                  ? { ...node, value: { type: 'string', value: chosen } }
+                  : node
+              ),
+            };
+          case 'DOM.getBoxModel':
+            return { model: { content: [10, 20, 30, 20, 30, 40, 10, 40] } };
+          default:
+            return {};
+        }
+      });
+    tab = new BrowserTab({ signedIn: true });
+    await tab.open('https://a.test/');
+  });
+
+  afterEach(async () => {
+    await tab.close();
+    vi.restoreAllMocks();
+    uninstallChromeMock();
+  });
+
+  // The commands sent since the page was read, as [method, params].
+  const actions = () =>
+    sendCommand.mock.calls
+      .map(([, method, params]) => [method, params])
+      .filter(([method]) => /^(DOM|Input)\./.test(method));
+
+  describe('BrowserTab: When a control is clicked', () => {
+    it('BrowserTab: Then it is scrolled to and clicked in its middle, as a mouse would', async () => {
+      await tab.outline();
+
+      await tab.click(4);
+
+      expect(actions()).toEqual([
+        ['DOM.scrollIntoViewIfNeeded', { backendNodeId: 70 }],
+        ['DOM.getBoxModel', { backendNodeId: 70 }],
+        ['Input.dispatchMouseEvent', { type: 'mouseMoved', x: 20, y: 30 }],
+        [
+          'Input.dispatchMouseEvent',
+          { type: 'mousePressed', x: 20, y: 30, button: 'left', clickCount: 1 },
+        ],
+        [
+          'Input.dispatchMouseEvent',
+          {
+            type: 'mouseReleased',
+            x: 20,
+            y: 30,
+            button: 'left',
+            clickCount: 1,
+          },
+        ],
+      ]);
+    });
+
+    it('BrowserTab: Then the old numbers no longer hold until the page is read again', async () => {
+      await tab.outline();
+      await tab.click(4);
+
+      expect(() => tab.control(4)).toThrow('read the page again');
+    });
+  });
+
+  describe('BrowserTab: When a click starts loading another page', () => {
+    it('BrowserTab: Then it waits for that page, and forgets what was typed on the last one', async () => {
+      await tab.outline();
+      await tab.type(2, 'ada@a.test');
+      await tab.outline();
+      sleep.mockClear();
+      sleep.mockImplementationOnce(async () => {
+        pageEvent('Page.frameStartedLoading', { frameId: MAIN });
+        setTimeout(() => pageEvent('Page.loadEventFired'));
+      });
+
+      await tab.click(4);
+
+      // Once after the click, and once more after the new page loaded.
+      expect(sleep).toHaveBeenCalledTimes(2);
+      expect(tab.typedOnPage()).toEqual([]);
+    });
+  });
+
+  describe('BrowserTab: When a field is typed into', () => {
+    it('BrowserTab: Then what it held is selected and replaced by the text', async () => {
+      await tab.outline();
+
+      await tab.type(2, 'grace@a.test');
+
+      expect(actions()).toEqual([
+        ['DOM.focus', { backendNodeId: 50 }],
+        [
+          'Input.dispatchKeyEvent',
+          {
+            type: 'rawKeyDown',
+            key: 'a',
+            code: 'KeyA',
+            windowsVirtualKeyCode: 65,
+            commands: ['selectAll'],
+          },
+        ],
+        [
+          'Input.dispatchKeyEvent',
+          { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65 },
+        ],
+        ['Input.insertText', { text: 'grace@a.test' }],
+      ]);
+      expect(tab.typedOnPage()).toEqual([['Email', 'grace@a.test']]);
+    });
+
+    it('BrowserTab: Then typing nothing empties it', async () => {
+      await tab.outline();
+
+      await tab.type(2, '');
+
+      expect(actions().at(-2)[1]).toMatchObject({
+        type: 'rawKeyDown',
+        key: 'Backspace',
+      });
+    });
+
+    it('BrowserTab: Then a password field is refused', async () => {
+      await tab.outline();
+
+      await expect(tab.type(3, 'hunter2')).rejects.toThrow('password fields');
+      expect(actions()).toEqual([]);
+    });
+
+    it('BrowserTab: Then a control that is not a field is refused', async () => {
+      await tab.outline();
+
+      await expect(tab.type(4, 'x')).rejects.toThrow(
+        '[4] is a button, not a field to type in'
+      );
+    });
+  });
+
+  describe('BrowserTab: When an option of a drop-down is chosen', () => {
+    beforeEach(async () => {
+      tree = contactForm;
+      await tab.outline();
+    });
+
+    it('BrowserTab: Then its label is typed into the drop-down, as a person picks by keyboard', async () => {
+      chosen = 'Greece';
+
+      await tab.choose(2, 'greece');
+
+      expect(actions()).toEqual([
+        ['DOM.focus', { backendNodeId: 40 }],
+        ...[...'Greece'].map((text) => [
+          'Input.dispatchKeyEvent',
+          { type: 'char', text },
+        ]),
+      ]);
+      expect(tab.typedOnPage()).toEqual([['Country', 'Greece']]);
+    });
+
+    it('BrowserTab: Then an option it does not have is refused, and its options are named', async () => {
+      await expect(tab.choose(2, 'France')).rejects.toThrow(
+        '"France" is not an option of [2]; its options are "Austria", "Germany", "Greece"'
+      );
+      expect(actions()).toEqual([]);
+    });
+
+    it('BrowserTab: Then it fails if the drop-down did not take the option', async () => {
+      await expect(tab.choose(2, 'Germany')).rejects.toThrow(
+        '"Germany" could not be chosen in [2]'
+      );
+    });
+
+    it('BrowserTab: Then typing into it is refused in favour of choosing', async () => {
+      await expect(tab.type(2, 'Germany')).rejects.toThrow(
+        'is a drop-down; choose one of its options with "select"'
+      );
+    });
+
+    it('BrowserTab: Then a control without listed options is refused', async () => {
+      await expect(tab.choose(1, 'x')).rejects.toThrow(
+        'does not list its options'
+      );
     });
   });
 });

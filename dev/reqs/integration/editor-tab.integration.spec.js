@@ -500,6 +500,61 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       return { workflow, tab };
     }
 
+    describe('EditorTab: When the agent asks to go ahead with an action', () => {
+      async function asking() {
+        const { workflow, tab } = await openWorkflowRun([promptStep()]);
+        tab.resetRunUi(workflow);
+        tab.runController = new AbortController();
+        const answer = tab.confirmAction({
+          step: workflow.steps[0],
+          question:
+            'Click “Send” on a.test?\nIt may send what was entered:\nName: Ada',
+        });
+        return { tab, answer };
+      }
+      const button = (tab, label) =>
+        [...tab.qa('.run-step-ask button')].find(
+          (candidate) => candidate.textContent === label
+        );
+
+      it('EditorTab: Then the question shows in the step’s row, read first, with Allow and Don’t allow', async () => {
+        const { tab } = await asking();
+
+        const question = tab.q('.run-step .run-step-question');
+        expect(question.textContent).toBe(
+          'Click “Send” on a.test?\nIt may send what was entered:\nName: Ada'
+        );
+        expect(document.activeElement).toBe(question);
+        expect(button(tab, 'Allow')).toBeTruthy();
+        expect(button(tab, "Don't allow")).toBeTruthy();
+        expect(tab.q('.run-step-detail').textContent).toBe('waiting for you…');
+      });
+
+      it.each([
+        ['Allow', true],
+        ["Don't allow", false],
+      ])(
+        'EditorTab: Then %s answers it and takes the question away',
+        async (label, allowed) => {
+          const { tab, answer } = await asking();
+
+          button(tab, label).click();
+
+          await expect(answer).resolves.toBe(allowed);
+          expect(tab.q('.run-step-ask')).toBeNull();
+        }
+      );
+
+      it('EditorTab: Then stopping the run answers no', async () => {
+        const { tab, answer } = await asking();
+
+        tab.runController.abort();
+
+        await expect(answer).resolves.toBe(false);
+        expect(tab.q('.run-step-ask')).toBeNull();
+      });
+    });
+
     it('EditorTab: Then it offers one field per input its steps reference', async () => {
       const { tab } = await openWorkflowRun([
         promptStep(),

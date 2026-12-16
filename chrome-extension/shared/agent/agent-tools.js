@@ -161,6 +161,9 @@ export const AGENT_TOOLS = {
         args.max_chars
       );
       context.fetchScope.pageRead(output);
+      // The page the user has open is theirs to choose, as an address they
+      // wrote would be: the browser tab may go there, and type there.
+      context.fetchScope.nameSite(page.url);
       return output;
     },
   },

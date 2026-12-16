@@ -8,6 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { outlinePage } from '../../../chrome-extension/shared/browser/page-outline.js';
 import {
+  contactForm,
   deepPage,
   labelledField,
   pageOfButtons,
@@ -26,13 +27,25 @@ describe('PageOutline: Given a sign-in page', () => {
     it('PageOutline: Then each number points at its control on the page', () => {
       const { refs } = outlinePage(signInPage, 100);
 
-      expect([...refs.entries()]).toEqual([
+      expect([...refs.entries()].map(([n, ref]) => [n, ref.node])).toEqual([
         [1, 40],
         [2, 50],
         [3, 60],
         [4, 70],
         [5, 90],
       ]);
+    });
+
+    it('PageOutline: Then each number knows its role, name, link and whether it hides its value', () => {
+      const { refs } = outlinePage(signInPage, 100);
+
+      expect(refs.get(1)).toMatchObject({
+        role: 'link',
+        name: 'Forgot password?',
+        url: 'https://a.test/reset',
+      });
+      expect(refs.get(3)).toMatchObject({ role: 'textbox', masked: true });
+      expect(refs.get(2).masked).toBe(false);
     });
 
     it('PageOutline: Then a password field never shows its value', () => {
@@ -78,6 +91,29 @@ describe('PageOutline: Given an empty tree', () => {
   describe('PageOutline: When an empty tree is outlined', () => {
     it('PageOutline: Then the outline is empty', () => {
       expect(outlinePage([], 10)).toEqual({ text: '', refs: new Map() });
+    });
+  });
+});
+
+describe('PageOutline: Given a contact form with a drop-down', () => {
+  describe('PageOutline: When the form is outlined', () => {
+    it('PageOutline: Then the drop-down lists its options on its own line, and they are not numbered', () => {
+      const { text, refs } = outlinePage(contactForm, 100);
+
+      expect(text.split('\n')).toEqual([
+        '[1] textbox "Name"',
+        '[2] combobox "Country" value="Austria" options: "Austria", "Germany", "Greece"',
+        '[3] button "Send message"',
+        '[4] link "Help" → https://a.test/help',
+      ]);
+      expect(refs.get(2).options).toEqual(['Austria', 'Germany', 'Greece']);
+    });
+
+    it('PageOutline: Then controls inside the form know it, and those outside do not', () => {
+      const { refs } = outlinePage(contactForm, 100);
+
+      expect(refs.get(3).inForm).toBe(true);
+      expect(refs.get(4).inForm).toBe(false);
     });
   });
 });

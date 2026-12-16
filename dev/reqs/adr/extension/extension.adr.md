@@ -207,16 +207,22 @@
   workflow is stopped before it runs, saying where to turn it on, rather than falling back to the user's profile. `debugger` is an optional permission, asked for in the same prompt as site access. One module, `shared/browser/cdp-session.js`, touches
   `chrome.debugger` and sends only `BROWSER_COMMANDS`. The page is read as an outline from the accessibility tree, with numbered controls for later actions, quoted between tags the page cannot close. Every page load in the tab, redirects, scripts and
   frames included, is paused through the Fetch domain: a load to a private address fails, and so does an answer that would be saved as a download. A page that drives the tab holds a port to the service worker; if the page goes away without letting
-  go, as when the side panel is closed mid-step, the worker closes the tab, since Chrome keeps it attached and only the context that attached may detach. Phase 1 opens and reads; actions and a confirmation before consequential ones come next.
-  Rejected: injecting scripts with `chrome.scripting`, whose synthetic clicks and typing many sites ignore; acting in the user's active tab, where a page could steer the agent into the user's open work; a signed-in tab following links to any site,
-  which lets one page lead the agent into the user's mail or bank; falling back to a signed-in tab when incognito is not allowed, which would hand sign-ins to a step that was set up without them; `Page.setDownloadBehavior`, a browser-level command
-  extensions may not send.
+  go, as when the side panel is closed mid-step, the worker closes the tab, since Chrome keeps it attached and only the context that attached may detach. It acts on the outline's numbered controls with Chrome's own input events
+  (`shared/browser/page-input.js`): `click` presses the mouse in a control's middle, `type` selects a field's text and inserts the new text, and `select` types an option's label into a focused native drop-down, as a person picks by keyboard, then
+  checks it took. No script runs in the page, so sites take the input as real and the page cannot tell it from a person. What is typed reaches a page's scripts at once, sent or not, so `type` and `select` work only on sites the user named, the page
+  they ran the workflow on (`read_page` names its site) included; password fields are refused. A click asks first, through the run's `confirm`, when the control is a button inside a form or is named for an action in `BROWSER_ASK_BEFORE`; the question
+  names the control and site and lists what was typed on the page. The side panel shows it in the step's row with Allow and Don't allow; a run with no one to ask, or one stopped, answers no, and the model is told not to try again. A link is clicked
+  only where `open` would go. Rejected: injecting scripts with `chrome.scripting`, or `Runtime.callFunctionOn` to set values, whose synthetic events many sites ignore and which would put script in the page; filling fields in the user's own tab;
+  asking before every action, which buries the one question that matters; acting in the user's active tab, where a page could steer the agent into the user's open work; a signed-in tab following links to any site, which lets one page lead the agent
+  into the user's mail or bank; falling back to a signed-in tab when incognito is not allowed, which would hand sign-ins to a step that was set up without them; `Page.setDownloadBehavior`, a browser-level command extensions may not send.
 - **consequences:** pages built by script can be read signed out, and pages behind a sign-in when the user chooses. Browsing signed out needs a setting the user has to find; the run says where. Incognito windows share cookies while any is open, so
-  the agent's shares them with any the user has open, until its own closes with the step. A signed-in workflow that should browse across sites must name each one. A page cannot reach the user's network or save a file through the tab. Chrome shows its
-  "is debugging this browser" bar while a step runs, and Cancel on it stops the tool. The `debugger` permission brings a stricter Web Store review.
-- **constraints:** `BROWSER_COMMANDS`, `BROWSER_LOAD_TIMEOUT_MS`, `BROWSER_SETTLE_MS`, `MAX_OUTLINE_ITEMS` (`chrome-extension/constraints/agent.constraints.js`); `DEBUGGER_OWNER`, `DEBUGGER_SCOPE` (`dev/constraints/debugger.constraints.js`)
+  the agent's shares them with any the user has open, until its own closes with the step. A signed-in workflow that should browse across sites must name each one. A page cannot reach the user's network or save a file through the tab. Forms are filled
+  and sent with the user's say on the send; a form on a site the user did not name cannot be filled. Two starters use the tool, signed in: Check This Page for Problems and Fill a Form From Notes. Chrome shows its "is debugging this browser" bar while
+  a step runs, and Cancel on it stops the tool. The `debugger` permission brings a stricter Web Store review.
+- **constraints:** `BROWSER_COMMANDS`, `BROWSER_ASK_BEFORE`, `MAX_TYPED_CHARS`, `BROWSER_LOAD_TIMEOUT_MS`, `BROWSER_SETTLE_MS`, `MAX_OUTLINE_ITEMS` (`chrome-extension/constraints/agent.constraints.js`); `DEBUGGER_OWNER`, `DEBUGGER_SCOPE`
+  (`dev/constraints/debugger.constraints.js`)
 - **rules:** adds `dev/reqs/rules/debugger.boundary.js`
 - **spec_changes:** functional · architecture
-- **specs_affected:** unit (`cdp-session.spec.js`, `page-outline.spec.js`, `browser-tab.spec.js`, `browser-tool.spec.js`, `url-policy.spec.js`, `site-access.spec.js`, `workflow-schema.spec.js`, `agent-runtime.spec.js`) · integration
-  (`editor-tab.integration.spec.js`)
+- **specs_affected:** unit (`cdp-session.spec.js`, `page-outline.spec.js`, `browser-tab.spec.js`, `browser-tool.spec.js`, `url-policy.spec.js`, `site-access.spec.js`, `workflow-schema.spec.js`, `agent-runtime.spec.js`, `agent-tools.spec.js`,
+  `default-library.spec.js`) · integration (`editor-tab.integration.spec.js`)
 - **links:** extension.adr-9

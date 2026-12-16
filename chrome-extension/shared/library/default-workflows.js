@@ -1,5 +1,6 @@
 import { WORKFLOW_STEP_TYPES } from '../constants.js';
 import { PAGE_WORKFLOWS } from './default-page-workflows.js';
+import { BROWSER_WORKFLOWS } from './default-browser-workflows.js';
 
 // The workflows a fresh install starts with. Plain data: ids, dates and the
 // optional step fields are added when workflow-manager.js seeds them.
@@ -261,4 +262,5 @@ Output only the finished SKILL.md, ready to save as .claude/skills/<name>/SKILL.
     ],
   },
   ...PAGE_WORKFLOWS,
+  ...BROWSER_WORKFLOWS,
 ];

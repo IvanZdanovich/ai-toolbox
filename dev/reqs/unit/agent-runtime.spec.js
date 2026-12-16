@@ -323,6 +323,40 @@ describe('AgentRuntime: Given the agent runtime over a doubled AI service', () =
       expect(close).toHaveBeenCalledTimes(1);
     });
 
+    it('AgentRuntime: Then a question the tool asks reaches the run’s confirm, with its step', async () => {
+      vi.spyOn(AGENT_TOOLS.browser, 'run').mockImplementation(
+        async (args, context) => String(await context.confirm('Click “Send”?'))
+      );
+      aiService.chat
+        .mockResolvedValueOnce(callBrowser)
+        .mockResolvedValueOnce({ content: 'done', toolCalls: [] });
+      const confirm = vi.fn().mockResolvedValue(true);
+
+      await runtime.runWorkflow(workflow([browsingStep]), {}, { confirm });
+
+      expect(confirm).toHaveBeenCalledWith({
+        step: browsingStep,
+        question: 'Click “Send”?',
+      });
+    });
+
+    it('AgentRuntime: Then a run with no one to ask answers every question no', async () => {
+      const answers = [];
+      vi.spyOn(AGENT_TOOLS.browser, 'run').mockImplementation(
+        async (args, context) => {
+          answers.push(await context.confirm('Click “Send”?'));
+          return 'outline';
+        }
+      );
+      aiService.chat
+        .mockResolvedValueOnce(callBrowser)
+        .mockResolvedValueOnce({ content: 'done', toolCalls: [] });
+
+      await runtime.runWorkflow(workflow([browsingStep]));
+
+      expect(answers).toEqual([false]);
+    });
+
     it('AgentRuntime: Then a step without the tool opens no tab', async () => {
       aiService.chat.mockResolvedValue({ content: 'done', toolCalls: [] });
 

@@ -123,3 +123,45 @@ export const labelledField = [
     backendDOMNodeId: 30,
   }),
 ];
+
+/** A contact form: a field, a native drop-down, and a send button, inside a
+ * form, with a link outside it. */
+export const contactForm = [
+  node(1, 'RootWebArea', { name: named('Contact'), childIds: ['2', '9'] }),
+  node(2, 'form', { parentId: '1', childIds: ['3', '4', '8'] }),
+  node(3, 'textbox', {
+    parentId: '2',
+    name: named('Name'),
+    backendDOMNodeId: 30,
+  }),
+  node(4, 'combobox', {
+    parentId: '2',
+    name: named('Country'),
+    value: { type: 'string', value: 'Austria' },
+    backendDOMNodeId: 40,
+    childIds: ['5'],
+  }),
+  node(5, 'MenuListPopup', { parentId: '4', childIds: ['11'] }),
+  // Chrome wraps the options in an ignored node, as it does here.
+  node(11, 'none', {
+    parentId: '5',
+    ignored: true,
+    childIds: ['6', '7', '10'],
+  }),
+  node(6, 'option', { parentId: '11', name: named('Austria') }),
+  node(7, 'option', { parentId: '11', name: named('Germany') }),
+  node(10, 'option', { parentId: '11', name: named('Greece') }),
+  node(8, 'button', {
+    parentId: '2',
+    name: named('Send message'),
+    backendDOMNodeId: 80,
+  }),
+  node(9, 'link', {
+    parentId: '1',
+    name: named('Help'),
+    backendDOMNodeId: 90,
+    properties: [
+      { name: 'url', value: { type: 'string', value: 'https://a.test/help' } },
+    ],
+  }),
+];

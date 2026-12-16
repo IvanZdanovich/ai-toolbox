@@ -161,7 +161,9 @@ describe('DefaultLibrary: Given the starter workflows a fresh install seeds', ()
     it.each(stepCases)(
       'DefaultLibrary: Then step "%s" is named with a verb first, so the run log reads as actions',
       (_name, step) => {
-        expect(step.name).toMatch(/^(Gather|Write|Read|List|Rewrite) /);
+        expect(step.name).toMatch(
+          /^(Gather|Write|Read|List|Rewrite|Check|Fill) /
+        );
       }
     );
   });

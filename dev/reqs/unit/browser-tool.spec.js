@@ -15,7 +15,10 @@ import {
   BROWSER_TOOL,
   quotePage,
 } from '../../../chrome-extension/shared/agent/browser-tool.js';
-import { MAX_TOOL_OUTPUT_CHARS } from '../../../chrome-extension/constraints/agent.constraints.js';
+import {
+  MAX_TOOL_OUTPUT_CHARS,
+  MAX_TYPED_CHARS,
+} from '../../../chrome-extension/constraints/agent.constraints.js';
 import { FetchScope } from '../../../chrome-extension/shared/agent/url-policy.js';
 
 describe('BrowserTool: Given a step that browses signed in', () => {
@@ -173,8 +176,11 @@ describe('BrowserTool: Given a step that browses signed in', () => {
 
   describe('BrowserTool: When an unknown action is asked for', () => {
     it('BrowserTool: Then the model is told which actions exist', async () => {
-      await expect(run({ action: 'click' })).rejects.toThrow(
-        'use "open" or "read"'
+      await expect(run({ action: 'scroll' })).rejects.toThrow(
+        'use "open", "read", "click", "type", "select"'
+      );
+      await expect(run({ action: 'toString' })).rejects.toThrow(
+        'Unknown action'
       );
     });
   });
@@ -216,6 +222,158 @@ describe('BrowserTool: Given a step without a browser tab', () => {
       await expect(
         BROWSER_TOOL.run({ action: 'read' }, { fetchScope: new FetchScope([]) })
       ).rejects.toThrow('No browser tab');
+    });
+  });
+});
+
+describe('BrowserTool: Given a form open on a site the user named', () => {
+  let browser;
+  let fetchScope;
+  let confirm;
+  let controls;
+
+  const run = (args) =>
+    BROWSER_TOOL.run(args, { browser, fetchScope, confirm });
+
+  beforeEach(() => {
+    installChromeMock();
+    controls = {
+      1: { role: 'textbox', name: 'Name', inForm: true },
+      2: { role: 'button', name: 'Add file', inForm: false },
+      3: { role: 'button', name: 'Next', inForm: true },
+      4: { role: 'link', name: 'Delete my account', url: 'https://a.test/x' },
+      5: { role: 'link', name: 'Elsewhere', url: 'https://c.test/' },
+      6: { role: 'combobox', name: 'Country', options: ['Austria'] },
+    };
+    browser = {
+      signedIn: true,
+      currentUrl: vi.fn().mockResolvedValue('https://forms.a.test/new'),
+      control: vi.fn((ref) => {
+        if (!controls[ref]) {
+          throw new Error(`There is no [${ref}]`);
+        }
+        return controls[ref];
+      }),
+      click: vi.fn().mockResolvedValue(undefined),
+      type: vi.fn().mockResolvedValue(undefined),
+      choose: vi.fn().mockResolvedValue(undefined),
+      typedOnPage: vi.fn().mockReturnValue([['Name', 'Ada']]),
+      outline: vi.fn().mockResolvedValue({
+        title: 'New ticket',
+        url: 'https://forms.a.test/new',
+        text: '[1] textbox "Name"',
+      }),
+    };
+    fetchScope = new FetchScope(['File it at https://a.test/']);
+    confirm = vi.fn().mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    uninstallChromeMock();
+  });
+
+  describe('BrowserTool: When a field is typed into', () => {
+    it('BrowserTool: Then the text goes in and the new outline comes back', async () => {
+      const output = await run({ action: 'type', ref: 1, text: 'Ada' });
+
+      expect(browser.type).toHaveBeenCalledWith(1, 'Ada', undefined);
+      expect(output).toContain('[1] textbox "Name"');
+    });
+
+    it('BrowserTool: Then more than MAX_TYPED_CHARS is refused', async () => {
+      await expect(
+        run({ action: 'type', ref: 1, text: 'x'.repeat(MAX_TYPED_CHARS + 1) })
+      ).rejects.toThrow(`at most ${MAX_TYPED_CHARS}`);
+      expect(browser.type).not.toHaveBeenCalled();
+    });
+
+    it('BrowserTool: Then a number the outline does not have is refused', async () => {
+      await expect(run({ action: 'type', ref: 99, text: 'x' })).rejects.toThrow(
+        'There is no [99]'
+      );
+    });
+  });
+
+  describe('BrowserTool: When the tab is on a site the user did not name', () => {
+    it.each([
+      ['typed into', { action: 'type', ref: 1, text: 'my notes' }],
+      ['chosen in', { action: 'select', ref: 6, option: 'Austria' }],
+    ])(
+      'BrowserTool: Then nothing is %s, as the page would read it at once',
+      async (_, args) => {
+        browser.currentUrl.mockResolvedValue('https://c.test/form');
+
+        await expect(run(args)).rejects.toThrow(
+          'c.test is neither; tell the user to add its address'
+        );
+        expect(browser.type).not.toHaveBeenCalled();
+        expect(browser.choose).not.toHaveBeenCalled();
+      }
+    );
+  });
+
+  describe('BrowserTool: When an option is chosen', () => {
+    it('BrowserTool: Then the drop-down is set to it', async () => {
+      await run({ action: 'select', ref: 6, option: 'Austria' });
+
+      expect(browser.choose).toHaveBeenCalledWith(6, 'Austria', undefined);
+    });
+  });
+
+  describe('BrowserTool: When a control that sends nothing is clicked', () => {
+    it('BrowserTool: Then it is clicked without asking', async () => {
+      await run({ action: 'click', ref: 2 });
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(browser.click).toHaveBeenCalledWith(2, undefined);
+    });
+  });
+
+  describe('BrowserTool: When a click may send the form or act for the user', () => {
+    it.each([
+      ['a button inside the form', 3],
+      ['a control named for what it does', 4],
+    ])('BrowserTool: Then the user is asked first, for %s', async (_, ref) => {
+      await run({ action: 'click', ref });
+
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(browser.click).toHaveBeenCalledWith(ref, undefined);
+    });
+
+    it('BrowserTool: Then the question names the control, the site and what was entered', async () => {
+      await run({ action: 'click', ref: 3 });
+
+      expect(confirm.mock.calls[0][0]).toBe(
+        'Click “Next” on forms.a.test?\nIt may send what was entered:\nName: Ada'
+      );
+    });
+
+    it('BrowserTool: Then nothing is clicked if the user does not allow it, and the model is told to stop trying', async () => {
+      confirm.mockResolvedValue(false);
+
+      await expect(run({ action: 'click', ref: 3 })).rejects.toThrow(
+        'The user did not allow clicking "Next". Do not try it again'
+      );
+      expect(browser.click).not.toHaveBeenCalled();
+    });
+
+    it('BrowserTool: Then nothing is clicked when there is no one to ask', async () => {
+      await expect(
+        BROWSER_TOOL.run({ action: 'click', ref: 3 }, { browser, fetchScope })
+      ).rejects.toThrow('did not allow');
+      expect(browser.click).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('BrowserTool: When a link leads off the sites a signed-in tab may go to', () => {
+    it('BrowserTool: Then it is not clicked, as opening it would not be', async () => {
+      fetchScope.pageRead('[5] link "Elsewhere" → https://c.test/');
+
+      await expect(run({ action: 'click', ref: 5 })).rejects.toThrow(
+        'c.test is neither'
+      );
+      expect(browser.click).not.toHaveBeenCalled();
     });
   });
 });

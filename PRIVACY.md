@@ -25,9 +25,11 @@ Data leaves only when you run something, and only to the place you chose:
   Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, or an endpoint you enter yourself. What happens to it there is governed by that provider's own privacy policy and terms.
 - **Local models.** Ollama, llama.cpp, LM Studio and Chrome's built-in model run on your computer; nothing is sent over the internet.
 - **Web pages an agent fetches.** An agent step given the "Fetch a URL" tool requests the addresses it decides to read. Chrome asks you before the extension may reach a new site.
-- **Web pages an agent opens in a browser tab.** An agent step given the "Use a browser tab" tool opens public pages in a tab of its own. By default that tab is in an incognito window, without your sign-ins or cookies, and the window is closed when
-  the step ends. If you tick "Browse signed in" on a step, it uses a background tab of your browser profile instead, so a site you are signed in to sees you as signed in; for that reason it then goes only to sites whose addresses your workflow or its
-  inputs give. Either way it never saves downloads and cannot reach your local network. The extension reads the page's outline and sends it to your AI provider, as above; it does not read your cookies or passwords.
+- **Web pages an agent opens in a browser tab.** An agent step given the "Use a browser tab" tool opens public pages in a tab of its own, and can fill in forms there. By default that tab is in an incognito window, without your sign-ins or cookies,
+  and the window is closed when the step ends. If you tick "Browse signed in" on a step, it uses a background tab of your browser profile instead, so a site you are signed in to sees you as signed in; for that reason it then goes only to sites whose
+  addresses your workflow or its inputs give. Either way it types only on sites you named or the page you ran the workflow on, asks you before any click that may send a form, buy, delete or the like, never saves downloads, and cannot reach your local
+  network. What it types comes from your workflow, its inputs and earlier steps, and goes to that site. The extension reads the page's outline and sends it to your AI provider, as above; it does not read your cookies or passwords, and does not type
+  into password fields.
 
 With no provider set up, a demo provider answers with placeholder text, and nothing leaves your device.
 

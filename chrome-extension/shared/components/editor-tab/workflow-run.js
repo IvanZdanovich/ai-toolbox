@@ -293,6 +293,13 @@ export const workflowRunMethods = {
         signal: controller.signal,
         resume,
         onEvent: (event) => this.handleRunEvent(event),
+        confirm: (request) => {
+          Toast.show(
+            `“${workflow.name}” is waiting for you to allow a step`,
+            'warning'
+          );
+          return this.confirmAction(request);
+        },
       });
 
       const entry = await this.recordRun(

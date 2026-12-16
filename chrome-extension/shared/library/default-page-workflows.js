@@ -4,6 +4,7 @@ import { WORKFLOW_STEP_TYPES } from '../constants.js';
 // the user names: the reading half of default-workflows.js, in the same shape.
 // Each reads first with an agent step, then writes with a plain prompt, so the
 // write-up rests only on what was read.
+
 export const PAGE_WORKFLOWS = [
   {
     name: 'Summarize This Page',

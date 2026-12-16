@@ -28,7 +28,21 @@ export const BROWSER_COMMANDS = [
   'Fetch.continueRequest',
   'Fetch.failRequest',
   'Accessibility.getFullAXTree',
+  'DOM.focus',
+  'DOM.scrollIntoViewIfNeeded',
+  'DOM.getBoxModel',
+  'Input.dispatchMouseEvent',
+  'Input.dispatchKeyEvent',
+  'Input.insertText',
 ];
+
+// Clicks the browser tool asks the user about first: a control with one of
+// these words in its name, or any button inside a form, which may send it.
+export const BROWSER_ASK_BEFORE =
+  /\b(submit|send|post|publish|buy|order|pay|purchase|check ?out|confirm|delete|remove|cancel|unsubscribe|sign ?up|register|book|reserve|transfer|donate|subscribe|apply|save|share|invite|accept|approve|merge|deploy)\b/i;
+
+// The most the browser tool types into one field at a time.
+export const MAX_TYPED_CHARS = 10 * 1000;
 
 // How long the browser tool waits for a page to finish loading before it reads
 // what has loaded so far.

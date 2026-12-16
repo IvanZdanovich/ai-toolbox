@@ -138,6 +138,21 @@ export class FetchScope {
     return !this.hasReadPage || this.shown.has(overHttps(url));
   }
 
+  /** Names the site of `url` as the user's choice, as for the page the user
+   * had open when they ran the workflow. */
+  nameSite(url) {
+    const site = siteOf(url);
+    if (site) {
+      this.namedSites.add(site);
+    }
+  }
+
+  /** Whether `url` is on a site the user named, or within one. */
+  isNamedSite(url) {
+    const site = siteOf(url);
+    return [...this.namedSites].some((named) => sameSite(named, site));
+  }
+
   /**
    * Whether the browser tab may go to `url` from `currentUrl`. The tab
    * carries the user's sign-ins, so a page it reads must not lead it to
