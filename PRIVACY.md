@@ -25,6 +25,9 @@ Data leaves only when you run something, and only to the place you chose:
   Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, or an endpoint you enter yourself. What happens to it there is governed by that provider's own privacy policy and terms.
 - **Local models.** Ollama, llama.cpp, LM Studio and Chrome's built-in model run on your computer; nothing is sent over the internet.
 - **Web pages an agent fetches.** An agent step given the "Fetch a URL" tool requests the addresses it decides to read. Chrome asks you before the extension may reach a new site.
+- **Web pages an agent opens in a browser tab.** An agent step given the "Use a browser tab" tool opens public pages in a tab of its own. By default that tab is in an incognito window, without your sign-ins or cookies, and the window is closed when
+  the step ends. If you tick "Browse signed in" on a step, it uses a background tab of your browser profile instead, so a site you are signed in to sees you as signed in; for that reason it then goes only to sites whose addresses your workflow or its
+  inputs give. Either way it never saves downloads and cannot reach your local network. The extension reads the page's outline and sends it to your AI provider, as above; it does not read your cookies or passwords.
 
 With no provider set up, a demo provider answers with placeholder text, and nothing leaves your device.
 
@@ -41,6 +44,8 @@ With no provider set up, a demo provider answers with placeholder text, and noth
 - `notifications`: say the extension is ready after install, and show a right-click or shortcut run's result when it cannot be shown on the page
 - Host access to the AI providers listed above and `localhost`: send your requests to them
 - Optional access to other sites: asked for, site by site, only when an agent step fetches a page there
+- Optional `debugger`: asked for when you first run a workflow that uses a browser tab, to open and read pages in a tab the agent opens itself. It is never used on your own tabs, and Chrome shows a bar while it is in use. Browsing signed out also
+  needs "Allow in Incognito", which only you can turn on, at `chrome://extensions`
 
 ## Your control
 

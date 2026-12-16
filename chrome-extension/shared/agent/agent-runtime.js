@@ -4,6 +4,8 @@ import { replaceVariables } from '../helpers.js';
 import { LIMITS, RUN_STATUS, WORKFLOW_STEP_TYPES } from '../constants.js';
 import { resolveTools } from './agent-tools.js';
 import { FetchScope } from './url-policy.js';
+import { BROWSER_TOOL } from './browser-tool.js';
+import { BrowserTab } from '../browser/browser-tab.js';
 
 /**
  * Executes workflows step by step against a shared context.
@@ -58,7 +60,7 @@ export class AgentRuntime {
     [
       ...workflow.steps.map((step) => step.prompt),
       ...Object.values(inputs),
-    ].forEach((text) => fetchScope.show(text));
+    ].forEach((text) => fetchScope.name(text));
     const stepResults = [...(resume?.steps ?? [])];
 
     try {
@@ -203,6 +205,28 @@ export class AgentRuntime {
 
   async runAgentStep(step, context, { onEvent, signal, fetchScope }) {
     const tools = resolveTools(step.tools);
+    // Its own tab for the step, detached when the step ends however it ends.
+    const browser = tools.some(({ name }) => name === BROWSER_TOOL.name)
+      ? new BrowserTab({ signedIn: step.browserSignedIn === true })
+      : null;
+    try {
+      return await this.runAgentLoop(step, context, tools, {
+        onEvent,
+        signal,
+        fetchScope,
+        browser,
+      });
+    } finally {
+      await browser?.close();
+    }
+  }
+
+  async runAgentLoop(
+    step,
+    context,
+    tools,
+    { onEvent, signal, fetchScope, browser }
+  ) {
     const request = {
       tools: tools.map(({ name, description, parameters }) => ({
         name,
@@ -248,6 +272,7 @@ export class AgentRuntime {
           step,
           signal,
           fetchScope,
+          browser,
         });
         messages.push({
           role: 'tool',
@@ -277,7 +302,11 @@ export class AgentRuntime {
     return final.content || '';
   }
 
-  async invokeTool(call, tools, { onEvent, step, signal, fetchScope }) {
+  async invokeTool(
+    call,
+    tools,
+    { onEvent, step, signal, fetchScope, browser }
+  ) {
     const tool = tools.find((candidate) => candidate.name === call.name);
     onEvent({ type: 'tool-call', step, tool: call.name, args: call.args });
 
@@ -290,6 +319,7 @@ export class AgentRuntime {
         aiService: this.aiService,
         templateManager: this.templateManager,
         fetchScope,
+        browser,
         signal,
       });
       onEvent({ type: 'tool-result', step, tool: call.name, output });

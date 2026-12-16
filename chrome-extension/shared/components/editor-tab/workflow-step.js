@@ -160,6 +160,13 @@ function toolsHTML(step, id) {
     <div class="workflow-field" role="group" aria-labelledby="${id}-tools">
       <span class="input-mini-label" id="${id}-tools">Tools it may use</span>
       <div class="step-tools">${tools}</div>
+      <label class="step-tool-label step-browse-signed-in">
+        <input type="checkbox" class="step-signed-in"
+          aria-describedby="${id}-signed-in-help"
+          ${step.browserSignedIn === true ? 'checked' : ''} />
+        Browse signed in
+      </label>
+      <p class="form-help step-browse-signed-in" id="${id}-signed-in-help">Off: an incognito window without your sign-ins, which may go to any public site. On: your sign-ins, for pages behind them, but only on sites whose addresses this workflow or its inputs give.</p>
     </div>`;
 }
 

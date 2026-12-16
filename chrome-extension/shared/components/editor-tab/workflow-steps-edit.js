@@ -86,6 +86,10 @@ export const workflowStepsMethods = {
         if (element.querySelector('.step-tool')) {
           step.tools = Array.from(tools).map((tool) => tool.dataset.tool);
         }
+        const signedIn = element.querySelector('.step-signed-in');
+        if (signedIn) {
+          step.browserSignedIn = signedIn.checked;
+        }
       }
     );
   },

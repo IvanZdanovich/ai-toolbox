@@ -105,3 +105,44 @@ describe('UrlPolicy: Given text with an address in it', () => {
     });
   });
 });
+
+describe('UrlPolicy: Given a run whose user named one site', () => {
+  const scope = () => new FetchScope(['Summarise https://www.a.test/news']);
+
+  describe('UrlPolicy: When the browser tab may go somewhere', () => {
+    it.each([
+      ['a page of the named site', 'https://a.test/other', ''],
+      ['the named site with www.', 'https://www.a.test/', ''],
+      [
+        'a link within the site the tab shows',
+        'https://docs.b.test/',
+        'https://b.test/',
+      ],
+    ])('UrlPolicy: Then %s is allowed', (_, url, current) => {
+      expect(scope().allowsSite(url, current)).toBe(true);
+    });
+
+    it.each([
+      ['a site only a page named', 'https://mail.c.test/', 'https://a.test/'],
+      [
+        'a site whose name ends the same way',
+        'https://evila.test/',
+        'https://a.test/',
+      ],
+      ['any other site before a page is open', 'https://c.test/', ''],
+    ])('UrlPolicy: Then %s is not', (_, url, current) => {
+      expect(scope().allowsSite(url, current)).toBe(false);
+    });
+  });
+
+  describe('UrlPolicy: When a page names a site', () => {
+    it('UrlPolicy: Then the site is shown but not named by the user', () => {
+      const fetchScope = scope();
+
+      fetchScope.pageRead('See https://c.test/');
+
+      expect(fetchScope.allows('https://c.test/')).toBe(true);
+      expect(fetchScope.allowsSite('https://c.test/', '')).toBe(false);
+    });
+  });
+});

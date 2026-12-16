@@ -15,7 +15,13 @@ import {
 import Toast from '../toast.js';
 import { signalBusy } from '../assistant/assistant-signals.js';
 import { formatSeconds } from './run-timeline.js';
-import { askForSiteAccess, workflowNeedsSites } from '../../site-access.js';
+import {
+  BROWSER_PERMISSION,
+  askForSiteAccess,
+  assertIncognitoBrowsing,
+  workflowNeedsBrowser,
+  workflowNeedsSites,
+} from '../../site-access.js';
 
 export function workflowRunHTML() {
   return `
@@ -277,8 +283,12 @@ export const workflowRunMethods = {
     try {
       // First, while Chrome still counts the click that started the run.
       if (workflowNeedsSites(workflow)) {
-        await askForSiteAccess();
+        await askForSiteAccess(
+          undefined,
+          workflowNeedsBrowser(workflow) ? [BROWSER_PERMISSION] : []
+        );
       }
+      await assertIncognitoBrowsing(workflow);
       const run = await agentRuntime.runWorkflow(workflow, inputs, {
         signal: controller.signal,
         resume,

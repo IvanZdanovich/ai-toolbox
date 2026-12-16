@@ -3,6 +3,7 @@
 
 import naming from './dev/reqs/rules/naming.rules.js';
 import sharedBoundary from './dev/reqs/rules/shared.boundary.js';
+import debuggerBoundary from './dev/reqs/rules/debugger.boundary.js';
 import complexity from './dev/reqs/rules/complexity.rules.js';
 import specTitles from './dev/reqs/rules/spec-titles.rules.js';
 
@@ -89,6 +90,7 @@ export default [
   },
 
   sharedBoundary,
+  debuggerBoundary,
   complexity,
   specTitles,
 ];

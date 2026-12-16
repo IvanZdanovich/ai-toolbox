@@ -16,6 +16,7 @@ import {
   testUtils,
 } from '../support/chrome-api.mock.js';
 import { AGENT_TOOLS } from '../../../chrome-extension/shared/agent/agent-tools.js';
+import { BrowserTab } from '../../../chrome-extension/shared/browser/browser-tab.js';
 
 // The runtime pulls in ai-service, which touches chrome.storage at import time;
 // the runtime under test is driven through injected doubles anyway.
@@ -259,6 +260,77 @@ describe('AgentRuntime: Given the agent runtime over a doubled AI service', () =
       // Two budgeted iterations plus the final call.
       expect(aiService.chat).toHaveBeenCalledTimes(3);
       expect(run.output).toBe('best effort answer');
+    });
+  });
+
+  describe('AgentRuntime: When an agent step may use a browser tab', () => {
+    const browsingStep = step({
+      id: 'agent-browse',
+      type: 'agent',
+      outputKey: 'seen',
+      prompt: 'Look at https://a.test/',
+      tools: ['browser'],
+    });
+    const callBrowser = {
+      content: '',
+      toolCalls: [{ id: 'c1', name: 'browser', args: { action: 'read' } }],
+    };
+    let close;
+
+    beforeEach(() => {
+      close = vi.spyOn(BrowserTab.prototype, 'close').mockResolvedValue();
+    });
+
+    it('AgentRuntime: Then the tool is given a tab of the step’s own', async () => {
+      const run = vi
+        .spyOn(AGENT_TOOLS.browser, 'run')
+        .mockResolvedValue('outline');
+      aiService.chat
+        .mockResolvedValueOnce(callBrowser)
+        .mockResolvedValueOnce({ content: 'seen it', toolCalls: [] });
+
+      await runtime.runWorkflow(workflow([browsingStep]));
+
+      expect(run.mock.calls[0][1].browser).toBeInstanceOf(BrowserTab);
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['signed out, the default', {}, false],
+      ['signed in, when the step says so', { browserSignedIn: true }, true],
+    ])('AgentRuntime: Then the tab browses %s', async (_, fields, signedIn) => {
+      const run = vi
+        .spyOn(AGENT_TOOLS.browser, 'run')
+        .mockResolvedValue('outline');
+      aiService.chat
+        .mockResolvedValueOnce(callBrowser)
+        .mockResolvedValueOnce({ content: 'seen it', toolCalls: [] });
+
+      await runtime.runWorkflow(workflow([{ ...browsingStep, ...fields }]));
+
+      expect(run.mock.calls[0][1].browser.signedIn).toBe(signedIn);
+    });
+
+    it('AgentRuntime: Then the tab is let go even when the step fails', async () => {
+      vi.spyOn(AGENT_TOOLS.browser, 'run').mockResolvedValue('outline');
+      aiService.chat
+        .mockResolvedValueOnce(callBrowser)
+        .mockRejectedValueOnce(new Error('provider down'));
+
+      await expect(
+        runtime.runWorkflow(workflow([browsingStep]))
+      ).rejects.toThrow();
+      expect(close).toHaveBeenCalledTimes(1);
+    });
+
+    it('AgentRuntime: Then a step without the tool opens no tab', async () => {
+      aiService.chat.mockResolvedValue({ content: 'done', toolCalls: [] });
+
+      await runtime.runWorkflow(
+        workflow([step({ type: 'agent', tools: ['fetch_url'] })])
+      );
+
+      expect(close).not.toHaveBeenCalled();
     });
   });
 

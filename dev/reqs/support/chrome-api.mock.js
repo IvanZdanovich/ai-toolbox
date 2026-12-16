@@ -40,6 +40,27 @@ function createMockEvent(name) {
   };
 }
 
+/** One end of a runtime port, as chrome.runtime.connect returns it. */
+export function createMockPort(name) {
+  const onDisconnect = createMockEvent(`port.${name}.onDisconnect`);
+  const port = {
+    name,
+    sent: [],
+    connected: true,
+    postMessage: (message) => port.sent.push(message),
+    disconnect: () => {
+      port.connected = false;
+    },
+    onMessage: createMockEvent(`port.${name}.onMessage`),
+    onDisconnect,
+    _disconnect: () => {
+      port.connected = false;
+      onDisconnect._trigger(port);
+    },
+  };
+  return port;
+}
+
 // What Chrome charges an item against the quota: its key plus its value as
 // JSON, in UTF-8 bytes, with every `<` and line separator written as a
 // six-byte escape.
@@ -175,6 +196,10 @@ export const chromeMock = {
       return Promise.resolve({ success: true });
     },
     onMessage: createMockEvent('runtime.onMessage'),
+    // A port whose far end is the spec: it reads `sent` and calls
+    // `_disconnect` to play the other side going away.
+    connect: ({ name } = {}) => createMockPort(name),
+    onConnect: createMockEvent('runtime.onConnect'),
     onInstalled: createMockEvent('runtime.onInstalled'),
     onStartup: createMockEvent('runtime.onStartup'),
     lastError: null,
@@ -194,6 +219,14 @@ export const chromeMock = {
 
   windows: {
     getCurrent: () => Promise.resolve({ id: 1 }),
+    create: ({ incognito = false } = {}) =>
+      Promise.resolve({ id: 2, incognito, tabs: [{ id: 21, incognito }] }),
+    remove: () => Promise.resolve(),
+  },
+
+  extension: {
+    // Off unless the user turned on "Allow in Incognito".
+    isAllowedIncognitoAccess: () => Promise.resolve(false),
   },
 
   tabs: {
@@ -219,8 +252,24 @@ export const chromeMock = {
       }
       return Promise.resolve(tab);
     },
+    get: (tabId) =>
+      Promise.resolve({
+        id: tabId,
+        title: 'Mock page',
+        url: 'https://example.com/',
+      }),
     remove: () => Promise.resolve(),
     onRemoved: createMockEvent('tabs.onRemoved'),
+  },
+
+  // Attaching always works and every command answers with an empty result; a
+  // spec about a page overrides sendCommand with vi.spyOn.
+  debugger: {
+    attach: () => Promise.resolve(),
+    detach: () => Promise.resolve(),
+    sendCommand: () => Promise.resolve({}),
+    onDetach: createMockEvent('debugger.onDetach'),
+    onEvent: createMockEvent('debugger.onEvent'),
   },
 
   contextMenus: {

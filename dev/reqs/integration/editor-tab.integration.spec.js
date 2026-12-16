@@ -1371,6 +1371,22 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       ).toEqual(['Choose a template…', 'A', 'B']);
     });
 
+    it('EditorTab: Then a browsing step is signed out unless “Browse signed in” is ticked, and keeps the choice', async () => {
+      const tab = await openEditor();
+      const typeField = tab.q('[data-field="type"]');
+      typeField.value = 'agent';
+      typeField.dispatchEvent(new Event('change', { bubbles: true }));
+      tab.q('.step-tool[data-tool="browser"]').checked = true;
+      const signedIn = tab.q('.step-signed-in');
+      expect(signedIn.checked).toBe(false);
+
+      signedIn.checked = true;
+      tab.q('[data-role="add-step-btn"]').click();
+
+      expect(tab.q('.step-signed-in').checked).toBe(true);
+      expect(tab.workflowDraftSteps[0].browserSignedIn).toBe(true);
+    });
+
     it('EditorTab: Then every field and button has an accessible name', async () => {
       const tab = await openEditor(2);
       const typeField = tab.q('[data-field="type"]');

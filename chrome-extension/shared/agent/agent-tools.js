@@ -1,6 +1,8 @@
 import { LIMITS } from '../constants.js';
-import { hasSiteAccess } from '../site-access.js';
+import { assertSiteAccess } from '../site-access.js';
 import { assertPublicUrl } from './url-policy.js';
+import { clamp } from './tool-output.js';
+import { BROWSER_TOOL } from './browser-tool.js';
 import {
   MAX_FETCH_BYTES,
   TOOL_FETCH_TIMEOUT_MS,
@@ -16,14 +18,6 @@ import {
  */
 
 const MAX_CHARS = LIMITS.MAX_TOOL_OUTPUT_CHARS;
-
-function clamp(text, maxChars = MAX_CHARS) {
-  const limit = Math.min(Number(maxChars) || MAX_CHARS, MAX_CHARS);
-  if (text.length <= limit) {
-    return text;
-  }
-  return `${text.slice(0, limit)}\n\n[truncated — ${text.length - limit} more characters]`;
-}
 
 // Extracts readable text from an HTML document. DOMParser is available on
 // extension pages; the regex path keeps this usable from a service worker.
@@ -127,15 +121,6 @@ async function getActiveTab() {
     throw new Error('No web page is open to read');
   }
   return tab;
-}
-
-// Said to the model, which passes it on: what the user can do about it.
-async function assertSiteAccess() {
-  if (!(await hasSiteAccess())) {
-    throw new Error(
-      'AI Toolbox is not allowed to open websites. Run the workflow again and choose Allow when Chrome asks.'
-    );
-  }
 }
 
 export const AGENT_TOOLS = {
@@ -242,6 +227,8 @@ export const AGENT_TOOLS = {
       return output;
     },
   },
+
+  browser: BROWSER_TOOL,
 
   run_template: {
     name: 'run_template',

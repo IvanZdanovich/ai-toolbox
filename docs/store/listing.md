@@ -12,15 +12,21 @@ What to paste into the developer dashboard. Images are in this folder; rebuild t
 - **Small promo tile:** `promo-small.png` (440×280)
 - **Icon:** `chrome-extension/icons/icon-128.png`
 
-**Description:**
+**Description** (paste as is; the store keeps line breaks):
 
-> AI Toolbox keeps the prompts you repeat as templates, with fields you fill in each time, and chains them into workflows that run step by step in Chrome's side panel.
->
-> • Templates with your own fields, and a starter library for summaries, explanations, tickets, replies and translations • Workflows that chain AI calls, saved templates and agents that can read the current page or fetch a URL • Run a template on
-> selected text from the right-click menu or a keyboard shortcut • Bring your own provider: OpenAI, Anthropic Claude, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter or any compatible endpoint, or a local model through Ollama, llama.cpp, LM
-> Studio or Chrome's built-in AI • API keys stay on this device; templates and workflows sync to your other Chrome devices • History of runs and chats, deleted automatically after the limits you choose • Import and export your library
->
-> No account, no analytics. Your text goes only to the AI provider you choose.
+```text
+AI Toolbox keeps the prompts you repeat as templates, with fields you fill in each time, and chains them into workflows that run step by step in Chrome's side panel.
+
+• Templates with your own fields, and a starter library for summaries, explanations, tickets, replies and translations
+• Workflows that chain AI calls, saved templates and agents that can read the current page, fetch a URL or browse in a tab of their own
+• Run a template on selected text from the right-click menu or a keyboard shortcut
+• Bring your own provider: OpenAI, Anthropic Claude, Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter or any compatible endpoint, or a local model through Ollama, llama.cpp, LM Studio or Chrome's built-in AI
+• API keys stay on this device; templates and workflows sync to your other Chrome devices
+• History of runs and chats, deleted automatically after the limits you choose
+• Import and export your library
+
+No account, no analytics. Your text goes only to the AI provider you choose.
+```
 
 ## Privacy tab
 
@@ -29,18 +35,19 @@ What to paste into the developer dashboard. Images are in this folder; rebuild t
 
 **Permission justifications:**
 
-| Permission                      | Justification                                                                                                                                      |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `storage`                       | Saves the user's templates, workflows, settings and run history.                                                                                   |
-| `unlimitedStorage`              | Run history and large libraries exceed the default local storage limit; history is trimmed by user-set limits.                                     |
-| `sidePanel`                     | The extension's whole interface lives in the side panel.                                                                                           |
-| `contextMenus`                  | Adds a right-click menu that runs a chosen template on the selected text.                                                                          |
-| `activeTab`                     | Reads the selection or page text of the current tab only after the user clicks the menu, presses the shortcut or runs an agent step that reads it. |
-| `scripting`                     | Injects the script that reads the selection or page text, and draws the result over the page, in the tab the user acted on.                        |
-| `notifications`                 | Shows the result of a right-click or shortcut run when it cannot be shown on the page, and a one-time ready message after install.                 |
-| Host permissions (AI providers) | Sends the user's requests to the AI provider they configured.                                                                                      |
-| `localhost`, `127.0.0.1`        | Reaches local model servers (Ollama, llama.cpp, LM Studio) on the user's computer.                                                                 |
-| Optional `<all_urls>`           | Requested site by site, only when an agent step the user runs fetches a page on that site.                                                         |
+| Permission                      | Justification                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `storage`                       | Saves the user's templates, workflows, settings and run history.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `unlimitedStorage`              | Run history and large libraries exceed the default local storage limit; history is trimmed by user-set limits.                                                                                                                                                                                                                                                                                                                                         |
+| `sidePanel`                     | The extension's whole interface lives in the side panel.                                                                                                                                                                                                                                                                                                                                                                                               |
+| `contextMenus`                  | Adds a right-click menu that runs a chosen template on the selected text.                                                                                                                                                                                                                                                                                                                                                                              |
+| `activeTab`                     | Reads the selection or page text of the current tab only after the user clicks the menu, presses the shortcut or runs an agent step that reads it.                                                                                                                                                                                                                                                                                                     |
+| `scripting`                     | Injects the script that reads the selection or page text, and draws the result over the page, in the tab the user acted on.                                                                                                                                                                                                                                                                                                                            |
+| `notifications`                 | Shows the result of a right-click or shortcut run when it cannot be shown on the page, and a one-time ready message after install.                                                                                                                                                                                                                                                                                                                     |
+| Host permissions (AI providers) | Sends the user's requests to the AI provider they configured.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `localhost`, `127.0.0.1`        | Reaches local model servers (Ollama, llama.cpp, LM Studio) on the user's computer.                                                                                                                                                                                                                                                                                                                                                                     |
+| Optional `<all_urls>`           | Requested site by site, only when an agent step the user runs fetches a page on that site.                                                                                                                                                                                                                                                                                                                                                             |
+| Optional `debugger`             | Asked for only when the user runs a workflow with the "Use a browser tab" tool. Opens and reads pages in a tab the extension creates, never one of the user's: by default in its own incognito window, closed when the step ends, or, if the user ticks "Browse signed in", in a background tab of their profile, limited to sites the workflow names. Sends only the Page, Fetch and Accessibility commands needed to load, screen and read the page. |
 
 - **Remote code:** No. All code is in the package.
 

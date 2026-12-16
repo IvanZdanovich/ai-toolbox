@@ -4,6 +4,7 @@ import {
   historyManager,
   menuEntries,
   opensPanel,
+  releaseTabsOfClosedPages,
   requestRun,
   selectionInputs,
   shortcutEntry,
@@ -377,6 +378,10 @@ class AIToolboxBackground {
     this.setBadge('', '');
   }
 }
+
+// Registered first, at the top level, so a page that closes while it drives
+// a tab always reaches a listener.
+releaseTabsOfClosedPages();
 
 const aiToolboxBackground = new AIToolboxBackground();
 // Rebuilding the menu catches its own errors.

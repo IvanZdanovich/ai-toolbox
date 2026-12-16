@@ -16,3 +16,27 @@ export const MAX_TEMPLATE_USES_PER_REPLY = 3;
 // MAX_TOOL_OUTPUT_CHARS, since markup is dropped first, but never a whole
 // download of unknown size.
 export const MAX_FETCH_BYTES = 2 * 1024 * 1024;
+
+// The browser tool drives its own tab through chrome.debugger. These are the
+// only Chrome DevTools Protocol commands it may send; everything else the
+// protocol offers, such as running script or reading cookies, is refused.
+export const BROWSER_COMMANDS = [
+  'Page.enable',
+  'Page.getFrameTree',
+  'Page.navigate',
+  'Fetch.enable',
+  'Fetch.continueRequest',
+  'Fetch.failRequest',
+  'Accessibility.getFullAXTree',
+];
+
+// How long the browser tool waits for a page to finish loading before it reads
+// what has loaded so far.
+export const BROWSER_LOAD_TIMEOUT_MS = 15 * 1000;
+
+// How long the browser tool lets a loaded page run its scripts before it
+// reads it: many pages build their content just after they load.
+export const BROWSER_SETTLE_MS = 500;
+
+// How many lines a page outline may hold before it is cut.
+export const MAX_OUTLINE_ITEMS = 400;

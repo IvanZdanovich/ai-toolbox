@@ -48,6 +48,16 @@ function overHttps(url) {
   return parsed.href;
 }
 
+// A host without its leading www., which names the same site.
+function siteOf(url) {
+  return (parseUrl(url)?.hostname ?? '').replace(/^www\./, '');
+}
+
+// docs.a.test and a.test are one site; a.test and b.test are not.
+function sameSite(a, b) {
+  return a !== '' && (a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`));
+}
+
 function toNumber(ipv4) {
   return ipv4.split('.').reduce((sum, octet) => sum * 256 + Number(octet), 0);
 }
@@ -92,17 +102,30 @@ export class FetchScope {
   constructor(texts) {
     this.hasReadPage = false;
     this.shown = new Set();
-    texts.forEach((text) => this.show(text));
+    this.namedSites = new Set();
+    texts.forEach((text) => this.name(text));
   }
 
+  /** Adds the addresses in `text`, as ones the run was shown. */
   show(text) {
+    const urls = [];
     for (const [match] of String(text).matchAll(
       /https?:\/\/[^\s"'<>()[\]]+/g
     )) {
       const url = overHttps(trimEnd(match, '.,;:!?'));
       if (url) {
         this.shown.add(url);
+        urls.push(url);
       }
+    }
+    return urls;
+  }
+
+  /** Adds the addresses in what the user wrote, and their sites as ones the
+   * user named. */
+  name(text) {
+    for (const url of this.show(text)) {
+      this.namedSites.add(siteOf(url));
     }
   }
 
@@ -113,5 +136,19 @@ export class FetchScope {
 
   allows(url) {
     return !this.hasReadPage || this.shown.has(overHttps(url));
+  }
+
+  /**
+   * Whether the browser tab may go to `url` from `currentUrl`. The tab
+   * carries the user's sign-ins, so a page it reads must not lead it to
+   * another site the user is signed in to: it goes to sites the user named,
+   * and follows links within the site it shows.
+   */
+  allowsSite(url, currentUrl) {
+    const site = siteOf(url);
+    return (
+      this.namedSites.has(site) ||
+      (Boolean(currentUrl) && sameSite(site, siteOf(currentUrl)))
+    );
   }
 }

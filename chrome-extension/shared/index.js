@@ -9,6 +9,7 @@
  *              from a page selection
  *   agent/     workflow agent runs, their tools, and the chat that uses
  *              templates as skills
+ *   browser/   the agent's own browser tab, driven through chrome.debugger
  * with what all of them use at the top: constants, helpers, events, icons and
  * History. The folders are not modules of their own: files import each other
  * directly, since the library and the agent each use the other, and an
@@ -61,6 +62,7 @@ export {
   startEntry,
 } from './library/quick-access.js';
 export { askForSiteAccess, sitePattern } from './site-access.js';
+export { releaseTabsOfClosedPages } from './browser/cdp-session.js';
 export {
   CHROME_PAGES,
   OFFER_TEXT,

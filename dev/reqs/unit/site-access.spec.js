@@ -13,12 +13,16 @@ import {
 } from '../support/chrome-api.mock.js';
 import {
   askForSiteAccess,
+  assertIncognitoBrowsing,
   hasSiteAccess,
   sitePattern,
+  workflowNeedsBrowser,
   workflowNeedsSites,
 } from '../../../chrome-extension/shared/site-access.js';
 import {
   localProviderAddress,
+  workflowThatBrowses,
+  workflowThatBrowsesSignedIn,
   workflowThatFetches,
   workflowThatReadsThePage,
   workflowWithoutWebTools,
@@ -41,6 +45,15 @@ describe('SiteAccess: Given the extension installed with its providers’ addres
 
     it('SiteAccess: Then one with a step that fetches needs websites', () => {
       expect(workflowNeedsSites(workflowThatFetches)).toBe(true);
+    });
+
+    it('SiteAccess: Then one with a step that browses needs websites and tab control', () => {
+      expect(workflowNeedsSites(workflowThatBrowses)).toBe(true);
+      expect(workflowNeedsBrowser(workflowThatBrowses)).toBe(true);
+    });
+
+    it('SiteAccess: Then one that only fetches needs no tab control', () => {
+      expect(workflowNeedsBrowser(workflowThatFetches)).toBe(false);
     });
 
     it('SiteAccess: Then one with no web tools asks for nothing', () => {
@@ -71,6 +84,18 @@ describe('SiteAccess: Given the extension installed with its providers’ addres
       expect(request).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
     });
 
+    it('SiteAccess: Then tab control is asked for in the same prompt as the sites', async () => {
+      const request = vi.spyOn(chromeMock.permissions, 'request');
+
+      await askForSiteAccess(undefined, ['debugger']);
+
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledWith({
+        origins: ['<all_urls>'],
+        permissions: ['debugger'],
+      });
+    });
+
     it('SiteAccess: Then a request Chrome throws on counts as refused', async () => {
       vi.spyOn(chromeMock.permissions, 'request').mockRejectedValue(
         new Error('This function must be called during a user gesture')
@@ -85,6 +110,44 @@ describe('SiteAccess: Given the extension installed with its providers’ addres
       );
 
       expect(await hasSiteAccess(['x'])).toBe(false);
+    });
+  });
+});
+
+describe('SiteAccess: Given Chrome keeps the extension out of incognito windows', () => {
+  beforeEach(installChromeMock);
+  afterEach(() => {
+    vi.restoreAllMocks();
+    uninstallChromeMock();
+  });
+
+  describe('SiteAccess: When a workflow that browses signed out is about to run', () => {
+    it('SiteAccess: Then the run is stopped before it starts, saying where to allow it', async () => {
+      await expect(
+        assertIncognitoBrowsing(workflowThatBrowses)
+      ).rejects.toThrow('Allow in Incognito');
+    });
+  });
+
+  describe('SiteAccess: When a workflow browses signed in, or not at all', () => {
+    it.each([
+      ['signed in', workflowThatBrowsesSignedIn],
+      ['without a browser tab', workflowThatFetches],
+    ])('SiteAccess: Then one %s runs', async (_, workflow) => {
+      await expect(assertIncognitoBrowsing(workflow)).resolves.toBeUndefined();
+    });
+  });
+
+  describe('SiteAccess: When the user has allowed it', () => {
+    it('SiteAccess: Then a workflow that browses signed out runs', async () => {
+      vi.spyOn(
+        chromeMock.extension,
+        'isAllowedIncognitoAccess'
+      ).mockResolvedValue(true);
+
+      await expect(
+        assertIncognitoBrowsing(workflowThatBrowses)
+      ).resolves.toBeUndefined();
     });
   });
 });

@@ -54,7 +54,14 @@ export function enableDragging(button, hooks) {
       path: 0,
     };
     carried = false;
-    button.setPointerCapture?.(event.pointerId);
+    // Capture keeps a fast drag from losing the button. Chrome throws when
+    // the pointer is already gone, as after a quick tap; the drag goes on
+    // without it.
+    try {
+      button.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Nothing to capture.
+    }
   });
   button.addEventListener('pointermove', (event) => {
     if (!press) {

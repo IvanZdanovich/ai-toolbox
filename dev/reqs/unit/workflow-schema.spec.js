@@ -142,3 +142,33 @@ describe('WorkflowSchema: Given a workflow about to be run', () => {
     });
   });
 });
+
+describe('WorkflowSchema: Given an agent step that uses the browser tab', () => {
+  const step = (fields) =>
+    normalizeStep(
+      { type: 'agent', prompt: 'Look', tools: ['browser'], ...fields },
+      0
+    );
+
+  describe('WorkflowSchema: When it is saved without a choice', () => {
+    it('WorkflowSchema: Then it browses signed out, the default', () => {
+      expect(step({}).browserSignedIn).toBeUndefined();
+    });
+  });
+
+  describe('WorkflowSchema: When it is saved to browse signed in', () => {
+    it('WorkflowSchema: Then the choice is kept', () => {
+      expect(step({ browserSignedIn: true }).browserSignedIn).toBe(true);
+    });
+
+    it('WorkflowSchema: Then it is dropped once the step no longer uses the tab', () => {
+      expect(
+        step({ tools: ['fetch_url'], browserSignedIn: true }).browserSignedIn
+      ).toBeUndefined();
+    });
+
+    it('WorkflowSchema: Then anything but true counts as signed out', () => {
+      expect(step({ browserSignedIn: 'yes' }).browserSignedIn).toBeUndefined();
+    });
+  });
+});

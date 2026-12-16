@@ -222,6 +222,10 @@ export function normalizeStep(step, index) {
     );
     normalized.maxIterations =
       Number(step.maxIterations) || LIMITS.DEFAULT_AGENT_ITERATIONS;
+    // Left off means signed out, in incognito.
+    if (normalized.tools.includes('browser') && step.browserSignedIn === true) {
+      normalized.browserSignedIn = true;
+    }
   }
 
   if (type === WORKFLOW_STEP_TYPES.TEMPLATE) {

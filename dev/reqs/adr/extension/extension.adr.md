@@ -194,3 +194,29 @@
 - **spec_changes:** architecture · implementation
 - **specs_affected:** unit (`content.spec.js`) · integration (`background.integration.spec.js`)
 - **links:** none
+
+## extension.adr-12 — An agent step can drive a browser tab of its own through chrome.debugger, signed out by default
+
+- **status:** accepted
+- **date:** 2026-12-16
+- **context:** the agent's page tools read the active tab's text or fetch a page without cookies, so pages built by script or behind the user's sign-in are out of reach, and nothing can act on a page. Acting on pages (phase 2) needs clicks and typing
+  that sites accept as real input. A tab of the user's profile carries their sign-ins, so a page it reads could steer it into their mail or bank.
+- **decision:** a `browser` tool drives a tab of its own per agent step through `chrome.debugger`, never a tab the user has open. By default the step browses signed out: the tab is the one tab of a minimised incognito window, which may follow links
+  to any public site and is closed when the step ends. A step with `browserSignedIn: true` ("Browse signed in") uses a background tab of the user's profile instead, for pages behind their sign-in; it opens only sites the workflow or its inputs name,
+  and links within the site it shows, and is left open when the step ends. Either way, once a page has been read only addresses the run was shown may be opened. Incognito needs "Allow in Incognito", which an extension cannot ask for: a signed-out
+  workflow is stopped before it runs, saying where to turn it on, rather than falling back to the user's profile. `debugger` is an optional permission, asked for in the same prompt as site access. One module, `shared/browser/cdp-session.js`, touches
+  `chrome.debugger` and sends only `BROWSER_COMMANDS`. The page is read as an outline from the accessibility tree, with numbered controls for later actions, quoted between tags the page cannot close. Every page load in the tab, redirects, scripts and
+  frames included, is paused through the Fetch domain: a load to a private address fails, and so does an answer that would be saved as a download. A page that drives the tab holds a port to the service worker; if the page goes away without letting
+  go, as when the side panel is closed mid-step, the worker closes the tab, since Chrome keeps it attached and only the context that attached may detach. Phase 1 opens and reads; actions and a confirmation before consequential ones come next.
+  Rejected: injecting scripts with `chrome.scripting`, whose synthetic clicks and typing many sites ignore; acting in the user's active tab, where a page could steer the agent into the user's open work; a signed-in tab following links to any site,
+  which lets one page lead the agent into the user's mail or bank; falling back to a signed-in tab when incognito is not allowed, which would hand sign-ins to a step that was set up without them; `Page.setDownloadBehavior`, a browser-level command
+  extensions may not send.
+- **consequences:** pages built by script can be read signed out, and pages behind a sign-in when the user chooses. Browsing signed out needs a setting the user has to find; the run says where. Incognito windows share cookies while any is open, so
+  the agent's shares them with any the user has open, until its own closes with the step. A signed-in workflow that should browse across sites must name each one. A page cannot reach the user's network or save a file through the tab. Chrome shows its
+  "is debugging this browser" bar while a step runs, and Cancel on it stops the tool. The `debugger` permission brings a stricter Web Store review.
+- **constraints:** `BROWSER_COMMANDS`, `BROWSER_LOAD_TIMEOUT_MS`, `BROWSER_SETTLE_MS`, `MAX_OUTLINE_ITEMS` (`chrome-extension/constraints/agent.constraints.js`); `DEBUGGER_OWNER`, `DEBUGGER_SCOPE` (`dev/constraints/debugger.constraints.js`)
+- **rules:** adds `dev/reqs/rules/debugger.boundary.js`
+- **spec_changes:** functional · architecture
+- **specs_affected:** unit (`cdp-session.spec.js`, `page-outline.spec.js`, `browser-tab.spec.js`, `browser-tool.spec.js`, `url-policy.spec.js`, `site-access.spec.js`, `workflow-schema.spec.js`, `agent-runtime.spec.js`) · integration
+  (`editor-tab.integration.spec.js`)
+- **links:** extension.adr-9
