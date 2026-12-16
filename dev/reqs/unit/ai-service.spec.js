@@ -59,7 +59,6 @@ describe('AiService: Given the AI service over a doubled network', () => {
     const AIServiceModule =
       await import('../../../chrome-extension/shared/ai/ai-service.js');
     aiService = AIServiceModule.default;
-    aiService.mockFailureRate = 0;
 
     // Reset service state
     aiService.settings = null;

@@ -27,10 +27,6 @@ const available = isAvailable();
 let extensionId;
 let page;
 
-// The demo provider fails one call in ten on purpose, so a single run is not a
-// reliable signal; a handful of attempts is.
-const ATTEMPTS = 5;
-
 describe(
   'Running a template in the shipped side panel',
   { skip: !available && 'chrome-devtools CLI not installed' },
@@ -69,7 +65,8 @@ describe(
           '[data-role="execute-inputs"] textarea'
         );
         return fields.length
-          ? [...fields].map((field) => field.getAttribute('aria-label'))
+          ? // A field is named by its <label for>, as a screen reader reads it.
+            [...fields].map((field) => field.labels[0]?.textContent.trim())
           : null;
       });
 
@@ -81,41 +78,31 @@ describe(
     });
 
     it('shows the provider’s answer and records the run in history', async () => {
-      let result = null;
+      evaluate(page, () => {
+        const form = document.querySelector('[data-role="execute-form"]');
+        form.querySelector('textarea').value = 'a smoke check';
+        form.querySelector('[data-role="execute-run-btn"]').click();
+        return true;
+      });
 
-      for (let attempt = 0; attempt < ATTEMPTS && !result; attempt++) {
-        evaluate(page, () => {
-          const form = document.querySelector('[data-role="execute-form"]');
-          form.querySelector('textarea').value = 'a smoke check';
-          form.querySelector('[data-role="execute-run-btn"]').click();
-          return true;
-        });
+      const result = await waitFor(
+        page,
+        () => {
+          const panel = document.querySelector('[data-role="execute-result"]');
+          const failed = document
+            .querySelector('[data-role="execute-error"]')
+            ?.classList.contains('hidden');
+          if (panel && !panel.classList.contains('hidden')) {
+            return document.querySelector('[data-role="result-content"]')
+              .textContent;
+          }
+          // A failed run resolves the wait too, so it fails here at once.
+          return failed === false ? 'FAILED' : null;
+        },
+        { timeout: 20000 }
+      );
 
-        result = await waitFor(
-          page,
-          () => {
-            const panel = document.querySelector(
-              '[data-role="execute-result"]'
-            );
-            const failed = document
-              .querySelector('[data-role="execute-error"]')
-              ?.classList.contains('hidden');
-            if (panel && !panel.classList.contains('hidden')) {
-              return document.querySelector('[data-role="result-content"]')
-                .textContent;
-            }
-            // A failed attempt resolves the wait too, so the loop can retry.
-            return failed === false ? 'FAILED' : null;
-          },
-          { timeout: 20000 }
-        );
-
-        if (result === 'FAILED') {
-          result = null;
-        }
-      }
-
-      assert.ok(result, `no completed run in ${ATTEMPTS} attempts`);
+      assert.notEqual(result, 'FAILED', 'the run showed an error');
 
       const recorded = await waitFor(page, () =>
         window.aiToolboxSidePanel.history.some(

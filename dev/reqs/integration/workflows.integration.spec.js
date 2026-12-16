@@ -39,7 +39,6 @@ describe('Workflows: Given a first-time user with an empty library', () => {
     aiService = (
       await import('../../../chrome-extension/shared/ai/ai-service.js')
     ).default;
-    aiService.mockFailureRate = 0;
   });
 
   afterEach(() => {
@@ -225,7 +224,6 @@ describe('Workflows: Given a user configuring the extension', () => {
     aiService = (
       await import('../../../chrome-extension/shared/ai/ai-service.js')
     ).default;
-    aiService.mockFailureRate = 0;
   });
 
   afterEach(() => {
@@ -349,7 +347,6 @@ describe('Workflows: Given a user hitting failures mid-flow', () => {
     aiService = (
       await import('../../../chrome-extension/shared/ai/ai-service.js')
     ).default;
-    aiService.mockFailureRate = 0;
   });
 
   afterEach(() => {

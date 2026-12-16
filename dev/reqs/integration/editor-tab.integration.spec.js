@@ -10,8 +10,8 @@
  * is doubled — chrome.* from the mock, and `fetch` for the provider endpoint.
  *
  * A real provider is configured rather than the demo one: the demo provider
- * sleeps for a random interval and fails one call in ten by design, which is
- * exactly what a spec must not depend on.
+ * sleeps for a random interval and picks a random reply, which is exactly
+ * what a spec must not depend on.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';

@@ -10,7 +10,6 @@
  *.
  */
 
-import { MOCK_FAILURE_RATE } from '../../../chrome-extension/constraints/provider.constraints.js';
 import {
   confirmModal,
   editorTab,
@@ -19,14 +18,6 @@ import {
   templateRunner,
 } from './sidepanel.selectors.js';
 import l10n from './en.localization.js';
-
-// The demo provider fails MOCK_FAILURE_RATE of its calls on purpose, so one
-// attempt is not a signal. Retry until an all-failing run is rarer than one in
-// a thousand, rather than picking a number by feel.
-const ACCEPTABLE_FLAKE = 1 / 1000;
-const RUN_ATTEMPTS = Math.ceil(
-  Math.log(ACCEPTABLE_FLAKE) / Math.log(MOCK_FAILURE_RATE)
-);
 
 /** Brings one of the three main sections to the front. */
 export async function sidePanel_OpenSection(page, section) {
@@ -100,35 +91,31 @@ export async function templateRun_FillInputs(page, values) {
 }
 
 /**
- * Presses Run on the open tab and returns the answer the panel shows, retrying
- * the demo provider's deliberate failures. Returns null if every attempt fails.
+ * Presses Run on the open tab and returns the answer the panel shows, or null
+ * if the panel shows an error instead.
  */
 export async function templateRun_Execute(page) {
-  for (let attempt = 0; attempt < RUN_ATTEMPTS; attempt++) {
-    await page.click(`${editorTab.open} ${templateRunner.run}`);
+  await page.click(`${editorTab.open} ${templateRunner.run}`);
 
-    const settled = await page.waitForFunction(
-      ([openTab, result, error]) => {
-        const shown = (selector) => {
-          const el = document.querySelector(`${openTab} ${selector}`);
-          return el && !el.classList.contains('hidden');
-        };
-        if (shown(result)) {
-          return 'result';
-        }
-        return shown(error) ? 'error' : null;
-      },
-      [editorTab.open, templateRunner.result, templateRunner.error],
-      { timeout: 30000 }
-    );
+  const settled = await page.waitForFunction(
+    ([openTab, result, error]) => {
+      const shown = (selector) => {
+        const el = document.querySelector(`${openTab} ${selector}`);
+        return el && !el.classList.contains('hidden');
+      };
+      if (shown(result)) {
+        return 'result';
+      }
+      return shown(error) ? 'error' : null;
+    },
+    [editorTab.open, templateRunner.result, templateRunner.error],
+    { timeout: 30000 }
+  );
 
-    if ((await settled.jsonValue()) === 'result') {
-      return page.textContent(
-        `${editorTab.open} ${templateRunner.resultContent}`
-      );
-    }
+  if ((await settled.jsonValue()) !== 'result') {
+    return null;
   }
-  return null;
+  return page.textContent(`${editorTab.open} ${templateRunner.resultContent}`);
 }
 
 /** Empties the history through the UI, confirming the dialog it raises. */

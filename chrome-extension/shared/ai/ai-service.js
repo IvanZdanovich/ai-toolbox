@@ -20,7 +20,6 @@ import { chromeModelFirst, promptChromeModel } from './chrome-ai.js';
 import {
   MAX_OUTPUT_TOKENS,
   MAX_REQUESTS_PER_WINDOW,
-  MOCK_FAILURE_RATE,
   REQUEST_WINDOW_MS,
 } from '../../constraints/provider.constraints.js';
 
@@ -30,10 +29,7 @@ class AIService {
   constructor() {
     this.settings = null;
     this.requestTimestamps = [];
-    // Share of mock-provider calls that fail, to demo error handling.
-    // Set to 0 in tests so assertions on the mock path are deterministic.
-    this.mockFailureRate = MOCK_FAILURE_RATE;
-    // What the mock provider's delay, failures and replies are drawn from.
+    // What the mock provider's delay and replies are drawn from.
     this.random = Math.random;
   }
 
@@ -216,10 +212,6 @@ class AIService {
 
   async processWithMock(signal) {
     await sleep(this.random() * 2000 + 500, signal);
-
-    if (this.random() < this.mockFailureRate) {
-      throw new Error('Simulated AI service error for testing');
-    }
 
     const reply =
       MOCK_RESPONSES[Math.floor(this.random() * MOCK_RESPONSES.length)];

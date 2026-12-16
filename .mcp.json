@@ -6,13 +6,7 @@
     },
     "chrome-devtools": {
       "command": "npx",
-      "args": [
-        "-y",
-        "chrome-devtools-mcp@latest",
-        "--categoryExtensions",
-        "--executablePath",
-        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
-      ],
+      "args": ["--no", "chrome-devtools-mcp", "--categoryExtensions"],
       "type": "stdio"
     }
   }

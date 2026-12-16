@@ -15,12 +15,15 @@ import {
 const message =
   "Import from 'shared/index.js' or 'shared/components/index.js' instead of reaching into shared/ internals.";
 
-// One deny group per public entry: deny the directory it sits in, then
-// re-allow only that entry.
-const patterns = SHARED_PUBLIC_ENTRIES.map((entry) => ({
-  group: [entry.replace(/index\.js$/, '*.js'), `!${entry}`],
-  message,
-}));
+// Deny every file at any depth under shared/, then re-allow only the public
+// entries. The pattern names files (`*.js`), not folders, because a file
+// inside an excluded folder cannot be re-allowed.
+const patterns = [
+  {
+    group: ['../shared/**/*.js', ...SHARED_PUBLIC_ENTRIES.map((e) => `!${e}`)],
+    message,
+  },
+];
 
 // no-restricted-imports only sees static imports, so a dynamic import()
 // would otherwise slip straight past the patterns above.

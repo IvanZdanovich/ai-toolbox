@@ -17,8 +17,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
 
-  // The panel talks to the demo provider, which sleeps up to two seconds per
-  // call and is retried, so a step is slower than a jsdom case by design.
+  // The panel talks to the demo provider, which sleeps up to 2.5 seconds per
+  // call, so a step is slower than a jsdom case by design.
   timeout: 60000,
   expect: { timeout: 10000 },
 

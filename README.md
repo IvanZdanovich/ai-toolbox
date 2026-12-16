@@ -168,7 +168,7 @@ With *reduce motion* set in your system, it stays still and plays no scenes, and
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 26+
 - Chrome or Edge browser
 
 ### Setup
@@ -178,15 +178,16 @@ npm install
 npm test           # Run the jsdom suite (unit, integration, cross)
 npm run lint       # Check code quality
 npm run test:e2e   # Drive the shipped UI in a real Chrome (Playwright)
-npm run test:smoke # Check the install in a real Chrome (chrome-devtools CLI, optional)
+npm run test:smoke # Check the install in a real Chrome (chrome-devtools CLI)
 npm run package    # Zip chrome-extension/ into dist/ for the Chrome Web Store
+npm run store-images # Build the store screenshots and promo tile into docs/store/
 ```
 
 `npm run test:e2e` runs the user flows under `dev/reqs/e2e/` with Playwright, in a real Chrome with the unpacked extension loaded. It needs `npx playwright install chromium` once, no API key — the flows drive the demo provider — and it is the only
 level that touches the shipped UI: a case clicks and types the way a person does, through the commands, selectors and copy under `dev/reqs/support/`.
 
-`npm run test:smoke` needs the [`chrome-devtools` CLI](https://github.com/ChromeDevTools/chrome-devtools-mcp) on your machine and opens a real browser; it skips itself if the CLI is missing, and it is not part of `npm test` or CI. Where the e2e flows
-are about what a person does, the smoke checks are about the install — Chrome accepting `manifest.json`, page modules resolving without a bundler, the service worker registering.
+`npm run test:smoke` drives a real Chrome through the [`chrome-devtools` CLI](https://github.com/ChromeDevTools/chrome-devtools-mcp), which `npm install` provides; it is not part of `npm test` or CI. Where the e2e flows are about what a person does,
+the smoke checks are about the install — Chrome accepting `manifest.json`, page modules resolving without a bundler, the service worker registering.
 
 Every spec is `<subject>.spec.js`, with the level in the infix before it (`.integration.`, `.e2e.`, `.cross.`; bare for unit) — Vitest runs all of them but `.e2e.`, which is Playwright's — and every case title reads `Subject: Given/When/Then …` — so
 the run output names what broke and what owns it, and `npm test -- --reporter=verbose | grep TemplateManager` lists what a module is held to. `dev/reqs/rules/spec-titles.rules.js` enforces it.
@@ -195,10 +196,17 @@ Only `chrome-extension/` ships: load it unpacked, or upload the zip `npm run pac
 
 - `dev/reqs/` — the specs, one flat directory per level (`unit/`, `integration/`, `e2e/`, `cross/`, `browser/`, each `-examples/` beside it), the shared doubles and drivers in `support/`, the lint rules in `rules/`, and the decisions in `adr/`
 - `dev/constraints/` — boundaries only the lint rules read; the ones the app reads at run time are in `chrome-extension/constraints/`
-- `dev/tools/` — icon builder, packager and the local SonarQube runner, with its config in `dev/sonar/`
+- `dev/tools/` — icon and store-image builders, packager and the local SonarQube runner, with its config in `dev/sonar/`
 - `dev/vitest.config.js`, `dev/playwright.config.js` — the test runners, passed with `--config` by the npm scripts
 
 Configs that tools and editors look for at the root (`eslint.config.js`, Prettier, Stylelint, HTMLHint, EditorConfig) stay there.
+
+Dependencies are dev-only; the extension ships none. `.npmrc` turns off install scripts and takes a release only once it is three days old. `package.json` overrides htmlhint's `glob` to `^14.0.9`: htmlhint 1.9.2 asks for glob 13, which with its
+minimatch carries three moderate advisories (GHSA-qxr8-q827-836c, GHSA-c6wh-w8c3-cv3g, GHSA-g3hv-75wg-m249). Drop the override once htmlhint depends on glob 14.
+
+## Privacy
+
+No account, no analytics, no server of its own: your text goes only to the AI provider you choose. See [PRIVACY.md](PRIVACY.md).
 
 ## License
 

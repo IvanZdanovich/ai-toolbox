@@ -69,7 +69,9 @@ describe(
           '#templatesList .template-card'
         );
         return cards.length
-          ? [...cards].map((card) => card.querySelector('h3').textContent)
+          ? [...cards].map((card) =>
+              card.querySelector('h3').textContent.trim()
+            )
           : null;
       });
 
