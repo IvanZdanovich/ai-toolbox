@@ -303,7 +303,64 @@
             </button>
           </section>
 
-          <!-- Backup & Restore Section -->
+          <section class="settings-section" id="quickAccess">
+            <h2 class="section-title">Start-up, menu and shortcut</h2>
+            <div class="form-group">
+              <label class="form-label" for="startEntry"
+                >When the side panel opens, show</label
+              >
+              <select
+                class="form-input"
+                id="startEntry"
+                aria-describedby="startEntryHelp"
+              ></select>
+              <p class="form-help" id="startEntryHelp">
+                A template or workflow opens ready to run, with your lists a
+                click away. Not when the panel opens for a run you started from
+                a page.
+              </p>
+            </div>
+            <fieldset class="form-group quick-access-group">
+              <legend class="form-label">
+                Right-click menu on selected text
+              </legend>
+              <p class="form-help" id="menuEntriesHelp">
+                Tick what the menu lists. Until you tick anything, it lists your
+                first templates. A workflow, or a template that needs more than
+                the selection, opens in the side panel with the selection filled
+                in.
+              </p>
+              <div
+                id="menuEntries"
+                class="menu-entries"
+                aria-describedby="menuEntriesHelp"
+              ></div>
+            </fieldset>
+            <div class="form-group">
+              <label class="form-label" for="shortcutEntry"
+                >Keyboard shortcut
+                <kbd class="shortcut-key" id="shortcutKey"></kbd> runs on the
+                selected text</label
+              >
+              <select
+                class="form-input"
+                id="shortcutEntry"
+                aria-describedby="shortcutHelp"
+              ></select>
+              <p class="form-help" id="shortcutHelp">
+                Chrome sets the key, for every extension at once, and leaves it
+                unset if another extension already uses it.
+              </p>
+              <button
+                type="button"
+                class="btn btn-small btn-secondary"
+                id="shortcutKeysBtn"
+              >
+                Change the key
+              </button>
+            </div>
+          </section>
+
           <section class="settings-section">
             <h2 class="section-title">History</h2>
             <div class="history-limits">

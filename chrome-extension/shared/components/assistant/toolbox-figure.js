@@ -4,11 +4,15 @@
  * and tells it. Everything it does is a class on the <svg>, animated in
  * components.css, so prefers-reduced-motion stops all of it in one place.
  *
- * States last until changed (walking, carried, thinking, sleeping); reactions
- * play once (talk, success, error, warning, info, land, giggle, enter, and the
- * idle FIDGETS). Props for the idle scenes (assistant-scenes.js) are states
- * too: holds-coffee, holds-book, holds-tool, is-sitting, is-reading,
- * is-inspecting; throw, take and stow are their one-off moves.
+ * States last until changed (walking, carried, thinking, sleeping, leaving);
+ * reactions play once (talk, success, error, warning, info, land, dizzy,
+ * giggle, enter, and the idle FIDGETS). Props for the idle scenes
+ * (assistant-scenes.js) are states too: holds-coffee, holds-book, holds-tool,
+ * holds-cloth, is-sitting, is-reading, is-inspecting, is-juggling,
+ * is-polishing; throw, sip, take, stow, bow and shine are their one-off moves.
+ *
+ * Only what the user or the page does keeps it awake. Idle moves, its own
+ * fidgets and scenes, do not, or it would never nod off; woken, it yawns.
  */
 
 const FIGURE_SVG = `
@@ -44,6 +48,17 @@ const FIGURE_SVG = `
       <circle cx="51" cy="11" r="8" />
       <path d="M51 6.5v5.5" />
       <circle class="tb-alert-dot" cx="51" cy="15.2" r="1.2" />
+    </g>
+    <g class="tb-notes">
+      <g><ellipse cx="9" cy="21" rx="2.2" ry="1.6" /><path class="tb-note-stem" d="M11 21v-8l3.2 1.6" /></g>
+      <g><ellipse cx="55" cy="15" rx="2" ry="1.5" /><path class="tb-note-stem" d="M56.8 15v-7l2.8 1.4" /></g>
+    </g>
+    <g class="tb-dizzy">
+      <g class="tb-orbit">
+        <path d="M20 19.5l.9 1.6 1.6.9-1.6.9-.9 1.6-.9-1.6-1.6-.9 1.6-.9z" />
+        <path d="M44 19.5l.9 1.6 1.6.9-1.6.9-.9 1.6-.9-1.6-1.6-.9 1.6-.9z" />
+        <circle cx="32" cy="10" r="1.4" />
+      </g>
     </g>
     <g class="tb-sparkles">
       <path d="M10 10l1.3 3.7 3.7 1.3-3.7 1.3-1.3 3.7-1.3-3.7-3.7-1.3 3.7-1.3z" />
@@ -98,6 +113,8 @@ const FIGURE_SVG = `
         <ellipse class="tb-mouth tb-mouth-open" cx="32" cy="50.6" rx="2.8" ry="2.2" />
         <path class="tb-mouth tb-mouth-frown" d="M28 52.2q4-3 8 0" />
         <path class="tb-sweat" d="M51 36.5q2.2 3.2 0 5.2-2.2-2 0-5.2z" />
+        <path class="tb-swirl" d="M23 44a.9.9 0 0 1 .9.9 1.8 1.8 0 0 1-1.8 1.8 2.7 2.7 0 0 1-2.7-2.7 3.4 3.4 0 0 1 3.4-3.4" />
+        <path class="tb-swirl" d="M41 44a.9.9 0 0 1 .9.9 1.8 1.8 0 0 1-1.8 1.8 2.7 2.7 0 0 1-2.7-2.7 3.4 3.4 0 0 1 3.4-3.4" />
       </g>
       <!-- In front of the box, so what they hold shows. -->
       <g class="tb-arm tb-arm-left">
@@ -115,6 +132,7 @@ const FIGURE_SVG = `
           <rect class="tb-cup-body" x="56.5" y="43" width="7.5" height="8.5" rx="1.4" />
           <rect class="tb-cup-band" x="56.5" y="46" width="7.5" height="2" />
         </g>
+        <path class="tb-cloth" d="M56.5 51.5q3-2.2 6.2-.4l-.6 5.4q-2.8 1.2-5.8-.6z" />
         <g class="tb-handtool">
           <path d="M59.5 52.5 64.5 43" />
           <path d="M62.6 42.2l3.8 1.9" />
@@ -128,6 +146,11 @@ const FIGURE_SVG = `
         <path class="tb-book-page tb-book-flip" d="M32 52.2l14-2v9.6l-14 2z" />
         <path class="tb-book-lines" d="M20.5 53.5l9 1.2m-9 1.8l9 1.2m5-2.9l9-1.2m-9 3.9l9-1.2" />
       </g>
+      <g class="tb-juggle">
+        <circle class="tb-ball" cx="6" cy="34" r="2.3" />
+        <circle class="tb-ball" cx="6" cy="34" r="2.3" />
+        <circle class="tb-ball" cx="6" cy="34" r="2.3" />
+      </g>
     </g>
   </g>
 </svg>`;
@@ -140,20 +163,50 @@ const REACTIONS = {
   warning: 1500,
   info: 1100,
   land: 450,
+  dizzy: 2200,
   giggle: 900,
   wave: 1300,
   glance: 1800,
   stretch: 1400,
   tools: 1300,
   tap: 1300,
+  yawn: 1500,
+  hum: 2400,
   enter: 700,
   throw: 800,
+  sip: 1400,
   take: 900,
   stow: 1000,
+  bow: 900,
+  shine: 1100,
 };
 
 /** The idle fidgets, played now and then while nothing is happening. */
-export const FIDGETS = ['wave', 'glance', 'stretch', 'tools', 'tap'];
+export const FIDGETS = [
+  'wave',
+  'glance',
+  'stretch',
+  'tools',
+  'tap',
+  'yawn',
+  'hum',
+];
+
+// Moves of its own: they do not count as something happening.
+const IDLE = new Set([...FIDGETS, 'sip', 'take', 'stow', 'bow', 'shine']);
+
+// It does not nod off in the middle of any of these.
+const RESTLESS = [
+  'is-thinking',
+  'is-walking',
+  'is-carried',
+  'is-inspecting',
+  'is-juggling',
+  'is-polishing',
+];
+
+/** How long it takes to leave, once turned off, in milliseconds. */
+export const LEAVE_MS = 450;
 
 // With nothing happening this long, it nods off.
 const SLEEP_AFTER_MS = 90_000;
@@ -179,6 +232,7 @@ export class ToolboxFigure {
   }
 
   // A reaction plays once, from the start even if it is already playing.
+  // Unless it is one of its own idle moves, it also wakes it.
   react(name) {
     const className = `do-${name}`;
     clearTimeout(this.timers.get(name));
@@ -193,7 +247,18 @@ export class ToolboxFigure {
         REACTIONS[name] ?? REACTIONS.info
       )
     );
-    this.awake();
+    if (!IDLE.has(name)) {
+      this.awake();
+    }
+  }
+
+  /** An idle fidget: a sip with a coffee in hand, else one at random. */
+  fidget(random = Math.random) {
+    if (this.is('holds-coffee')) {
+      this.react('sip');
+      return;
+    }
+    this.react(FIDGETS[Math.floor(random() * FIDGETS.length)]);
   }
 
   /** A notification of `mood` is being said: it talks, and shows how it feels. */
@@ -209,35 +274,56 @@ export class ToolboxFigure {
     this.awake();
   }
 
-  /** Walking towards the left or the right; null stops. */
+  /** Walking towards the left or the right; null stops. A walk is no
+   * activity of itself (scenes walk too), but it is not done asleep. */
   walking(direction) {
     this.set('is-walking', Boolean(direction));
     if (direction) {
       this.set('faces-left', direction === 'left');
+      if (this.is('is-sleeping')) {
+        this.awake();
+      }
     }
-    this.awake();
   }
 
-  carried(on) {
+  /** Picked up, or put down; put down after a shaking, it is dizzy. */
+  carried(on, { shaken = false } = {}) {
     this.set('is-carried', on);
     if (!on) {
-      this.react('land');
+      this.react(shaken ? 'dizzy' : 'land');
     }
     this.awake();
   }
 
-  // Anything happening wakes it, and starts the count to its next nap.
+  // Anything happening wakes it, with a yawn, and starts the count to its
+  // next nap.
   awake() {
+    const wasAsleep = this.is('is-sleeping');
     this.set('is-sleeping', false);
+    this.dozeLater();
+    if (wasAsleep) {
+      this.react('yawn');
+    }
+  }
+
+  dozeLater() {
     clearTimeout(this.timers.get('sleep'));
     this.timers.set(
       'sleep',
       setTimeout(() => {
-        if (!this.is('is-thinking')) {
+        if (RESTLESS.some((state) => this.is(state))) {
+          this.dozeLater();
+        } else {
           this.set('is-sleeping', true);
         }
       }, SLEEP_AFTER_MS)
     );
+  }
+
+  /** Turned off: it sinks out of sight, and takes no more clicks. */
+  leave() {
+    this.timers.forEach((timer) => clearTimeout(timer));
+    this.set('is-leaving', true);
   }
 
   /** Eyes towards a point on the page, from where the figure is. */

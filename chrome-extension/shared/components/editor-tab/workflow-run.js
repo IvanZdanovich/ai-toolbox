@@ -313,7 +313,7 @@ export const workflowRunMethods = {
       this.initChatThread([
         {
           role: 'system',
-          content: `You just ran the workflow "${workflow.name}". Answer follow-up questions about its result below.`,
+          content: `You just ran the workflow "${workflow.name}". Its inputs and result follow. Answer the follow-up questions from them. When a question needs something they do not hold, say so before you answer from general knowledge.`,
         },
         { role: 'user', content: `Workflow inputs:\n${inputsSummary}` },
         { role: 'assistant', content: run.output },

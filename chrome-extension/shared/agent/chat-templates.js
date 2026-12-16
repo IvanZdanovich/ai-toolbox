@@ -37,7 +37,7 @@ function instructions(templates) {
     const names = variablesOf(template).map(({ name }) => name);
     return `- "${template.name}": ${about}${names.length ? ` (variables: ${names.join(', ')})` : ''}`;
   });
-  return `The user has saved prompt templates. When a request fits one, call ${TOOL} with its name and each variable's value from this conversation. Then do what it returns. Leave out any value the conversation does not give, rather than inventing one. When no template fits, answer directly.
+  return `The user has saved prompt templates. When a request fits one, call ${TOOL} with its name and each variable's value from this conversation. Then do what it returns. Leave out any value the conversation does not give, rather than inventing one. Each description says when its template fits, and may name a template to use instead. When no template fits, answer directly.
 
 Templates:
 ${list.join('\n')}`;

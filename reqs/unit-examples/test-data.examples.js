@@ -114,21 +114,20 @@ export const fixtures = {
   // Sample settings configurations
   settings: {
     default: {
-      apiKey: '',
       provider: 'mock',
       defaultProvider: 'mock',
       theme: 'auto',
     },
 
     withOpenAI: {
-      apiKey: 'sk-test-key-12345',
+      apiKeys: { openai: 'sk-test-key-12345' },
       provider: 'openai',
       defaultProvider: 'openai',
       theme: 'light',
     },
 
     withClaude: {
-      apiKey: 'sk-ant-test-key-12345',
+      apiKeys: { claude: 'sk-ant-test-key-12345' },
       provider: 'claude',
       defaultProvider: 'claude',
       theme: 'dark',

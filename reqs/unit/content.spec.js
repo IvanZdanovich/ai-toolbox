@@ -1,7 +1,8 @@
 /**
  * Content script.
  *
- * chrome-extension/content/content.js imports no other app module — it talks
+ * chrome-extension/content/content.js, with the page-layer.js the worker
+ * injects just before it, imports no other app module — it talks
  * only to the page it is injected into and to the background worker over
  * chrome.runtime — so by the PICK step in specs.md this is a unit spec even
  * though it drives a real DOM: exactly one real app module, with the platform
@@ -28,12 +29,14 @@ import {
   uninstallChromeMock,
 } from '../support/chrome-api.mock.js';
 
+const LAYER = '../../chrome-extension/content/page-layer.js';
 const CONTENT = '../../chrome-extension/content/content.js';
 
 // Injected once per page, as Chrome does it: the script binds its listeners to
 // `document`, which outlives any one case here, so re-importing it per case
 // would leave every previous instance still listening.
 async function bootContentScript() {
+  await import(LAYER);
   await import(CONTENT);
   await vi.waitFor(() => {
     expect(chromeMock.runtime.onMessage._listeners).not.toHaveLength(0);
@@ -67,13 +70,34 @@ function selectTextOf(element) {
   selection.addRange(range);
 }
 
+// The script draws into a closed shadow root, which the page cannot reach;
+// the spec keeps the root Chrome hands back, as only the script itself would.
+const realAttachShadow = Element.prototype.attachShadow;
+let shadow = null;
+function keepShadowRoots() {
+  Element.prototype.attachShadow = function attachShadow(init) {
+    shadow = realAttachShadow.call(this, init);
+    return shadow;
+  };
+}
+
+function shown(selector) {
+  return shadow?.querySelector(selector) ?? null;
+}
+
 function overlay() {
-  return document.querySelector('.ai-toolbox-overlay-container');
+  return shown('.ai-toolbox-overlay-container');
+}
+
+// Toasts from earlier cases may still be fading out; the newest is last.
+function newestToast() {
+  return [...(shadow?.querySelectorAll('.ai-toolbox-toast') ?? [])].at(-1);
 }
 
 describe('Content: Given the content script injected into a page', () => {
   beforeAll(async () => {
     installChromeMock();
+    keepShadowRoots();
     await bootContentScript();
   });
 
@@ -83,6 +107,7 @@ describe('Content: Given the content script injected into a page', () => {
   });
 
   afterAll(() => {
+    Element.prototype.attachShadow = realAttachShadow;
     uninstallChromeMock();
     document.body.innerHTML = '';
   });
@@ -167,10 +192,37 @@ describe('Content: Given the content script injected into a page', () => {
 
       await vi.waitFor(() => {
         expect(
-          document.querySelectorAll('.ai-toolbox-overlay-container')
+          shadow.querySelectorAll('.ai-toolbox-overlay-container')
         ).toHaveLength(1);
       });
       expect(overlay().textContent).toContain('done');
+    });
+  });
+
+  describe('Content: When an overlay is on the page', () => {
+    it("Content: Then the page's own scripts cannot read the result", async () => {
+      await sendMessage({
+        action: 'showResultOverlay',
+        template: { name: 'Summarize' },
+        selectedText: '',
+        result: 'private summary',
+      });
+
+      expect(document.documentElement.textContent).not.toContain(
+        'private summary'
+      );
+    });
+
+    it('Content: Then it is styled with the CSS the worker sent', async () => {
+      await sendMessage({ action: 'useStyles', css: '.ai-toolbox-btn{}' });
+      await sendMessage({
+        action: 'showErrorOverlay',
+        template: { name: 'Summarize' },
+        selectedText: '',
+        error: 'failed',
+      });
+
+      expect(shown('style').textContent).toBe('.ai-toolbox-btn{}');
     });
   });
 
@@ -237,7 +289,9 @@ describe('Content: Given the content script injected into a page', () => {
 
       overlay()
         .querySelector('.ai-toolbox-result-text')
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        .dispatchEvent(
+          new MouseEvent('click', { bubbles: true, composed: true })
+        );
 
       expect(overlay()).not.toBeNull();
     });
@@ -278,6 +332,28 @@ describe('Content: Given the content script injected into a page', () => {
       expect(editor.value).toBe('aXb');
     });
 
+    it('Content: Then it offers the text in a toast when an editable area has no caret', async () => {
+      document.body.innerHTML =
+        '<div id="note" contenteditable tabindex="0"></div>';
+      const note = document.getElementById('note');
+      // jsdom does not compute isContentEditable; Chrome does.
+      Object.defineProperty(note, 'isContentEditable', { value: true });
+      note.focus();
+      window.getSelection().removeAllRanges();
+      await sendMessage({
+        action: 'showResultOverlay',
+        template: { name: 'Rewrite' },
+        selectedText: '',
+        result: 'Y',
+      });
+
+      overlay().querySelector('[data-action="insert"]').click();
+
+      await vi.waitFor(() => {
+        expect(newestToast().textContent).toContain('Y');
+      });
+    });
+
     it('Content: Then it offers the text in a toast when there is nowhere to insert it', async () => {
       document.body.innerHTML = '<input id="amount" type="number" />';
       document.getElementById('amount').focus();
@@ -291,9 +367,7 @@ describe('Content: Given the content script injected into a page', () => {
       overlay().querySelector('[data-action="insert"]').click();
 
       await vi.waitFor(() => {
-        expect(
-          document.querySelector('.ai-toolbox-toast').textContent
-        ).toContain('X');
+        expect(newestToast().textContent).toContain('X');
       });
     });
   });

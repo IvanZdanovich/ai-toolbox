@@ -35,6 +35,16 @@ describe('WorkflowSchema: Given a workflow about to be run', () => {
     });
   });
 
+  describe('WorkflowSchema: When an input has only its variable name to go on', () => {
+    it('WorkflowSchema: Then it labels the field from the name in sentence case', () => {
+      const [input] = describeWorkflowInputs({
+        steps: [{ prompt: 'Summarise the page. {what_to_look_for}' }],
+      });
+
+      expect(input.label).toBe('What to look for');
+    });
+  });
+
   describe('WorkflowSchema: When a step runs a saved template', () => {
     const template = {
       id: 't1',

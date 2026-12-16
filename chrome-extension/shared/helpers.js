@@ -1,16 +1,13 @@
 import { LIMITS } from './constants.js';
 
 export function generateId() {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2);
+  return crypto.randomUUID();
 }
 
-export function formatRelativeTime(date) {
-  if (typeof date === 'string') {
-    date = new Date(date);
-  }
-
-  const now = new Date();
-  const diffInSeconds = Math.floor((now - date) / 1000);
+/** How long before `now` the date was, in words; a week or more is a date. */
+export function formatRelativeTime(date, now = Date.now()) {
+  const then = new Date(date);
+  const diffInSeconds = Math.floor((now - then) / 1000);
 
   if (diffInSeconds < 60) {
     return 'just now';
@@ -31,7 +28,7 @@ export function formatRelativeTime(date) {
     return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
   }
 
-  return date.toLocaleString();
+  return then.toLocaleString();
 }
 
 // Appends a suffix, trimming the base name first so the result still fits
@@ -114,8 +111,10 @@ export function extractVariables(prompt) {
   return variables;
 }
 
+// Sentence case, like every other label in the app: `key_points` → "Key points".
 export function variableLabel(variable) {
-  return variable.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
+  const words = variable.replace(/_/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export function variablePlaceholder(variable) {
@@ -170,6 +169,19 @@ export function debounce(func, wait) {
   };
   debounced.cancel = () => clearTimeout(timeout);
   return debounced;
+}
+
+/**
+ * Runs each task once the one before it has settled, so a task that reads
+ * shared state sees what the previous one left there.
+ */
+export function oneAtATime() {
+  let last = Promise.resolve();
+  return (task) => {
+    const run = last.then(task);
+    last = run.catch(() => {});
+    return run;
+  };
 }
 
 // Waits, or rejects as soon as `signal` is aborted.

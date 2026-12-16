@@ -33,6 +33,8 @@ class AIService {
     // Share of mock-provider calls that fail, to demo error handling.
     // Set to 0 in tests so assertions on the mock path are deterministic.
     this.mockFailureRate = MOCK_FAILURE_RATE;
+    // What the mock provider's delay, failures and replies are drawn from.
+    this.random = Math.random;
   }
 
   // Settings are edited on another page, so a copy read once would keep calling
@@ -213,14 +215,14 @@ class AIService {
   }
 
   async processWithMock(signal) {
-    await sleep(Math.random() * 2000 + 500, signal);
+    await sleep(this.random() * 2000 + 500, signal);
 
-    if (Math.random() < this.mockFailureRate) {
+    if (this.random() < this.mockFailureRate) {
       throw new Error('Simulated AI service error for testing');
     }
 
     const reply =
-      MOCK_RESPONSES[Math.floor(Math.random() * MOCK_RESPONSES.length)];
+      MOCK_RESPONSES[Math.floor(this.random() * MOCK_RESPONSES.length)];
     return `${reply}\n\n${MOCK_NOTE}`;
   }
 
@@ -297,22 +299,8 @@ class AIService {
   }
 
   getApiKey(provider, settings = this.settings) {
-    const targetProvider = normalizeProviderId(provider || settings.provider);
-
-    // Check new apiKeys structure first
-    if (settings.apiKeys && settings.apiKeys[targetProvider]) {
-      return settings.apiKeys[targetProvider];
-    }
-
-    // Fallback to legacy apiKey field if it matches current provider
-    if (
-      settings.apiKey &&
-      targetProvider === normalizeProviderId(settings.provider)
-    ) {
-      return settings.apiKey;
-    }
-
-    return '';
+    const id = normalizeProviderId(provider || settings.provider);
+    return settings.apiKeys?.[id] || '';
   }
 
   resolveModel(providerId, settings = this.settings) {
@@ -366,12 +354,10 @@ class AIService {
       return { valid: false, message: 'API key is required' };
     }
 
-    // getApiKey() reads apiKeys[provider] before the legacy apiKey field, so
-    // the candidate key has to be set in both or the stored one wins.
+    // The candidate key replaces the stored one for this one call.
     const tempSettings = {
       ...this.settings,
       provider,
-      apiKey,
       apiKeys: { ...this.settings?.apiKeys, [provider]: apiKey },
       providerConfig: {
         ...this.settings?.providerConfig,

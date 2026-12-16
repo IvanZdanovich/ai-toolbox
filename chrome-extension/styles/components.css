@@ -722,6 +722,15 @@ select.form-input option:checked {
   overflow: hidden auto;
 }
 
+/* It scrolls, so it clips: room for the tail on the side towards the toolbox. */
+.assistant-bubbles.above .toast-container:has(.toast) {
+  padding-bottom: 8px;
+}
+
+.assistant-bubbles.below .toast-container:has(.toast) {
+  padding-top: 8px;
+}
+
 .toolbox {
   --tb-ink: #1f2937;
   --tb-limb: color-mix(in srgb, var(--color-primary) 45%, #111827);
@@ -1055,8 +1064,9 @@ select.form-input option:checked {
   animation: tb-peek 2.4s ease-in-out infinite;
 }
 
-/* Asleep. */
+/* Asleep: eyes shut as dark lines, not white slits. */
 .toolbox.is-sleeping .tb-eye {
+  fill: var(--tb-ink);
   animation: none;
   transform: scaleY(0.12);
 }
@@ -1665,7 +1675,7 @@ select.form-input option:checked {
 .assistant-bubbles .assistant-remark::after {
   content: '';
   position: absolute;
-  left: 20px;
+  left: calc(var(--tail-left, 26px) - 6px);
   width: 12px;
   height: 12px;
   background: inherit;
@@ -1691,8 +1701,31 @@ select.form-input option:checked {
 .assistant-bubbles.from-right .toast::after,
 .assistant-bubbles.from-right .browser-ai-hint::after,
 .assistant-bubbles.from-right .assistant-remark::after {
-  right: 20px;
+  right: calc(var(--tail-right, 26px) - 6px);
   left: auto;
+}
+
+/* Stacked, only the bubble next to the toolbox points at it; the others' tails
+   would poke into their neighbours. The tip waits while a toast is up, so it
+   comes after any toasts; the hint, when shown, before them. */
+.assistant-bubbles.above .toast:not(:last-child)::after,
+.assistant-bubbles.below .toast:not(:first-child)::after,
+.assistant-bubbles.above
+  .toast-container:has(~ .assistant-remark)
+  .toast::after,
+.assistant-bubbles.above
+  .browser-ai-hint:has(~ .toast-container .toast, ~ .assistant-remark)::after,
+.assistant-bubbles.below
+  .toast-container:has(.toast)
+  ~ .assistant-remark::after,
+.assistant-bubbles.below
+  .browser-ai-hint:not(.hidden)
+  ~ .toast-container
+  .toast::after,
+.assistant-bubbles.below
+  .browser-ai-hint:not(.hidden)
+  ~ .assistant-remark::after {
+  display: none;
 }
 
 /* Props for the idle scenes (assistant-scenes.js), hidden unless held. */
@@ -2007,6 +2040,485 @@ select.form-input option:checked {
 
 .assistant-bubbles .assistant-remark {
   cursor: pointer;
+}
+
+/* Props and effects for the newer moves, hidden unless in use. */
+.tb-cloth,
+.tb-juggle,
+.tb-swirl {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+/* In the arm, whose paths are strokes only: named with it to be filled. */
+.tb-arm .tb-cloth {
+  fill: #fde68a;
+  stroke: #d97706;
+  stroke-width: 0.6;
+}
+
+.tb-ball {
+  fill: #9ca3af;
+  stroke: var(--tb-ink);
+  stroke-width: 0.6;
+}
+
+.tb-ball:nth-child(2) {
+  fill: var(--color-warning);
+}
+
+.tb-ball:nth-child(3) {
+  fill: color-mix(in srgb, var(--color-primary) 80%, #fff);
+}
+
+.tb-notes ellipse {
+  fill: var(--color-primary-text);
+}
+
+.tb-note-stem {
+  fill: none;
+  stroke: var(--color-primary-text);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+}
+
+.tb-orbit {
+  fill: #facc15;
+  transform-origin: 32px 22px;
+}
+
+/* Flattened, so the stars circle round its head rather than across it. */
+.tb-dizzy {
+  transform-origin: 32px 22px;
+  transform: scaleY(0.4);
+}
+
+.tb-swirl {
+  fill: none;
+  stroke: var(--tb-ink);
+  stroke-width: 1;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Asleep: its face droops and lifts with each breath. */
+.toolbox.is-sleeping .tb-face {
+  animation: tb-nod 5s ease-in-out infinite;
+}
+
+.toolbox.is-sleeping .tb-arm-left {
+  transform: rotate(-8deg);
+}
+
+.toolbox.is-sleeping .tb-arm-right {
+  transform: rotate(8deg);
+}
+
+/* A yawn: when woken, and now and then. */
+.toolbox.do-yawn .tb-mouth-smile {
+  opacity: 0;
+}
+
+.toolbox.do-yawn .tb-mouth-open {
+  opacity: 1;
+  animation: tb-yawn 1.5s ease-in-out;
+}
+
+.toolbox.do-yawn .tb-eye {
+  animation: tb-squint 1.5s ease-in-out;
+}
+
+.toolbox.do-yawn .tb-arm-left {
+  animation: tb-reach-left 1.5s ease-in-out;
+}
+
+.toolbox.do-yawn .tb-arm-right {
+  animation: tb-reach-right 1.5s ease-in-out;
+}
+
+.toolbox.do-yawn .tb-body {
+  animation: tb-stretch 1.5s ease-in-out;
+}
+
+/* Humming: notes float up, and it sways to them. */
+.toolbox.do-hum .tb-notes {
+  opacity: 1;
+}
+
+.toolbox.do-hum .tb-notes g {
+  animation: tb-rise 1.2s ease-out 2;
+}
+
+.toolbox.do-hum .tb-notes g:nth-child(2) {
+  animation-delay: 0.6s;
+}
+
+.toolbox.do-hum .tb-body {
+  animation: tb-sway 0.8s ease-in-out 3;
+}
+
+.toolbox.do-hum .tb-eye {
+  animation: tb-squint 2.4s ease-in-out;
+}
+
+/* A sip of the coffee it holds: brought in, tipped, eyes closed. */
+.toolbox.do-sip .tb-arm-right {
+  animation: tb-sip-arm 1.4s ease-in-out;
+}
+
+.toolbox.do-sip .tb-cup {
+  transform-origin: 59.5px 52.5px;
+  animation: tb-sip-cup 1.4s ease-in-out;
+}
+
+.toolbox.do-sip .tb-eye {
+  animation: tb-squint 1.4s ease-in-out;
+}
+
+/* Dizzy, put down after a shaking: stars round its head, swirling eyes, a
+   wobble. */
+.toolbox.do-dizzy .tb-dizzy,
+.toolbox.do-dizzy .tb-swirl {
+  opacity: 1;
+}
+
+.toolbox.do-dizzy .tb-orbit {
+  animation: tb-spin 1.1s linear 2;
+}
+
+.toolbox.do-dizzy .tb-swirl {
+  animation: tb-spin 0.7s linear 3 reverse;
+}
+
+.toolbox.do-dizzy .tb-pupils,
+.toolbox.do-dizzy .tb-mouth-smile {
+  opacity: 0;
+}
+
+.toolbox.do-dizzy .tb-mouth-open {
+  opacity: 1;
+  transform: scale(0.6);
+}
+
+.toolbox.do-dizzy .tb-walker {
+  animation: tb-wobble 1.1s ease-in-out 2;
+}
+
+/* Juggling three nuts from inside itself, hands up and out. */
+.toolbox.is-juggling .tb-juggle {
+  opacity: 1;
+}
+
+.toolbox.is-juggling .tb-ball {
+  animation: tb-juggle 1.2s linear infinite;
+}
+
+.toolbox.is-juggling .tb-ball:nth-child(2) {
+  animation-delay: -0.4s;
+}
+
+.toolbox.is-juggling .tb-ball:nth-child(3) {
+  animation-delay: -0.8s;
+}
+
+.toolbox.is-juggling .tb-arm-left {
+  animation: tb-toss-left 0.6s ease-in-out infinite alternate;
+}
+
+.toolbox.is-juggling .tb-arm-right {
+  animation: tb-toss-right 0.6s ease-in-out infinite alternate-reverse;
+}
+
+.toolbox.is-juggling .tb-pupils {
+  animation: tb-follow 1.2s ease-in-out infinite;
+}
+
+.toolbox.is-juggling .tb-mouth-smile {
+  opacity: 0;
+}
+
+.toolbox.is-juggling .tb-mouth-open {
+  opacity: 1;
+  transform: scale(0.7);
+}
+
+/* Taking a bow, after a show. */
+.toolbox.do-bow .tb-body {
+  animation: tb-bow 0.9s ease-in-out;
+}
+
+.toolbox.do-bow .tb-arm-left {
+  animation: tb-bow-arm 0.9s ease-in-out;
+}
+
+/* Polishing itself with a cloth, until it shines. */
+.toolbox.holds-cloth .tb-cloth {
+  opacity: 1;
+}
+
+.toolbox.is-polishing .tb-arm-right {
+  animation: tb-rub 0.5s ease-in-out infinite alternate;
+}
+
+.toolbox.is-polishing .tb-pupils {
+  transform: translate(1.4px, 1.6px);
+}
+
+.toolbox.is-polishing .tb-shine {
+  animation: tb-gleam 1.2s ease-in-out infinite;
+}
+
+.toolbox.do-shine .tb-sparkles {
+  opacity: 1;
+  animation: tb-sparkle 1.1s ease-out;
+}
+
+.toolbox.do-shine .tb-shine,
+.toolbox.do-shine .tb-lid-shine {
+  opacity: 1;
+}
+
+.toolbox.do-shine .tb-walker {
+  animation: tb-hop 0.6s ease-out;
+}
+
+/* Put away is the cloth, when it holds one, not the tool. */
+.toolbox.do-stow.holds-cloth .tb-handtool {
+  opacity: 0;
+  animation: none;
+}
+
+.toolbox.do-stow.holds-cloth .tb-cloth {
+  transform-box: fill-box;
+  animation: tb-put 1s ease-in forwards;
+}
+
+/* Turned off: it sinks out of sight. */
+.toolbox.is-leaving .tb-walker {
+  animation: tb-leave 0.45s ease-in forwards;
+}
+
+.toolbox.is-leaving .tb-effects {
+  opacity: 0;
+}
+
+@keyframes tb-nod {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(1.2px);
+  }
+}
+
+@keyframes tb-yawn {
+  0%,
+  100% {
+    transform: scale(0.4);
+  }
+
+  35%,
+  70% {
+    transform: scale(1.4, 1.8);
+  }
+}
+
+@keyframes tb-squint {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  30%,
+  75% {
+    transform: scaleY(0.2);
+  }
+}
+
+@keyframes tb-sway {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  25% {
+    transform: rotate(-4deg);
+  }
+
+  75% {
+    transform: rotate(4deg);
+  }
+}
+
+/* The arm swings across to its mouth; the cup turns back about the hand
+   that holds it, so it stays upright, tipped towards the face. */
+@keyframes tb-sip-arm {
+  0%,
+  100% {
+    transform: rotate(-25deg);
+  }
+
+  35%,
+  70% {
+    transform: rotate(80deg);
+  }
+}
+
+@keyframes tb-sip-cup {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  35%,
+  70% {
+    transform: rotate(-110deg);
+  }
+}
+
+@keyframes tb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tb-wobble {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  25% {
+    transform: rotate(-5deg) translateX(-1px);
+  }
+
+  75% {
+    transform: rotate(5deg) translateX(1px);
+  }
+}
+
+/* A cascade: from the left hand high over its head into the right, and back
+   on a lower arc, so the balls cross at different heights and none passes in
+   front of its face. */
+@keyframes tb-juggle {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  12% {
+    transform: translate(10px, -19px);
+  }
+
+  25% {
+    transform: translate(26px, -26px);
+  }
+
+  37% {
+    transform: translate(42px, -19px);
+  }
+
+  50% {
+    transform: translate(52px, 0);
+  }
+
+  62% {
+    transform: translate(42px, -9px);
+  }
+
+  75% {
+    transform: translate(26px, -12px);
+  }
+
+  87% {
+    transform: translate(10px, -9px);
+  }
+}
+
+@keyframes tb-toss-left {
+  from {
+    transform: rotate(80deg);
+  }
+
+  to {
+    transform: rotate(80deg);
+  }
+}
+
+@keyframes tb-toss-right {
+  from {
+    transform: rotate(-80deg);
+  }
+
+  to {
+    transform: rotate(-100deg);
+  }
+}
+
+@keyframes tb-follow {
+  0%,
+  100% {
+    transform: translate(-1.4px, -1.6px);
+  }
+
+  50% {
+    transform: translate(1.4px, -1.6px);
+  }
+}
+
+@keyframes tb-bow {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  40%,
+  60% {
+    transform: rotate(12deg) translateY(1px);
+  }
+}
+
+@keyframes tb-bow-arm {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+
+  40%,
+  60% {
+    transform: rotate(-70deg);
+  }
+}
+
+@keyframes tb-rub {
+  from {
+    transform: rotate(35deg);
+  }
+
+  to {
+    transform: rotate(75deg);
+  }
+}
+
+@keyframes tb-gleam {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes tb-leave {
+  to {
+    opacity: 0;
+    transform: translateY(14px) scale(0.4);
+  }
 }
 
 /* Pointed at: it perks up, ready to be picked up. */

@@ -477,6 +477,21 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       );
     });
 
+    it('Sidepanel: Then shaken about and put down, it is dizzy rather than landing', async () => {
+      await bootSidePanel();
+      await vi.waitFor(() => expect(toolbox()).not.toBeNull());
+
+      pointer('pointerdown', 500, 500);
+      for (let i = 0; i < 6; i += 1) {
+        pointer('pointermove', 300, 500);
+        pointer('pointermove', 500, 500);
+      }
+      pointer('pointerup', 500, 500);
+
+      expect(toolbox().classList.contains('do-dizzy')).toBe(true);
+      expect(toolbox().classList.contains('do-land')).toBe(false);
+    });
+
     it('Sidepanel: Then clicked, it opens a chat', async () => {
       await bootSidePanel();
       await vi.waitFor(() => expect(toolbox()).not.toBeNull());
@@ -829,7 +844,8 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
       });
       await chromeMock.storage.session.set({
         run_request: {
-          templateId: fixtures.templates.email.id,
+          type: 'template',
+          id: fixtures.templates.email.id,
           selectedText: 'Dear Ada',
           windowId: 1,
         },
@@ -843,6 +859,129 @@ describe('Sidepanel: Given the side panel booted against its real markup', () =>
         )
       );
       expect(testUtils.getStorageState('session')).toEqual({});
+    });
+  });
+
+  describe('Sidepanel: When Settings says what to open on', () => {
+    // A fresh panel: nothing kept from a visit to Settings.
+    beforeEach(() => {
+      window.sessionStorage.clear();
+    });
+
+    // The email template, and `more` beside it; storage is replaced whole.
+    function store(more = {}) {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.TEMPLATES]: [fixtures.templates.email],
+        [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+        [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
+        ...more,
+      });
+    }
+
+    function activeTitle() {
+      return document.querySelector(
+        '.editor-tab-section.active .editor-tab-title'
+      )?.textContent;
+    }
+
+    it('Sidepanel: Then it opens on its lists while nothing is chosen', async () => {
+      store();
+      const app = await bootSidePanel();
+      await testUtils.waitFor(10);
+
+      expect(app.editorTabs.open.size).toBe(0);
+    });
+
+    it('Sidepanel: Then it opens the chosen template ready to run', async () => {
+      store({
+        [STORAGE_KEYS.QUICK_ACCESS]: {
+          start: `template:${fixtures.templates.email.id}`,
+        },
+      });
+
+      await bootSidePanel();
+
+      await vi.waitFor(() =>
+        expect(activeTitle()).toBe(`Run: ${fixtures.templates.email.name}`)
+      );
+    });
+
+    it('Sidepanel: Then “last used” opens the run form opened last time', async () => {
+      store({
+        [STORAGE_KEYS.QUICK_ACCESS]: { start: 'last' },
+      });
+      const first = await bootSidePanel();
+      first.editorTabs.add('template', 'run', fixtures.templates.email.id);
+      await vi.waitFor(() =>
+        expect(testUtils.getStorageState('local')[STORAGE_KEYS.LAST_USED]).toBe(
+          `template:${fixtures.templates.email.id}`
+        )
+      );
+      document.body.innerHTML = '';
+
+      await bootSidePanel();
+
+      await vi.waitFor(() =>
+        expect(activeTitle()).toBe(`Run: ${fixtures.templates.email.name}`)
+      );
+    });
+
+    it('Sidepanel: Then coming back from Settings does not open it again', async () => {
+      store({
+        [STORAGE_KEYS.QUICK_ACCESS]: {
+          start: `template:${fixtures.templates.email.id}`,
+        },
+      });
+      const first = await bootSidePanel();
+      await vi.waitFor(() => expect(first.editorTabs.open.size).toBe(1));
+      // What going to Settings keeps, after the tab was closed.
+      window.sessionStorage.setItem('aiToolbox.openEditorTabs', '[]');
+      document.body.innerHTML = '';
+
+      const back = await bootSidePanel();
+      await testUtils.waitFor(10);
+
+      expect(back.editorTabs.open.size).toBe(0);
+    });
+
+    it('Sidepanel: Then a workflow asked for from a page opens with the selection in it', async () => {
+      store({
+        [STORAGE_KEYS.WORKFLOWS]: [
+          {
+            id: 'w1',
+            name: 'Flow',
+            createdAt: new Date(0).toISOString(),
+            steps: [
+              {
+                id: 's1',
+                name: 'Draft',
+                type: 'prompt',
+                outputKey: 'draft',
+                prompt: 'On {topic}',
+              },
+            ],
+          },
+        ],
+        [STORAGE_KEYS.QUICK_ACCESS]: {
+          start: `template:${fixtures.templates.email.id}`,
+        },
+      });
+      await chromeMock.storage.session.set({
+        run_request: {
+          type: 'workflow',
+          id: 'w1',
+          selectedText: 'otters',
+          windowId: 1,
+        },
+      });
+
+      const app = await bootSidePanel();
+
+      await vi.waitFor(() =>
+        expect(document.querySelector('[name="topic"]')?.value).toBe('otters')
+      );
+      // The run asked for, not the start entry beside it.
+      expect(app.editorTabs.open.size).toBe(1);
     });
   });
 

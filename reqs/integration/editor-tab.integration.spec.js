@@ -156,11 +156,14 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
     testUtils.setStorageState({
       [STORAGE_KEYS.SETTINGS]: {
         provider: 'openai',
-        apiKeys: { openai: 'sk-test' },
       },
       [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
       [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
     });
+    testUtils.addStorageState(
+      { [STORAGE_KEYS.API_KEYS]: { openai: 'sk-test' } },
+      'local'
+    );
     chatReplies = [];
     chatRequests = [];
     installFetchDouble();
@@ -1466,6 +1469,46 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       });
     });
 
+    it('EditorTab: Then renaming a result leaves the saved workflow as it was until it is saved', async () => {
+      const template = await modules.templateManager.createTemplate({
+        name: 'Translate',
+        prompt: 'Translate {text}',
+        inputs: [{ name: 'text', label: 'Text' }],
+      });
+      const saved = await modules.workflowManager.createWorkflow({
+        name: 'Flow',
+        steps: [
+          {
+            name: 'Summary',
+            type: 'prompt',
+            outputKey: 'step_1',
+            prompt: 'Summarize {article}',
+          },
+          {
+            name: 'Translation',
+            type: 'template',
+            outputKey: 'step_2',
+            templateId: template.id,
+            fill: { text: 'steps.step_1' },
+          },
+        ],
+      });
+      const tab = await openTab({
+        type: 'workflow',
+        mode: 'edit',
+        id: saved.id,
+      });
+      await vi.waitFor(() => expect(tab.qa('.workflow-step')).toHaveLength(2));
+
+      set(field(tab, 0, 'outputKey'), 'summary');
+      expect(tab.readWorkflow().steps[1].fill).toEqual({
+        text: 'steps.summary',
+      });
+
+      const stored = await modules.workflowManager.getWorkflow(saved.id);
+      expect(stored.steps[1].fill).toEqual({ text: 'steps.step_1' });
+    });
+
     it('EditorTab: Then a template step moved before the result it uses is flagged', async () => {
       const tab = await templateSecond();
 
@@ -1630,6 +1673,112 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       );
       const outputs = [...tab.qa('.run-step-output .result-content')];
       expect(outputs.map(({ textContent }) => textContent)).toEqual([long]);
+    });
+  });
+
+  describe('EditorTab: When parts of a workflow are generated', () => {
+    const stepPrompt = (tab, index) =>
+      tab.qa('.workflow-step')[index].querySelector('[data-field="prompt"]');
+    const generateStep = (tab, index) => {
+      const card = tab.qa('.workflow-step')[index];
+      card.querySelector('[data-role="generate-step-btn"]').click();
+    };
+
+    async function openEditor(steps = 2) {
+      const tab = await openTab({ type: 'workflow', mode: 'edit' });
+      await vi.waitFor(() => expect(tab.qa('.workflow-step')).toHaveLength(1));
+      for (let i = 1; i < steps; i++) {
+        tab.q('[data-role="add-step-btn"]').click();
+      }
+      tab.q('[data-role="workflow-name"]').value = 'Flow';
+      return tab;
+    }
+
+    it('EditorTab: Then a generated step prompt is written into that step only', async () => {
+      const tab = await openEditor();
+      chatReplies.push('Compare {previous} with last year.');
+
+      generateStep(tab, 1);
+
+      await vi.waitFor(() =>
+        expect(stepPrompt(tab, 1).value).toBe(
+          'Compare {previous} with last year.'
+        )
+      );
+      expect(stepPrompt(tab, 0).value).toBe('');
+    });
+
+    it('EditorTab: Then the request for a step shows it the result of the step before', async () => {
+      const tab = await openEditor();
+      chatReplies.push('Done');
+
+      generateStep(tab, 1);
+
+      await vi.waitFor(() => expect(chatRequests).toHaveLength(1));
+      expect(chatRequests[0].messages.at(-1).content).toContain(
+        '{previous} is the result of step 1'
+      );
+    });
+
+    it('EditorTab: Then the step’s draft is sent to be developed, and can be had back', async () => {
+      const tab = await openEditor();
+      const field = stepPrompt(tab, 1);
+      modules.textEditing.writeText(field, 'Compare things');
+      chatReplies.push('Compare {previous} with last year.');
+
+      generateStep(tab, 1);
+      await vi.waitFor(() =>
+        expect(field.value).toBe('Compare {previous} with last year.')
+      );
+      modules.textEditing.undo(field);
+
+      expect(chatRequests[0].messages.at(-1).content).toContain(
+        "Draft of this step's prompt:\nCompare things"
+      );
+      expect(field.value).toBe('Compare things');
+    });
+
+    it('EditorTab: Then a step is generated only once the workflow has a name', async () => {
+      const tab = await openEditor();
+      tab.q('[data-role="workflow-name"]').value = '';
+
+      generateStep(tab, 0);
+
+      await vi.waitFor(() =>
+        expect(document.getElementById('toastContainer').textContent).toContain(
+          'Give the workflow a name first'
+        )
+      );
+      expect(chatRequests).toHaveLength(0);
+    });
+
+    it('EditorTab: Then a generated workflow description can be undone', async () => {
+      const tab = await openEditor();
+      const description = tab.q('[data-role="workflow-description"]');
+      const undoButton = tab.q('[data-role="undo-workflow-description-btn"]');
+      description.value = 'Mine';
+      chatReplies.push('Use when you need a flow.');
+
+      tab.q('[data-role="generate-workflow-description-btn"]').click();
+      await vi.waitFor(() =>
+        expect(description.value).toBe('Use when you need a flow.')
+      );
+      undoButton.click();
+
+      expect(description.value).toBe('Mine');
+      expect(undoButton.classList.contains('hidden')).toBe(true);
+    });
+
+    it('EditorTab: Then a step that runs a saved template offers nothing to generate', async () => {
+      const tab = await openEditor(1);
+      const type = tab.q('[data-field="type"]');
+      type.value = 'template';
+      type.dispatchEvent(new Event('change', { bubbles: true }));
+
+      await vi.waitFor(() =>
+        expect(tab.q('[data-field="templateId"]')).not.toBeNull()
+      );
+      expect(tab.q('[data-role="generate-step-btn"]')).toBeNull();
     });
   });
 

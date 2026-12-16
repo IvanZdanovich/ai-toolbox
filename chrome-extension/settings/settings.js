@@ -15,7 +15,8 @@ import {
   startAssistant,
   Toast,
 } from '../shared/components/index.js';
-import { exportBackup, importBackup } from './backup.js';
+import { bindBackup } from './backup.js';
+import { bindQuickAccess } from './quick-access.js';
 import {
   ConnectionTest,
   missingField,
@@ -86,12 +87,6 @@ class SettingsPage {
       on(id, 'input', () => this.connectionTest.clear());
       on(id, 'change', () => this.connectionTest.clear());
     }
-
-    on('exportDataBtn', 'click', () => this.exportData());
-    on('importDataBtn', 'click', () =>
-      document.getElementById('importFileInput').click()
-    );
-    on('importFileInput', 'change', (e) => this.importData(e.target.files[0]));
   }
 
   populateForm() {
@@ -213,11 +208,6 @@ class SettingsPage {
       apiKeys: { ...EMPTY_API_KEYS, ...this.settings.apiKeys },
       providerConfig: { ...this.settings.providerConfig },
     };
-    // The single-key field of old settings has served its purpose once its key
-    // is under its own provider.
-    const legacyProvider = normalizeProviderId(this.settings.provider);
-    settings.apiKeys[legacyProvider] ||= this.settings.apiKey || '';
-
     const { apiKey, ...shown } = this.readProviderFields();
     const edits = {
       [this.selectedProvider]: { apiKey, ...shown },
@@ -230,7 +220,6 @@ class SettingsPage {
         ...config,
       };
     }
-    settings.apiKey = settings.apiKeys[settings.provider];
     return settings;
   }
 
@@ -314,44 +303,6 @@ class SettingsPage {
     }
   }
 
-  async exportData() {
-    try {
-      await exportBackup();
-      Toast.show('Backup saved to your downloads', 'success');
-    } catch (error) {
-      console.error('Export failed:', error);
-      Toast.show('Could not export a backup. Try again.', 'error');
-    }
-  }
-
-  async importData(file) {
-    if (!file) {
-      return;
-    }
-
-    try {
-      const { added, errors } = await importBackup(file);
-      if (added.length > 0) {
-        Toast.show(`Imported ${added.join(' and ')}`, 'success');
-        void showStorageUsage();
-      }
-      if (errors.length > 0) {
-        console.warn('Import errors:', errors);
-        Toast.show(
-          errors.length === 1
-            ? errors[0]
-            : `${errors.length} items failed to import. First: ${errors[0]}`,
-          'warning'
-        );
-      }
-    } catch (error) {
-      console.error('Import failed:', error);
-      Toast.show(`Failed to import data: ${error.message}`, 'error');
-    } finally {
-      document.getElementById('importFileInput').value = '';
-    }
-  }
-
   // A fresh navigation, not history.back(): the panel has to boot again to
   // pick up the settings saved here.
   async goBack() {
@@ -390,6 +341,12 @@ void bindHistoryLimits(
   document.getElementById('historyMaxEntries'),
   document.getElementById('historyMaxAge')
 );
+bindBackup(
+  document.getElementById('exportDataBtn'),
+  document.getElementById('importDataBtn'),
+  document.getElementById('importFileInput')
+);
+void bindQuickAccess(document.getElementById('quickAccess'));
 void bindAssistantControls(
   document.getElementById('assistantShown'),
   document.getElementById('assistantHomeBtn'),

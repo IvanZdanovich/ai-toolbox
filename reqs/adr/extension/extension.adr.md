@@ -77,11 +77,14 @@
   through DOM events from `assistant-signals.js` (`signalMood`, `signalBusy`), which `Toast.show`, chat and runs send whether or not anyone listens, so nothing depends on it. Whether it is shown is kept in `assistant.shown`, on at first, applied at
   once on every open page through storage events. Besides notifications it gives tips of its own, from `assistant-remarks.js`, about the screen it is on, which each page supplies (`sidepanel/assistant-hints.js`, `settings/assistant-hints.js`): left
   alone it says one, then none until the user touches it (clicks, drags or moves it), so it never nags; never over a notification, while something works or while it is away in a scene; unseen tips first (`assistant.hintsSeen`); all off with "Tips"
-  (`assistant.chatty`). Bubbles have no close button: a click or Escape on the toolbox closes them. When bored (30 s with nothing happening) it may play a scene from `assistant-scenes.js` (fetching a coffee it holds until touched, then throws away;
-  reading a book sitting on the bottom bar; inspecting a tool from inside itself); anything that happens ends a scene and puts it back where it stood at once. Drag and keys live in `assistant-handling.js`, keeping the toolbox module under the line
-  limit. Rejected: docking it into a button or header, which ties it to one page's layout and leaves it under dialogs; a second notification channel for it, which would have to be kept in step with toasts and announced twice.
+  (`assistant.chatty`). Bubbles have no close button: a click or Escape on the toolbox closes them. When bored (30 s with nothing happening) it may play a scene from `assistant-scenes.js` (fetching a coffee it holds, sipping, until touched, then
+  throws away; reading a book sitting on the bottom bar; inspecting a tool from inside itself; strolling along its line and humming back; juggling and taking a bow; polishing itself until it shines); anything that happens ends a scene and puts it
+  back where it stood at once. Drag and keys live in `assistant-handling.js`, keeping the toolbox module under the line limit. Rejected: docking it into a button or header, which ties it to one page's layout and leaves it under dialogs; a second
+  notification channel for it, which would have to be kept in step with toasts and announced twice.
 - **consequences:** the figure lies over page content wherever it is put, by design, and only it and its bubbles take clicks. Toast's slide-in becomes a pop from the toolbox while it is on. Arrow-key moves are saved once they stop, as sync storage
-  allows few writes a minute. Animations stop under prefers-reduced-motion through `base.css`, and every state also shows without them. History entries of failed runs now carry `error`, the reason shown in History.
+  allows few writes a minute. Only what the user or the page does keeps it awake: its own fidgets and scenes do not, so it does nod off after 90 s, and yawns when woken. Put down after being shaken (a long carry that ends near where it began) it is
+  dizzy rather than landing; turned off, it sinks out of sight before it is removed. Animations stop under prefers-reduced-motion through `base.css`, and every state also shows without them. History entries of failed runs now carry `error`, the
+  reason shown in History.
 - **constraints:** none
 - **rules:** none
 - **spec_changes:** functional · implementation
@@ -109,9 +112,14 @@
 
 - **status:** accepted
 - **date:** 2026-12-15
-- **context:** the follow-up conversation under a template or workflow run lived only in its tab, so it was gone once the tab closed, and History could rerun a run but not carry on from it. Opening Settings in the panel's place also dropped every open tab, as the panel's page was replaced.
-- **decision:** a run's History entry carries `messages`, the conversation about its result, saved by `historyManager.saveConversation` as the run is recorded and after each reply. An `EditorTab` opened with `entryId` reopens that run with its result and conversation; History offers Continue on any run with a result, and an entry recorded before `messages` existed is carried on from its inputs and result. Before Settings replaces the panel, `EditorTabs.remember()` keeps each tab's `restorable()` description in `sessionStorage`, and the panel reopens them when it boots again. Rejected: turning a continued run into a chat entry, which would lose its inputs, status and Rerun; showing Settings as a layer inside the panel, which makes the Settings page something the panel embeds; keeping unsaved editor fields across the trip, which no other path through the panel does.
-- **consequences:** run entries grow by their conversation in storage, within the same History limits. What is unsaved in an editor is still lost on going to Settings from a list, after a confirmation; a chat that History does not have yet is not reopened. `sessionStorage` lives as long as the panel stays open, so the remembered tabs are cleared on boot and never come back in a later session.
+- **context:** the follow-up conversation under a template or workflow run lived only in its tab, so it was gone once the tab closed, and History could rerun a run but not carry on from it. Opening Settings in the panel's place also dropped every
+  open tab, as the panel's page was replaced.
+- **decision:** a run's History entry carries `messages`, the conversation about its result, saved by `historyManager.saveConversation` as the run is recorded and after each reply. An `EditorTab` opened with `entryId` reopens that run with its result
+  and conversation; History offers Continue on any run with a result, and an entry recorded before `messages` existed is carried on from its inputs and result. Before Settings replaces the panel, `EditorTabs.remember()` keeps each tab's
+  `restorable()` description in `sessionStorage`, and the panel reopens them when it boots again. Rejected: turning a continued run into a chat entry, which would lose its inputs, status and Rerun; showing Settings as a layer inside the panel, which
+  makes the Settings page something the panel embeds; keeping unsaved editor fields across the trip, which no other path through the panel does.
+- **consequences:** run entries grow by their conversation in storage, within the same History limits. What is unsaved in an editor is still lost on going to Settings from a list, after a confirmation; a chat that History does not have yet is not
+  reopened. `sessionStorage` lives as long as the panel stays open, so the remembered tabs are cleared on boot and never come back in a later session.
 - **constraints:** none
 - **rules:** none
 - **spec_changes:** functional
@@ -122,8 +130,11 @@
 
 - **status:** accepted
 - **date:** 2026-12-15
-- **context:** `shared/` had grown to 27 files spanning storage, AI providers, the template and workflow library, agent runs, History and helpers, with the assistant's six files mixed into `components/`. Finding where a change belongs meant reading file names one by one.
-- **decision:** group the files into `storage/`, `ai/`, `library/` and `agent/`, and the assistant into `components/assistant/`, keeping `shared/index.js` and `shared/components/index.js` the only entries from outside, as `SHARED_PUBLIC_ENTRIES` already enforces. The folders get no `index.js` of their own and files import each other directly. Rejected: an entry per folder, because `library/workflow-schema.js` uses `agent/agent-tools.js` and `agent/agent-runtime.js` uses `library/template-manager.js`, so imports through folder entries would be a cycle; and a flat `shared/`, which no longer fits on one screen.
+- **context:** `shared/` had grown to 27 files spanning storage, AI providers, the template and workflow library, agent runs, History and helpers, with the assistant's six files mixed into `components/`. Finding where a change belongs meant reading
+  file names one by one.
+- **decision:** group the files into `storage/`, `ai/`, `library/` and `agent/`, and the assistant into `components/assistant/`, keeping `shared/index.js` and `shared/components/index.js` the only entries from outside, as `SHARED_PUBLIC_ENTRIES`
+  already enforces. The folders get no `index.js` of their own and files import each other directly. Rejected: an entry per folder, because `library/workflow-schema.js` uses `agent/agent-tools.js` and `agent/agent-runtime.js` uses
+  `library/template-manager.js`, so imports through folder entries would be a cycle; and a flat `shared/`, which no longer fits on one screen.
 - **consequences:** every path into `shared/` moved once; specs keep their flat names, as `KEEP_LEVELS_FLAT` asks. A folder boundary is a convention, not a lint rule, until the library and the agent stop depending on each other.
 - **constraints:** `SHARED_PUBLIC_ENTRIES`, `SHARED_CONSUMERS` (`chrome-extension/constraints/shared.constraints.js`), unchanged
 - **rules:** none
@@ -135,11 +146,51 @@
 
 - **status:** accepted
 - **date:** 2026-12-16
-- **context:** the extension was installed with `<all_urls>`, which Chrome presents as "read and change all your data on all websites", though only the agent's page tools and a typed provider address use it. The agent's fetch tool also followed redirects, and an extension cannot see where a redirect points before following it, so a public page could send the request to an address on the user's own network.
-- **decision:** `host_permissions` lists the providers' addresses and localhost; `<all_urls>` moves to `optional_host_permissions`, asked for by `shared/site-access.js` when a workflow whose steps read or fetch pages is run, and for a typed provider address when it is saved or tested. The right-click overlay uses `activeTab`, which a context-menu click grants for that tab. The fetch tool follows no redirect (`redirect: 'manual'`) and fetches `http://` addresses over https, since that is the redirect most pages make. Rejected: blocking private addresses with `declarativeNetRequest`, which would also block Ollama and llama.cpp on localhost and cannot tell a provider call from a tool's.
-- **consequences:** a workflow that reads pages asks once, on its first run; refused, its tools tell the model how to allow it. A page that only redirects cannot be fetched; the model is told to fetch the address it leads to. A host that resolves to a private address is still not caught, as an extension cannot resolve names. Installs that had `<all_urls>` keep what Chrome kept for them.
+- **context:** the extension was installed with `<all_urls>`, which Chrome presents as "read and change all your data on all websites", though only the agent's page tools and a typed provider address use it. The agent's fetch tool also followed
+  redirects, and an extension cannot see where a redirect points before following it, so a public page could send the request to an address on the user's own network.
+- **decision:** `host_permissions` lists the providers' addresses and localhost; `<all_urls>` moves to `optional_host_permissions`, asked for by `shared/site-access.js` when a workflow whose steps read or fetch pages is run, and for a typed provider
+  address when it is saved or tested. The right-click overlay uses `activeTab`, which a context-menu click grants for that tab. The fetch tool follows no redirect (`redirect: 'manual'`) and fetches `http://` addresses over https, since that is the
+  redirect most pages make. Rejected: blocking private addresses with `declarativeNetRequest`, which would also block Ollama and llama.cpp on localhost and cannot tell a provider call from a tool's.
+- **consequences:** a workflow that reads pages asks once, on its first run; refused, its tools tell the model how to allow it. A page that only redirects cannot be fetched; the model is told to fetch the address it leads to. A host that resolves to
+  a private address is still not caught, as an extension cannot resolve names. Installs that had `<all_urls>` keep what Chrome kept for them.
 - **constraints:** none
 - **rules:** none
 - **spec_changes:** functional · architecture
 - **specs_affected:** unit (`site-access.spec.js`, `agent-tools.spec.js`) · integration (`editor-tab.integration.spec.js`, `agent-runtime.integration.spec.js`) · cross (`host-permissions.cross.spec.js`)
+- **links:** none
+
+## extension.adr-10 — Settings chooses what the panel opens on, what the right-click menu lists, and what the shortcut runs
+
+- **status:** accepted
+- **date:** 2026-12-16
+- **context:** the side panel always opened on its lists, and the right-click menu listed the first five templates in storage order: the user could not choose them, and workflows could not be run on a selection at all. Nothing ran from the keyboard.
+- **decision:** one synced value, `quick_access`, holds three choices as `template:<id>` / `workflow:<id>` keys: `start` (nothing, `last`, or an entry), `menu` (the entries listed, or null for the first templates as before) and `shortcut` (one entry,
+  or nothing). Each choice is read with `shared/library/quick-access.js`, which leaves out an entry that no longer exists, so deleting a template needs no clean-up. The last run form opened is kept on this computer only (`last_used`). The manifest
+  declares one command, `SHORTCUT_COMMAND`, with Alt+Shift+A suggested; the worker reads the selection with `chrome.scripting`, which the shortcut's `activeTab` allows. A workflow, or a template that needs more than the selection, opens in the panel
+  through the run request of extension.adr-1, now `{type, id}`. The worker works out what the shortcut runs whenever it rebuilds the menu, so that it can open the panel before awaiting anything. Rejected: several shortcuts, more to set up and
+  remember than one that runs the user's main template; commands named after templates, which the manifest cannot declare at run time; storing copies of the chosen templates, which go stale when one is edited.
+- **consequences:** the menu module (`background/selection-menu.js`) and the shortcut module (`background/shortcut.js`) are split from `background.js`. Opening the panel from a shortcut in a worker that the key woke up may fail; the run waits in
+  session storage until the panel is next opened. Chrome leaves a suggested key unset when another extension holds it, so Settings shows the bound key and links to Chrome's shortcut page. "Last used" means the last run form opened, the start entry
+  included.
+- **constraints:** `MAX_MENU_ENTRIES`, `SHORTCUT_COMMAND` (`chrome-extension/constraints/quick-access.constraints.js`), `MAX_MENU_TEMPLATES` (`chrome-extension/constraints/template.constraints.js`)
+- **rules:** none
+- **spec_changes:** functional · architecture
+- **specs_affected:** unit (`quick-access.spec.js`) · integration (`background.integration.spec.js`, `sidepanel.integration.spec.js`, `settings.integration.spec.js`) · cross (`shortcut-commands.cross.spec.js`)
+- **links:** extension.adr-1
+
+## extension.adr-11 — The page overlay is drawn in a closed shadow root and given its CSS by the worker
+
+- **status:** accepted
+- **date:** 2026-12-16
+- **context:** the right-click overlay and its toasts were added to the page's own DOM, so the page's scripts could read the selection and the AI result from them, and the page's CSS could restyle or hide them. A stylesheet inserted with
+  `chrome.scripting.insertCSS` does not reach into a shadow root.
+- **decision:** `content/page-layer.js`, injected just before `content/content.js`, draws everything in a closed shadow root on an `ai-toolbox-layer` element. The worker reads `content/content.css` from its own package and sends it once, as a
+  `useStyles` message, after it injects the two files. Rejected: listing `content.css` in `web_accessible_resources` and linking it from the shadow root, which would let any site detect the extension by fetching the file; moving the CSS into a
+  JavaScript string, which takes it out of stylelint.
+- **consequences:** the page cannot read the overlay, and its styles cannot change it. A page that removes the host element gets it back on the next overlay. The worker makes one extra fetch, of its own file, per worker start; if it fails, the
+  overlay still shows, unstyled. `content.js` stays under `MAX_FILE_LINES` with the layer split out.
+- **constraints:** `MAX_FILE_LINES` (`chrome-extension/constraints/complexity.constraints.js`)
+- **rules:** none
+- **spec_changes:** architecture · implementation
+- **specs_affected:** unit (`content.spec.js`) · integration (`background.integration.spec.js`)
 - **links:** none

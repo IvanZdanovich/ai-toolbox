@@ -2,6 +2,7 @@ import storage from '../storage/storage.js';
 import { EventEmitter } from '../event-emitter.js';
 import {
   generateId,
+  oneAtATime,
   suffixName,
   validateTemplate,
   extractVariables,
@@ -33,6 +34,9 @@ function buildInputs(prompt, customInputs) {
 class TemplateManager extends EventEmitter {
   constructor() {
     super();
+    // Changes run one at a time, so each starts from the list the last one
+    // saved, and a failed save leaves the list as it was.
+    this.inTurn = oneAtATime();
     this.templates = [];
     this.initialized = false;
   }
@@ -116,94 +120,104 @@ class TemplateManager extends EventEmitter {
     return this.templates.find((template) => template.id === id);
   }
 
-  async createTemplate(templateData) {
-    await this.requireLoaded();
-
-    const errors = validateTemplate(templateData);
-    if (errors.length > 0) {
-      throw new Error(errors.join(', '));
+  // The list is replaced only once Chrome has stored the new one.
+  async save(next, failure) {
+    if (!(await storage.setTemplates(next))) {
+      throw new Error(failure);
     }
-
-    if (this.templates.length >= LIMITS.MAX_TEMPLATES) {
-      throw new Error(
-        `Maximum number of templates (${LIMITS.MAX_TEMPLATES}) reached`
-      );
-    }
-
-    const template = {
-      id: generateId(),
-      name: templateData.name.trim(),
-      description: templateData.description?.trim() || '',
-      prompt: templateData.prompt.trim(),
-      inputs: buildInputs(templateData.prompt, templateData.inputs),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    this.templates.push(template);
-    if (!(await storage.setTemplates(this.templates))) {
-      this.templates.pop();
-      throw new Error('Failed to save template — storage quota may be full');
-    }
-
-    this.emit(EVENTS.TEMPLATE_CREATED, template);
-    return template;
+    this.templates = next;
   }
 
-  async updateTemplate(id, updates) {
-    await this.requireLoaded();
+  createTemplate(templateData) {
+    return this.inTurn(async () => {
+      await this.requireLoaded();
 
-    const index = this.templates.findIndex((template) => template.id === id);
-    if (index === -1) {
-      throw new Error('Template not found');
-    }
+      const errors = validateTemplate(templateData);
+      if (errors.length > 0) {
+        throw new Error(errors.join(', '));
+      }
 
-    const updatedTemplate = {
-      ...this.templates[index],
-      ...updates,
-      id,
-      updatedAt: new Date().toISOString(),
-    };
+      if (this.templates.length >= LIMITS.MAX_TEMPLATES) {
+        throw new Error(
+          `Maximum number of templates (${LIMITS.MAX_TEMPLATES}) reached`
+        );
+      }
 
-    const errors = validateTemplate(updatedTemplate);
-    if (errors.length > 0) {
-      throw new Error(errors.join(', '));
-    }
+      const template = {
+        id: generateId(),
+        name: templateData.name.trim(),
+        description: templateData.description?.trim() || '',
+        prompt: templateData.prompt.trim(),
+        inputs: buildInputs(templateData.prompt, templateData.inputs),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
 
-    if (updatedTemplate.prompt !== this.templates[index].prompt) {
-      updatedTemplate.inputs = buildInputs(
-        updatedTemplate.prompt,
-        updates.inputs
+      await this.save(
+        [...this.templates, template],
+        'Failed to save template — storage quota may be full'
       );
-    }
-
-    const previous = this.templates[index];
-    this.templates[index] = updatedTemplate;
-    if (!(await storage.setTemplates(this.templates))) {
-      this.templates[index] = previous;
-      throw new Error('Failed to save template — storage quota may be full');
-    }
-
-    this.emit(EVENTS.TEMPLATE_UPDATED, updatedTemplate);
-    return updatedTemplate;
+      this.emit(EVENTS.TEMPLATE_CREATED, template);
+      return template;
+    });
   }
 
-  async deleteTemplate(id) {
-    await this.requireLoaded();
+  updateTemplate(id, updates) {
+    return this.inTurn(async () => {
+      await this.requireLoaded();
 
-    const index = this.templates.findIndex((template) => template.id === id);
-    if (index === -1) {
-      throw new Error('Template not found');
-    }
+      const index = this.templates.findIndex((template) => template.id === id);
+      if (index === -1) {
+        throw new Error('Template not found');
+      }
 
-    const deletedTemplate = this.templates.splice(index, 1)[0];
-    if (!(await storage.setTemplates(this.templates))) {
-      this.templates.splice(index, 0, deletedTemplate);
-      throw new Error('Failed to delete template — storage write failed');
-    }
+      const updatedTemplate = {
+        ...this.templates[index],
+        ...updates,
+        id,
+        updatedAt: new Date().toISOString(),
+      };
 
-    this.emit(EVENTS.TEMPLATE_DELETED, deletedTemplate);
-    return deletedTemplate;
+      const errors = validateTemplate(updatedTemplate);
+      if (errors.length > 0) {
+        throw new Error(errors.join(', '));
+      }
+
+      if (updatedTemplate.prompt !== this.templates[index].prompt) {
+        updatedTemplate.inputs = buildInputs(
+          updatedTemplate.prompt,
+          updates.inputs
+        );
+      }
+
+      await this.save(
+        this.templates.with(index, updatedTemplate),
+        'Failed to save template — storage quota may be full'
+      );
+
+      this.emit(EVENTS.TEMPLATE_UPDATED, updatedTemplate);
+      return updatedTemplate;
+    });
+  }
+
+  deleteTemplate(id) {
+    return this.inTurn(async () => {
+      await this.requireLoaded();
+
+      const index = this.templates.findIndex((template) => template.id === id);
+      if (index === -1) {
+        throw new Error('Template not found');
+      }
+
+      const deletedTemplate = this.templates[index];
+      await this.save(
+        this.templates.toSpliced(index, 1),
+        'Failed to delete template — storage write failed'
+      );
+
+      this.emit(EVENTS.TEMPLATE_DELETED, deletedTemplate);
+      return deletedTemplate;
+    });
   }
 
   async duplicateTemplate(id) {

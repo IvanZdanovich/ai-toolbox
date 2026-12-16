@@ -16,6 +16,10 @@ import {
   testUtils,
 } from '../support/chrome-api.mock.js';
 import { fixtures, factories } from '../unit-examples/test-data.examples.js';
+import {
+  emailDraftTemplate,
+  meetingNotesTemplate,
+} from '../unit-examples/template-manager.examples.js';
 import { MAX_TEMPLATES } from '../../chrome-extension/constraints/template.constraints.js';
 import {
   extractVariables,
@@ -340,6 +344,39 @@ describe('TemplateManager: Given the template manager over a doubled storage', (
       expect(eventSpy).toHaveBeenCalledWith(
         expect.objectContaining({ id: template.id })
       );
+    });
+  });
+
+  describe('TemplateManager: When two changes overlap', () => {
+    // Seeding is off, so the list holds only what these cases create.
+    beforeEach(() => {
+      storage.getTemplatesSeeded.mockResolvedValue(true);
+    });
+
+    it('TemplateManager: Then a failed first save keeps the second change', async () => {
+      await templateManager.init();
+      const firstWrite = Promise.withResolvers();
+      storage.setTemplates.mockImplementationOnce(() => firstWrite.promise);
+
+      const first = templateManager.createTemplate(emailDraftTemplate);
+      const second = templateManager.createTemplate(meetingNotesTemplate);
+      firstWrite.resolve(false);
+
+      await expect(first).rejects.toThrow('Failed to save template');
+      await second;
+      const names = (await templateManager.getAllTemplates()).map(
+        ({ name }) => name
+      );
+      expect(names).toEqual([meetingNotesTemplate.name]);
+    });
+
+    it('TemplateManager: Then the list a save was given is never changed afterwards', async () => {
+      await templateManager.init();
+
+      await templateManager.createTemplate(emailDraftTemplate);
+      await templateManager.createTemplate(meetingNotesTemplate);
+
+      expect(storage.setTemplates.mock.calls[0][0]).toHaveLength(1);
     });
   });
 });

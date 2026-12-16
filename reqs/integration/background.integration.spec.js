@@ -10,6 +10,7 @@
  * Origin: layout.adr-4.
  */
 
+import { SELECTION_LABEL } from '../../chrome-extension/shared/library/selection-run.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   chromeMock,
@@ -19,6 +20,11 @@ import {
 } from '../support/chrome-api.mock.js';
 import { EXTENSION_VERSION } from '../../chrome-extension/constraints/version.constraints.js';
 import { STORAGE_KEYS } from '../../chrome-extension/constraints/storage.constraints.js';
+import { SHORTCUT_COMMAND } from '../../chrome-extension/constraints/quick-access.constraints.js';
+import {
+  research,
+  summarize,
+} from '../integration-examples/background.examples.js';
 
 const BACKGROUND = '../../chrome-extension/background/background.js';
 
@@ -38,6 +44,16 @@ async function changeStored(key, newValue) {
   // Templates and history are kept on this computer.
   await chromeMock.storage.local.set({ [key]: newValue });
   chromeMock.storage.onChanged._trigger({ [key]: { newValue } }, 'local');
+}
+
+// The worker reads the overlay's stylesheet from its own package; every fetch
+// double here serves it, and leaves the rest to the case.
+const OVERLAY_CSS = 'content/content.css';
+function servingOverlayCss(fetchDouble) {
+  return (url, init) =>
+    String(url).endsWith(OVERLAY_CSS)
+      ? Promise.resolve({ ok: true, text: async () => '' })
+      : fetchDouble(url, init);
 }
 
 function createdMenus() {
@@ -212,9 +228,12 @@ describe('Background: Given the service worker booted against its real collabora
         [STORAGE_KEYS.TEMPLATES]: [stored],
         [STORAGE_KEYS.SETTINGS]: {
           provider: 'openai',
-          apiKeys: { openai: 'sk-test' },
         },
       });
+      testUtils.addStorageState(
+        { [STORAGE_KEYS.API_KEYS]: { openai: 'sk-test' } },
+        'local'
+      );
       await bootBackground();
       const item = createdMenus().find(({ id }) =>
         /^(template|form)-/.test(id)
@@ -233,13 +252,17 @@ describe('Background: Given the service worker booted against its real collabora
     beforeEach(() => {
       prompts = [];
       sent = [];
-      globalThis.fetch = vi.fn(async (url, { body }) => {
-        prompts.push(JSON.parse(body).messages.at(-1).content);
-        return {
-          ok: true,
-          json: async () => ({ choices: [{ message: { content: 'A sum' } }] }),
-        };
-      });
+      globalThis.fetch = vi.fn(
+        servingOverlayCss(async (url, { body }) => {
+          prompts.push(JSON.parse(body).messages.at(-1).content);
+          return {
+            ok: true,
+            json: async () => ({
+              choices: [{ message: { content: 'A sum' } }],
+            }),
+          };
+        })
+      );
       vi.spyOn(chromeMock.sidePanel, 'open');
     });
 
@@ -264,7 +287,9 @@ describe('Background: Given the service worker booted against its real collabora
       });
 
       await vi.waitFor(() =>
-        expect(prompts).toEqual(['Fix the spelling:\n\notters'])
+        expect(prompts).toEqual([
+          `Fix the spelling:\n\n${SELECTION_LABEL}\notters`,
+        ])
       );
     });
 
@@ -281,11 +306,22 @@ describe('Background: Given the service worker booted against its real collabora
       });
     });
 
+    it("Background: Then a page it injects the overlay into is sent the overlay's styles", async () => {
+      openPage();
+      await rightClick(template);
+
+      await vi.waitFor(() =>
+        expect(sent).toContainEqual({ action: 'useStyles', css: '' })
+      );
+    });
+
     it('Background: Then a slow reply does not let Chrome stop the worker', async () => {
       openPage();
       const awake = vi.spyOn(chromeMock.runtime, 'getPlatformInfo');
       let reply;
-      globalThis.fetch = vi.fn(() => new Promise((r) => (reply = r)));
+      globalThis.fetch = vi.fn(
+        servingOverlayCss(() => new Promise((r) => (reply = r)))
+      );
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
         await rightClick(template);
@@ -334,12 +370,205 @@ describe('Background: Given the service worker booted against its real collabora
       expect(chromeMock.sidePanel.open).toHaveBeenCalledWith({ tabId: 7 });
       await vi.waitFor(() =>
         expect(testUtils.getStorageState('session').run_request).toEqual({
-          templateId: 't1',
+          type: 'template',
+          id: 't1',
           selectedText: 'otters',
           windowId: 1,
         })
       );
       expect(prompts).toEqual([]);
+    });
+  });
+
+  describe('Background: When the user has chosen what to reach from a selection', () => {
+    const tab = { id: 7, windowId: 1 };
+    let prompts;
+    let sent;
+
+    // The page answers once the overlay is injected, and reports `selection`
+    // when the worker reads what is selected.
+    function openPage(selection) {
+      let injected = false;
+      vi.spyOn(chromeMock.scripting, 'executeScript').mockImplementation(
+        async ({ func }) => {
+          if (func) {
+            return [{ result: selection }];
+          }
+          injected = true;
+          return [];
+        }
+      );
+      vi.spyOn(chromeMock.tabs, 'sendMessage').mockImplementation(
+        async (tabId, message) => {
+          if (!injected) {
+            throw new Error('Receiving end does not exist.');
+          }
+          sent.push(message);
+        }
+      );
+    }
+
+    async function bootWith(choices) {
+      testUtils.setStorageState({
+        [STORAGE_KEYS.TEMPLATES]: [summarize],
+        [STORAGE_KEYS.WORKFLOWS]: [research],
+        [STORAGE_KEYS.QUICK_ACCESS]: choices,
+        [STORAGE_KEYS.SETTINGS]: {
+          provider: 'openai',
+        },
+      });
+      testUtils.addStorageState(
+        { [STORAGE_KEYS.API_KEYS]: { openai: 'sk-test' } },
+        'local'
+      );
+      await bootBackground();
+    }
+
+    function pressShortcut() {
+      chromeMock.commands.onCommand._trigger(SHORTCUT_COMMAND, tab);
+    }
+
+    beforeEach(() => {
+      prompts = [];
+      sent = [];
+      globalThis.fetch = vi.fn(
+        servingOverlayCss(async (url, { body }) => {
+          prompts.push(JSON.parse(body).messages.at(-1).content);
+          return {
+            ok: true,
+            json: async () => ({
+              choices: [{ message: { content: 'A sum' } }],
+            }),
+          };
+        })
+      );
+      vi.spyOn(chromeMock.sidePanel, 'open');
+      vi.spyOn(chromeMock.tabs, 'create');
+    });
+
+    afterEach(() => {
+      delete globalThis.fetch;
+    });
+
+    it('Background: Then the menu lists what was chosen, in the order chosen, workflows included', async () => {
+      await bootWith({ menu: ['workflow:w1', 'template:t1'] });
+
+      const entries = createdMenus().filter(({ id }) =>
+        /^(template|form|workflow)-/.test(id)
+      );
+      expect(entries.map(({ id }) => id)).toEqual([
+        'workflow-w1',
+        'template-t1',
+      ]);
+    });
+
+    it('Background: Then a workflow picked from the menu opens in the panel with the selection', async () => {
+      await bootWith({ menu: ['workflow:w1'] });
+
+      chromeMock.contextMenus.onClicked._trigger(
+        { menuItemId: 'workflow-w1', selectionText: 'otters' },
+        tab
+      );
+
+      expect(chromeMock.sidePanel.open).toHaveBeenCalledWith({ tabId: 7 });
+      await vi.waitFor(() =>
+        expect(testUtils.getStorageState('session').run_request).toEqual({
+          type: 'workflow',
+          id: 'w1',
+          selectedText: 'otters',
+          windowId: 1,
+        })
+      );
+    });
+
+    it('Background: Then the menu leads to Settings, where its entries are chosen', async () => {
+      await bootWith({});
+
+      chromeMock.contextMenus.onClicked._trigger(
+        { menuItemId: 'menu-settings', selectionText: 'otters' },
+        tab
+      );
+
+      await vi.waitFor(() =>
+        expect(chromeMock.tabs.create).toHaveBeenCalledWith({
+          url: expect.stringMatching(/settings\/settings\.html.*#quickAccess$/),
+        })
+      );
+    });
+
+    it('Background: Then a new choice rebuilds the menu without waiting for a restart', async () => {
+      await bootWith({});
+      chromeMock.contextMenus.create.mockClear();
+
+      const choices = { menu: ['workflow:w1'] };
+      await chromeMock.storage.sync.set({
+        [STORAGE_KEYS.QUICK_ACCESS]: choices,
+      });
+      chromeMock.storage.onChanged._trigger(
+        { [STORAGE_KEYS.QUICK_ACCESS]: { newValue: choices } },
+        'sync'
+      );
+
+      await vi.waitFor(() =>
+        expect(createdMenus().map(({ id }) => id)).toContain('workflow-w1')
+      );
+    });
+
+    it('Background: Then a shortcut runs its template on the selected text', async () => {
+      openPage('otters');
+      await bootWith({ shortcut: 'template:t1' });
+
+      pressShortcut();
+
+      await vi.waitFor(() => expect(prompts).toEqual(['Summarize otters']));
+    });
+
+    it('Background: Then a shortcut with nothing set says where to set it', async () => {
+      openPage('otters');
+      await bootWith({ shortcut: '' });
+
+      pressShortcut();
+
+      await vi.waitFor(() =>
+        expect(chromeMock.notifications.create).toHaveBeenCalledWith(
+          expect.objectContaining({ title: 'The shortcut runs nothing yet' })
+        )
+      );
+      expect(prompts).toEqual([]);
+    });
+
+    it('Background: Then a shortcut pressed with nothing selected asks for a selection instead of running', async () => {
+      openPage('');
+      await bootWith({ shortcut: 'template:t1' });
+
+      pressShortcut();
+
+      await vi.waitFor(() =>
+        expect(sent).toContainEqual(
+          expect.objectContaining({
+            action: 'showError',
+            message: expect.stringContaining('Select some text'),
+          })
+        )
+      );
+      expect(prompts).toEqual([]);
+    });
+
+    it('Background: Then a shortcut for a workflow opens the panel at once, with the selection', async () => {
+      openPage('otters');
+      await bootWith({ shortcut: 'workflow:w1' });
+
+      pressShortcut();
+
+      expect(chromeMock.sidePanel.open).toHaveBeenCalledWith({ tabId: 7 });
+      await vi.waitFor(() =>
+        expect(testUtils.getStorageState('session').run_request).toEqual({
+          type: 'workflow',
+          id: 'w1',
+          selectedText: 'otters',
+          windowId: 1,
+        })
+      );
     });
   });
 

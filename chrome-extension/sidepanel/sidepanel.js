@@ -5,8 +5,6 @@ import {
   aiService,
   storage,
   debounce,
-  onRunRequested,
-  selectionInputs,
   EVENTS,
 } from '../shared/index.js';
 import {
@@ -25,6 +23,8 @@ import { LISTS } from './lists.js';
 import { enableArrowKeys, selectTab } from './tab-list.js';
 import { toggleFold } from './entry-actions.js';
 import { openSettings } from './open-settings.js';
+import { openFromAddress, openFullScreen } from './full-screen.js';
+import { answerRunRequests, openStartEntry } from './start-up.js';
 
 const pageParams = new URLSearchParams(window.location.search);
 const isFullScreen = pageParams.get('view') === 'fullscreen';
@@ -81,10 +81,17 @@ class SidePanelApp {
       this.settings = await storage.getSettings();
 
       await this.restoreUIState();
-      this.editorTabs.restore();
-      this.openFromAddress();
+      const cameBack = this.editorTabs.restore();
+      openFromAddress(this.editorTabs, pageParams);
       this.setupExternalChangeListener();
-      await this.answerRunRequests();
+      // The full-screen page leaves a page's runs to the panel beside it.
+      if (!isFullScreen) {
+        await answerRunRequests(this.editorTabs);
+        // Only on a fresh start, and not over a run a page just asked for.
+        if (!cameBack && this.editorTabs.open.size === 0) {
+          await openStartEntry(this.editorTabs);
+        }
+      }
       void offerBrowserAi();
     } catch (error) {
       console.error('Failed to initialize SidePanelApp:', error);
@@ -129,23 +136,6 @@ class SidePanelApp {
     });
   }
 
-  // A right-click on a page can ask for a template that needs more than the
-  // selection. The full-screen page leaves those to the panel beside the page.
-  async answerRunRequests() {
-    if (isFullScreen) {
-      return;
-    }
-    await onRunRequested(async ({ templateId, selectedText }) => {
-      const template = await templateManager.getTemplate(templateId);
-      this.editorTabs.add(
-        'template',
-        'run',
-        templateId,
-        template && selectionInputs(template, selectedText)
-      );
-    });
-  }
-
   async restoreUIState() {
     try {
       const { last_active_section: section } = await chrome.storage.local.get([
@@ -180,7 +170,9 @@ class SidePanelApp {
     onClick('settingsBtn', () =>
       openSettings(this.editorTabs, this.currentSection, isFullScreen)
     );
-    onClick('expandBtn', () => this.openFullScreen());
+    onClick('expandBtn', () =>
+      openFullScreen(this.editorTabs, this.currentSection)
+    );
     onClick('newChatBtn', () => this.editorTabs.add('chat', null));
     document
       .getElementById('expandBtn')
@@ -350,41 +342,6 @@ class SidePanelApp {
         `“${templateName}” has been deleted, so it can't be run again`,
         'warning'
       );
-    }
-  }
-
-  // Opens the side panel UI as a full browser tab, on whatever is open here.
-  openFullScreen() {
-    const tab = this.editorTabs.get(this.currentSection);
-    const params = new URLSearchParams({ view: 'fullscreen' });
-    if (tab?.id) {
-      params.set('type', tab.type);
-      params.set('mode', tab.mode);
-      params.set('id', tab.id);
-      if (tab.hasUnsavedChanges()) {
-        Toast.show(
-          'Full screen shows the saved version. Your unsaved changes are still here.',
-          'warning'
-        );
-      }
-    }
-    chrome.tabs.create({
-      url: chrome.runtime.getURL(`sidepanel/sidepanel.html?${params}`),
-    });
-  }
-
-  // The other end of openFullScreen().
-  openFromAddress() {
-    const { type, mode, id } = Object.fromEntries(pageParams);
-    if (
-      isFullScreen &&
-      ['template', 'workflow'].includes(type) &&
-      ['edit', 'run'].includes(mode) &&
-      id
-    ) {
-      this.editorTabs.add(type, mode, id);
-    } else if (isFullScreen && type === 'chat' && id) {
-      this.editorTabs.add('chat', null, id);
     }
   }
 }

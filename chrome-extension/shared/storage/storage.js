@@ -1,7 +1,7 @@
 import { STORAGE_KEYS, LIMITS } from '../constants.js';
 import { splitIntoChunks } from './storage-chunks.js';
 import { LibrarySync } from './library-sync.js';
-import { joinSettings, splitSettings } from './settings-migration.js';
+import { joinSettings, splitSettings } from './settings-parts.js';
 
 // Sync holds 100 KB for everything. What the user makes stays on this device,
 // where there is no limit: history, and the library of templates and
@@ -18,6 +18,7 @@ const LOCAL_KEYS = new Set([
   STORAGE_KEYS.TEMPLATES_SEEDED,
   STORAGE_KEYS.WORKFLOWS_SEEDED,
   STORAGE_KEYS.LIBRARY_STATE,
+  STORAGE_KEYS.LAST_USED,
 ]);
 
 function areaNameOf(key) {
@@ -273,16 +274,11 @@ class ChromeStorage {
   }
 
   // Settings come from sync and the API keys from this device, as one object.
-  // Keys an older version synced are moved here, out of sync, on first read.
   async getSettings() {
-    const { settings, migrated } = joinSettings(
+    return joinSettings(
       await this.get(STORAGE_KEYS.SETTINGS),
       await this.get(STORAGE_KEYS.API_KEYS)
     );
-    if (migrated) {
-      await this.setSettings(settings);
-    }
-    return settings;
   }
 
   /** `useFirst`: answer with Chrome's model when it is ready. `hintHidden`:

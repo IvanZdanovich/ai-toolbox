@@ -37,6 +37,17 @@ function parseUrl(url) {
   }
 }
 
+// The fetch tool asks for every address over https, so an address is known by
+// its https form: one shown as http is the same address.
+function overHttps(url) {
+  const parsed = parseUrl(url);
+  if (!parsed) {
+    return null;
+  }
+  parsed.protocol = 'https:';
+  return parsed.href;
+}
+
 function toNumber(ipv4) {
   return ipv4.split('.').reduce((sum, octet) => sum * 256 + Number(octet), 0);
 }
@@ -88,9 +99,9 @@ export class FetchScope {
     for (const [match] of String(text).matchAll(
       /https?:\/\/[^\s"'<>()[\]]+/g
     )) {
-      const url = parseUrl(trimEnd(match, '.,;:!?'));
+      const url = overHttps(trimEnd(match, '.,;:!?'));
       if (url) {
-        this.shown.add(url.href);
+        this.shown.add(url);
       }
     }
   }
@@ -101,6 +112,6 @@ export class FetchScope {
   }
 
   allows(url) {
-    return !this.hasReadPage || this.shown.has(parseUrl(url)?.href);
+    return !this.hasReadPage || this.shown.has(overHttps(url));
   }
 }

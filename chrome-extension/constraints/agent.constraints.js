@@ -11,3 +11,8 @@ export const TOOL_FETCH_TIMEOUT_MS = 30 * 1000;
 // How many times one chat reply may use a saved template before it has to
 // answer.
 export const MAX_TEMPLATE_USES_PER_REPLY = 3;
+
+// How much of a fetched page the agent reads before it stops: far more than
+// MAX_TOOL_OUTPUT_CHARS, since markup is dropped first, but never a whole
+// download of unknown size.
+export const MAX_FETCH_BYTES = 2 * 1024 * 1024;

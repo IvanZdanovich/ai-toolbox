@@ -25,4 +25,9 @@ export const STORAGE_KEYS = {
   // Which version of the library this device holds, and whether it is
   // synced (local).
   LIBRARY_STATE: 'library_sync',
+  // What the panel opens on, what the right-click menu lists, and what each
+  // keyboard shortcut runs, on every device (sync).
+  QUICK_ACCESS: 'quick_access',
+  // The template or workflow whose run form was opened last (local).
+  LAST_USED: 'last_used',
 };

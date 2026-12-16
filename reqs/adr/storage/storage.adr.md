@@ -34,13 +34,32 @@
 
 ## storage.adr-3 — API keys stay on the device that entered them
 
-- **status:** accepted
+- **status:** superseded
 - **date:** 2026-12-16
-- **context:** settings, API keys included, were kept in `chrome.storage.sync`, so a key typed on one computer reached every computer signed in to the same Chrome profile, and Google's sync servers. A key is a secret that spends money; the user does not want it on several devices.
-- **decision:** `storage.setSettings` writes the keys to `api_keys` in `chrome.storage.local` and the rest of the settings to sync without them; `storage.getSettings` puts them back together, so callers still see one settings object. Keys an earlier version synced are moved here and removed from sync on first read. Rejected: encrypting the keys in sync, since the decryption key would have to sync too; asking for the key on every start, which no provider workflow tolerates.
+- **context:** settings, API keys included, were kept in `chrome.storage.sync`, so a key typed on one computer reached every computer signed in to the same Chrome profile, and Google's sync servers. A key is a secret that spends money; the user does
+  not want it on several devices.
+- **decision:** `storage.setSettings` writes the keys to `api_keys` in `chrome.storage.local` and the rest of the settings to sync without them; `storage.getSettings` puts them back together, so callers still see one settings object. Keys an earlier
+  version synced are moved here and removed from sync on first read. Rejected: encrypting the keys in sync, since the decryption key would have to sync too; asking for the key on every start, which no provider workflow tolerates.
 - **consequences:** each computer needs its own key, and Settings says so under the key field. A device still on an older version can sync a key again; the next read on an updated device moves it out. Backups already left keys out.
 - **constraints:** `STORAGE_KEYS.API_KEYS` (`chrome-extension/constraints/storage.constraints.js`)
 - **rules:** none
 - **spec_changes:** functional · implementation
 - **specs_affected:** unit (`storage.spec.js`) · integration (`settings.integration.spec.js`, `editor-tab.integration.spec.js`)
-- **links:** storage.adr-2
+- **links:** storage.adr-2 · superseded by storage.adr-4
+
+## storage.adr-4 — API keys stay on the device, with no conversion of older stored shapes
+
+- **status:** accepted
+- **date:** 2026-12-16
+- **context:** storage.adr-3 kept the keys in `chrome.storage.local` and also converted what older versions had stored: keys left in synced settings, the single `apiKey` field, retired provider ids and the `geminiModel` field. The extension has no
+  users yet, so no stored data has an older shape, and each conversion was code, a contract field and specs kept for nobody.
+- **decision:** settings are stored in two parts, the keys in `api_keys` on this device and the rest in sync, and `storage/settings-parts.js` only joins and splits them, filling in defaults, including slots for providers added later. The settings
+  object no longer carries an `apiKey` field; a provider's key is read from `apiKeys`. An unknown provider id still falls back to the mock provider. Rejected: keeping the conversions until a first release, which would keep testing shapes that no
+  stored data has.
+- **consequences:** settings code is shorter, and every caller reads keys one way. Settings saved by a build from before this change, on a developer's machine, lose their key and provider choice and must be entered again. Once the extension has
+  users, a change to the stored shape needs its conversion again, recorded as its own entry.
+- **constraints:** `STORAGE_KEYS.API_KEYS`, `STORAGE_KEYS.SETTINGS` (`chrome-extension/constraints/storage.constraints.js`)
+- **rules:** none
+- **spec_changes:** implementation
+- **specs_affected:** unit (`storage.spec.js`, `providers.spec.js`, `ai-service.spec.js`) · integration (`settings.integration.spec.js`, `editor-tab.integration.spec.js`, `background.integration.spec.js`, `agent-runtime.integration.spec.js`)
+- **links:** supersedes storage.adr-3

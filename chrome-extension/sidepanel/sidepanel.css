@@ -1000,6 +1000,10 @@ html {
   color: var(--color-text-secondary);
 }
 
+.form-label-group .input-mini-label {
+  flex: 1;
+}
+
 .variable-group {
   margin-bottom: var(--spacing-xs);
   border: var(--border-width) solid var(--color-border);

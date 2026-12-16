@@ -193,6 +193,8 @@ export const workflowStepsMethods = {
         this.changeStepOrder(button.dataset.stepAction, indexOf(button));
       } else if ('stepUndo' in button.dataset) {
         this.undoRemoveStep();
+      } else if (button.dataset.role === 'generate-step-btn') {
+        this.generateStepPrompt(indexOf(button), button);
       }
     });
   },

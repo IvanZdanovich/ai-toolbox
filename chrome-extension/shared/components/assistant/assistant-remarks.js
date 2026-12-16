@@ -23,8 +23,15 @@ export class Remarks {
    * the tips for what is on screen now, as [{ id, text }]; `away()` says it
    * is off in a scene, and the tip waits.
    */
-  constructor({ bubbles, figure, hints = () => [], away = () => false }) {
+  constructor({
+    bubbles,
+    figure,
+    hints = () => [],
+    away = () => false,
+    random = Math.random,
+  }) {
     this.bubbles = bubbles;
+    this.random = random;
     this.away = away;
     this.figure = figure;
     this.hints = hints;
@@ -118,7 +125,7 @@ export class Remarks {
     const fresh = hints.filter(({ id }) => !hintsSeen.includes(id));
     // All seen: they start over.
     const pool = fresh.length > 0 ? fresh : hints;
-    const hint = pool[Math.floor(Math.random() * pool.length)];
+    const hint = pool[Math.floor(this.random() * pool.length)];
     this.armed = false;
     this.say(hint.text);
     await storage.setAssistant({

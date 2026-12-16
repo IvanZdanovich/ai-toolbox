@@ -15,6 +15,10 @@ import {
   uninstallChromeMock,
   testUtils,
 } from '../support/chrome-api.mock.js';
+import {
+  researchWorkflow,
+  summaryWorkflow,
+} from '../unit-examples/workflow-manager.examples.js';
 import { MAX_WORKFLOW_STEPS } from '../../chrome-extension/constraints/workflow.constraints.js';
 import { MAX_AGENT_ITERATIONS } from '../../chrome-extension/constraints/agent.constraints.js';
 
@@ -259,6 +263,31 @@ describe('WorkflowManager: Given the workflow manager over a doubled storage', (
       expect(copy.name).toBe('Flow (Copy)');
       expect(copy.id).not.toBe(existing.id);
       expect(copy.steps[0].id).not.toBe(existing.steps[0].id);
+    });
+  });
+
+  describe('WorkflowManager: When two changes overlap', () => {
+    it('WorkflowManager: Then a failed first save keeps the second change', async () => {
+      const firstWrite = Promise.withResolvers();
+      storage.setWorkflows.mockImplementationOnce(() => firstWrite.promise);
+
+      const first = workflowManager.createWorkflow(researchWorkflow);
+      const second = workflowManager.createWorkflow(summaryWorkflow);
+      firstWrite.resolve(false);
+
+      await expect(first).rejects.toThrow('Failed to save workflow');
+      await second;
+      const names = (await workflowManager.getAllWorkflows()).map(
+        ({ name }) => name
+      );
+      expect(names).toEqual([summaryWorkflow.name]);
+    });
+
+    it('WorkflowManager: Then the list a save was given is never changed afterwards', async () => {
+      await workflowManager.createWorkflow(researchWorkflow);
+      await workflowManager.createWorkflow(summaryWorkflow);
+
+      expect(storage.setWorkflows.mock.calls[0][0]).toHaveLength(1);
     });
   });
 

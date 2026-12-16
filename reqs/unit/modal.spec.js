@@ -55,6 +55,18 @@ describe('Modal: Given the modal component mounted in the page', () => {
       expect(document.querySelector('.cancel-btn').textContent).toBe('Keep');
       expect(document.querySelector('.confirm-btn').textContent).toBe('Delete');
     });
+
+    it('Modal: Then two dialogs opened in the same millisecond are labelled by different headings', () => {
+      vi.spyOn(Date, 'now').mockReturnValue(1);
+
+      modal.confirm('First', 'Message');
+      modal.confirm('Second', 'Message');
+
+      const [first, second] = [...document.querySelectorAll('.modal')].map(
+        (dialog) => dialog.getAttribute('aria-labelledby')
+      );
+      expect(first).not.toBe(second);
+    });
   });
 
   describe('Modal: When the confirmation resolves', () => {

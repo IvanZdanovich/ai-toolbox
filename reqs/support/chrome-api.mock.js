@@ -280,6 +280,12 @@ export const chromeMock = {
     },
   },
 
+  // No key is bound until a case says so with vi.spyOn on getAll.
+  commands: {
+    getAll: () => Promise.resolve([]),
+    onCommand: createMockEvent('commands.onCommand'),
+  },
+
   sidePanel: {
     open: (_options) => Promise.resolve(),
     setPanelBehavior: (_behavior) => Promise.resolve(),
@@ -314,6 +320,13 @@ export const testUtils = {
     map.clear();
     Object.entries(state).forEach(([key, value]) => {
       map.set(key, value);
+    });
+  },
+
+  // Add to storage state without clearing what is there (for setup)
+  addStorageState: (state, area = 'sync') => {
+    Object.entries(state).forEach(([key, value]) => {
+      mockStorage[area].set(key, value);
     });
   },
 

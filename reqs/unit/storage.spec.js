@@ -241,28 +241,6 @@ describe('Storage: Given the storage service over a Chrome storage double', () =
       expect((await storage.getSettings()).apiKeys.openai).toBe('sk-here');
     });
 
-    it('Storage: Then keys an older version synced move to this device, out of sync', async () => {
-      testUtils.setStorageState(
-        {
-          [STORAGE_KEYS.SETTINGS]: {
-            provider: 'claude',
-            apiKey: 'sk-old',
-            apiKeys: { claude: 'sk-old' },
-          },
-        },
-        'sync'
-      );
-
-      const settings = await storage.getSettings();
-
-      expect(settings.apiKeys.claude).toBe('sk-old');
-      const synced = testUtils.getStorageState('sync')[STORAGE_KEYS.SETTINGS];
-      expect(JSON.stringify(synced)).not.toContain('sk-old');
-      expect(
-        testUtils.getStorageState('local')[STORAGE_KEYS.API_KEYS].claude
-      ).toBe('sk-old');
-    });
-
     it('Storage: Then it stores and retrieve settings', async () => {
       // Given: Custom settings
       const settings = fixtures.settings.withOpenAI;
@@ -273,7 +251,7 @@ describe('Storage: Given the storage service over a Chrome storage double', () =
 
       // Then: Settings should match (with defaults merged)
       expect(retrieved.provider).toBe('openai');
-      expect(retrieved.apiKey).toBe(settings.apiKey);
+      expect(retrieved.apiKeys.openai).toBe(settings.apiKeys.openai);
     });
 
     it('Storage: Then it merges with default settings', async () => {

@@ -86,7 +86,11 @@ export function insertReference(textarea, reference) {
   }
 }
 
-/** Keeps prompts pointing at a result whose name was changed. */
+/**
+ * Keeps prompts pointing at a result whose name was changed. Changes the
+ * editor's draft steps it is given in place: the editor keeps each field's
+ * undo history by step object, and new objects would lose it.
+ */
 export function renameReferences(steps, from, to) {
   for (const step of steps) {
     for (const [field, value] of Object.entries(step.fill || {})) {

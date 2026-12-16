@@ -4,7 +4,9 @@ import {
   MAX_TEMPLATE_NAME_LENGTH,
   MAX_TEMPLATE_DESCRIPTION_LENGTH,
   MAX_TEMPLATE_PROMPT_LENGTH,
+  MAX_MENU_TEMPLATES,
 } from '../constraints/template.constraints.js';
+import { MAX_MENU_ENTRIES } from '../constraints/quick-access.constraints.js';
 import {
   MAX_WORKFLOWS,
   MAX_WORKFLOW_STEPS,
@@ -62,7 +64,6 @@ export const DEFAULT_PROVIDER_CONFIG = Object.fromEntries(
 );
 
 export const DEFAULT_SETTINGS = {
-  apiKey: '', // Legacy field, kept for backward compatibility
   provider: AI_PROVIDERS.MOCK,
   // API keys stored per provider
   apiKeys: { ...EMPTY_API_KEYS },
@@ -86,6 +87,8 @@ export const LIMITS = {
   MAX_TEMPLATE_PROMPT_LENGTH,
   MAX_TOOL_OUTPUT_CHARS,
   STORAGE_CHUNK_SIZE,
+  MAX_MENU_TEMPLATES,
+  MAX_MENU_ENTRIES,
 };
 
 export const EVENTS = {

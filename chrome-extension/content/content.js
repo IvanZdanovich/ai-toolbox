@@ -1,7 +1,10 @@
 // The service worker injects this file into a page the first time a template
-// runs there. In a block, so that injecting it again — after the extension is
-// reloaded — doesn't redeclare the class.
+// runs there, after page-layer.js, which it draws in. In a block, so that
+// injecting it again — after the extension is reloaded — doesn't redeclare the
+// class.
 {
+  const layer = globalThis.aiToolboxLayer;
+
   class AIToolboxContent {
     constructor() {
       this.overlay = null;
@@ -20,7 +23,7 @@
       });
 
       document.addEventListener('click', (e) => {
-        if (this.overlay && !e.target.closest('.ai-toolbox-overlay')) {
+        if (this.overlay && !layer.contains(e.target)) {
           this.hideOverlay();
         }
       });
@@ -30,6 +33,10 @@
       chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         switch (request.action) {
           case 'ping':
+            sendResponse({ success: true });
+            break;
+          case 'useStyles':
+            layer.useStyles(request.css);
             sendResponse({ success: true });
             break;
           case 'showProcessingOverlay':
@@ -133,7 +140,10 @@
         // range saved at open time is the only record of where to write.
         activeElement.focus();
         const selection = window.getSelection();
-        const range = this.savedRange || selection.getRangeAt?.(0);
+        // With no saved range and no caret there is nowhere to write.
+        const range =
+          this.savedRange ||
+          (selection.rangeCount > 0 ? selection.getRangeAt(0) : null);
         if (range) {
           range.deleteContents();
           range.insertNode(document.createTextNode(text));
@@ -186,7 +196,7 @@
       </div>
     `;
 
-      document.body.appendChild(overlay);
+      layer.append(overlay);
       this.overlay = overlay;
 
       overlay
@@ -226,10 +236,11 @@
       const first = items[0];
       const last = items[items.length - 1];
 
-      if (e.shiftKey && document.activeElement === first) {
+      const focused = layer.focused();
+      if (e.shiftKey && focused === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && focused === last) {
         e.preventDefault();
         first.focus();
       }
@@ -281,10 +292,10 @@
           navigator.clipboard
             .writeText(result)
             .then(() => {
-              this.showToast('Result copied to clipboard', 'success');
+              layer.showToast('Result copied to clipboard', 'success');
             })
             .catch(() => {
-              this.showToast(
+              layer.showToast(
                 'Could not copy the result. Select it and copy it yourself.',
                 'error'
               );
@@ -332,37 +343,9 @@
       this.previouslyFocused?.focus?.();
     }
 
-    showToast(message, type = 'info') {
-      const toast = document.createElement('div');
-      toast.className = `ai-toolbox-toast ai-toolbox-toast-${type}`;
-      toast.textContent = message;
-      toast.style.cursor = 'pointer';
-
-      // Make toast clickable to close
-      const closeToast = () => {
-        toast.classList.remove('visible');
-        setTimeout(() => {
-          if (toast.parentNode) {
-            toast.parentNode.removeChild(toast);
-          }
-        }, 200);
-      };
-
-      toast.addEventListener('click', closeToast);
-
-      document.body.appendChild(toast);
-
-      setTimeout(() => {
-        toast.classList.add('visible');
-      }, 10);
-
-      // Auto-close after 4 seconds
-      setTimeout(closeToast, 4000);
-    }
-
     showInsertionToast(text) {
       const shortText = text.length > 50 ? text.substring(0, 50) + '...' : text;
-      this.showToast(`Text ready to insert: "${shortText}"`, 'info');
+      layer.showToast(`Text ready to insert: "${shortText}"`, 'info');
     }
 
     escapeHtml(text) {

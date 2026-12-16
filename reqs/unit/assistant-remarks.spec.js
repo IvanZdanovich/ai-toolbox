@@ -65,6 +65,21 @@ describe('AssistantRemarks: Given the toolbox’s bubbles and a doubled figure',
       expect(stored.value.hintsSeen).toHaveLength(1);
     });
 
+    it('AssistantRemarks: Then the tip it says is the one its random pick lands on', async () => {
+      remarks.stop();
+      remarks = new Remarks({
+        bubbles,
+        figure,
+        hints: () => tips,
+        random: () => 0.99,
+      });
+      await remarks.start();
+
+      await vi.advanceTimersByTimeAsync(TIP_DUE_MS);
+
+      expect(said()).toBe(tips.at(-1).text);
+    });
+
     it('AssistantRemarks: Then it says no second tip, however long it waits', async () => {
       await remarks.start();
       await vi.advanceTimersByTimeAsync(TIP_DUE_MS);

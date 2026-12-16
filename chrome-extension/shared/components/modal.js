@@ -1,4 +1,4 @@
-import { sanitizeText } from '../helpers.js';
+import { generateId, sanitizeText } from '../helpers.js';
 
 // Elements that can hold focus inside a dialog. Narrow on purpose: the
 // dialog's own markup is the only thing this runs against.
@@ -78,8 +78,9 @@ class Modal {
   }
 
   createConfirmModal(title, message, options, resolve) {
-    const titleId = `modal-title-${Date.now()}`;
-    const bodyId = `modal-body-${Date.now()}`;
+    const id = generateId();
+    const titleId = `modal-title-${id}`;
+    const bodyId = `modal-body-${id}`;
 
     const modal = document.createElement('div');
     modal.className = 'modal-overlay';

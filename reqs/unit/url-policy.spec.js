@@ -74,6 +74,15 @@ describe('UrlPolicy: Given a run that may read the open page', () => {
     expect(scope.allows('https://example.com/more?leak=42')).toBe(false);
     expect(scope.allows('https://evil.test/42')).toBe(false);
   });
+
+  describe('UrlPolicy: When a page shows an http address', () => {
+    it('UrlPolicy: Then its https form stays in scope, since fetches go over https', () => {
+      const scope = new FetchScope([]);
+      scope.pageRead('Docs at http://example.com/docs');
+
+      expect(scope.allows('https://example.com/docs')).toBe(true);
+    });
+  });
 });
 
 describe('UrlPolicy: Given text with an address in it', () => {

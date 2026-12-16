@@ -3,7 +3,7 @@
  * from outside shared/ (with components/index.js for the UI).
  *
  * Inside, files are grouped by what they are about:
- *   storage/   Chrome storage: chunking, the library's sync copy, migrations
+ *   storage/   Chrome storage: chunking, the library's sync copy, the settings' two parts
  *   ai/        the AI providers, the calls to them, and Chrome's own model
  *   library/   templates and workflows, their starters, and runs started
  *              from a page selection
@@ -45,6 +45,21 @@ export {
   templateForSelection,
 } from './library/selection-run.js';
 export { onRunRequested, requestRun } from './library/run-request.js';
+export {
+  SHORTCUT_COMMAND,
+  START_LAST_USED,
+  entryKey,
+  getLastUsed,
+  getQuickAccess,
+  menuEntries,
+  opensPanel,
+  rememberUse,
+  resolveEntry,
+  selectionPrefill,
+  setQuickAccess,
+  shortcutEntry,
+  startEntry,
+} from './library/quick-access.js';
 export { askForSiteAccess, sitePattern } from './site-access.js';
 export {
   CHROME_PAGES,

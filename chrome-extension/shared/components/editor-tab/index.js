@@ -7,6 +7,7 @@ import { templateGenerateMethods } from './template-generate.js';
 import { templateVariablesMethods } from './template-variables.js';
 import { templateRunHTML, templateRunMethods } from './template-run.js';
 import { workflowEditHTML, workflowEditMethods } from './workflow-edit.js';
+import { workflowGenerateMethods } from './workflow-generate.js';
 import { workflowStepsMethods } from './workflow-steps-edit.js';
 import { runTimelineMethods } from './run-timeline.js';
 import { workflowRunHTML, workflowRunMethods } from './workflow-run.js';
@@ -320,6 +321,7 @@ Object.assign(
   templateVariablesMethods,
   templateRunMethods,
   workflowEditMethods,
+  workflowGenerateMethods,
   workflowStepsMethods,
   workflowRunMethods,
   runTimelineMethods,

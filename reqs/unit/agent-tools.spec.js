@@ -11,6 +11,8 @@ import {
   uninstallChromeMock,
 } from '../support/chrome-api.mock.js';
 import { AGENT_TOOLS } from '../../chrome-extension/shared/agent/agent-tools.js';
+import { MAX_FETCH_BYTES } from '../../chrome-extension/constraints/agent.constraints.js';
+import { pageTwiceMaxFetchBytes } from '../unit-examples/agent-tools.examples.js';
 
 describe('AgentTools: Given several tabs in the window', () => {
   let executeScript;
@@ -150,6 +152,30 @@ describe('AgentTools: Given a page fetched over the network', () => {
         'redirects are not followed'
       );
       expect(mock.mock.calls[0][1].redirect).toBe('manual');
+    });
+  });
+
+  describe('AgentTools: When the page is larger than MAX_FETCH_BYTES', () => {
+    it('AgentTools: Then it stops reading at MAX_FETCH_BYTES', async () => {
+      const { chunkBytes, totalBytes } = pageTwiceMaxFetchBytes;
+      let served = 0;
+      const body = new ReadableStream({
+        pull(controller) {
+          if (served >= totalBytes) {
+            controller.close();
+            return;
+          }
+          served += chunkBytes;
+          controller.enqueue(new Uint8Array(chunkBytes).fill(120));
+        },
+      });
+      fetchMock(
+        new Response(body, { headers: { 'content-type': 'text/plain' } })
+      );
+
+      await fetchUrl('https://example.com/huge');
+
+      expect(served).toBeLessThanOrEqual(MAX_FETCH_BYTES + 2 * chunkBytes);
     });
   });
 

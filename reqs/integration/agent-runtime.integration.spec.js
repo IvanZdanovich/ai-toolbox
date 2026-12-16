@@ -125,10 +125,13 @@ describe('AgentRuntime: Given the agent runtime against the real provider and to
     testUtils.setStorageState({
       [STORAGE_KEYS.SETTINGS]: {
         provider: 'openai',
-        apiKeys: { openai: 'sk-test' },
       },
       [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
     });
+    testUtils.addStorageState(
+      { [STORAGE_KEYS.API_KEYS]: { openai: 'sk-test' } },
+      'local'
+    );
     chatReplies = [];
     chatRequests = [];
     pageReplies = [];

@@ -34,6 +34,10 @@ const workflowCases = DEFAULT_WORKFLOWS.map((workflow) => [
   workflow,
 ]);
 
+const stepCases = DEFAULT_WORKFLOWS.flatMap((workflow) =>
+  workflow.steps.map((step) => [`${workflow.name} › ${step.name}`, step])
+);
+
 describe('DefaultLibrary: Given the starter templates a fresh install seeds', () => {
   describe('DefaultLibrary: When the library is counted', () => {
     it('DefaultLibrary: Then it leaves room under MAX_TEMPLATES for the user’s own templates', () => {
@@ -82,6 +86,47 @@ describe('DefaultLibrary: Given the starter templates a fresh install seeds', ()
       }
     );
   });
+
+  describe('DefaultLibrary: When the chat chooses a template by its description', () => {
+    it.each(templateCases)(
+      'DefaultLibrary: Then the description of "%s" opens with when to use it',
+      (_name, template) => {
+        expect(template.description).toMatch(/^Use when /);
+      }
+    );
+
+    it.each(templateCases)(
+      'DefaultLibrary: Then a "Not for" line in "%s" points to another starter template',
+      (name, template) => {
+        const pointer = template.description.match(
+          /Not for [^;]+; use (.+)\.$/
+        );
+        const names = DEFAULT_TEMPLATES.map((other) => other.name);
+        if (pointer) {
+          expect(pointer[1]).not.toBe(name);
+          expect(names).toContain(pointer[1]);
+        } else {
+          expect(template.description).not.toMatch(/; use /);
+        }
+      }
+    );
+  });
+
+  describe('DefaultLibrary: When each prompt is read for its shape', () => {
+    it.each(templateCases)(
+      'DefaultLibrary: Then "%s" states a goal and how to lean when instructions conflict',
+      (_name, template) => {
+        expect(template.prompt).toMatch(/^Goal: .*\bWhen\b/m);
+      }
+    );
+
+    it.each(templateCases)(
+      'DefaultLibrary: Then "%s" asks for a check before the answer',
+      (_name, template) => {
+        expect(template.prompt).toMatch(/^Before you answer, check /m);
+      }
+    );
+  });
 });
 
 describe('DefaultLibrary: Given the starter workflows a fresh install seeds', () => {
@@ -89,6 +134,36 @@ describe('DefaultLibrary: Given the starter workflows a fresh install seeds', ()
     it('DefaultLibrary: Then they leave room under MAX_WORKFLOWS for the user’s own workflows', () => {
       expect(DEFAULT_WORKFLOWS.length).toBeLessThan(MAX_WORKFLOWS);
     });
+  });
+
+  describe('DefaultLibrary: When each workflow is read for its shape', () => {
+    it.each(workflowCases)(
+      'DefaultLibrary: Then the description of workflow "%s" opens with when to use it',
+      (_name, workflow) => {
+        expect(workflow.description).toMatch(/^Use when /);
+      }
+    );
+
+    it.each(stepCases)(
+      'DefaultLibrary: Then step "%s" states a goal and how to lean when instructions conflict',
+      (_name, step) => {
+        expect(step.prompt).toMatch(/^Goal: .*\bWhen\b/m);
+      }
+    );
+
+    it.each(stepCases)(
+      'DefaultLibrary: Then step "%s" asks for a check before the answer',
+      (_name, step) => {
+        expect(step.prompt).toMatch(/^Before you answer, check /m);
+      }
+    );
+
+    it.each(stepCases)(
+      'DefaultLibrary: Then step "%s" is named with a verb first, so the run log reads as actions',
+      (_name, step) => {
+        expect(step.name).toMatch(/^(Gather|Write|Read|List|Rewrite) /);
+      }
+    );
   });
 
   describe('DefaultLibrary: When each workflow is normalized as seeding does', () => {

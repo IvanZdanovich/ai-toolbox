@@ -1,6 +1,6 @@
 import storage from '../storage/storage.js';
 import { EventEmitter } from '../event-emitter.js';
-import { generateId, suffixName } from '../helpers.js';
+import { generateId, oneAtATime, suffixName } from '../helpers.js';
 import { LIMITS, EVENTS, EXTENSION_VERSION } from '../constants.js';
 import { DEFAULT_WORKFLOWS } from './default-workflows.js';
 import { normalizeStep, validateWorkflow } from './workflow-schema.js';
@@ -8,6 +8,9 @@ import { normalizeStep, validateWorkflow } from './workflow-schema.js';
 class WorkflowManager extends EventEmitter {
   constructor() {
     super();
+    // Changes run one at a time, so each starts from the list the last one
+    // saved, and a failed save leaves the list as it was.
+    this.inTurn = oneAtATime();
     this.workflows = [];
     this.initialized = false;
     this.initPromise = null;
@@ -92,90 +95,101 @@ class WorkflowManager extends EventEmitter {
     return this.workflows.find((workflow) => workflow.id === id);
   }
 
-  async createWorkflow(data) {
-    await this.requireLoaded();
-
-    const workflow = {
-      id: generateId(),
-      name: (data.name || '').trim(),
-      description: (data.description || '').trim(),
-      steps: (data.steps || []).map(normalizeStep),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const errors = validateWorkflow(workflow);
-    if (errors.length > 0) {
-      throw new Error(errors.join(', '));
+  // The list is replaced only once Chrome has stored the new one.
+  async save(next, failure) {
+    if (!(await storage.setWorkflows(next))) {
+      throw new Error(failure);
     }
+    this.workflows = next;
+  }
 
-    if (this.workflows.length >= LIMITS.MAX_WORKFLOWS) {
-      throw new Error(
-        `Maximum number of workflows (${LIMITS.MAX_WORKFLOWS}) reached`
+  createWorkflow(data) {
+    return this.inTurn(async () => {
+      await this.requireLoaded();
+
+      const workflow = {
+        id: generateId(),
+        name: (data.name || '').trim(),
+        description: (data.description || '').trim(),
+        steps: (data.steps || []).map(normalizeStep),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const errors = validateWorkflow(workflow);
+      if (errors.length > 0) {
+        throw new Error(errors.join(', '));
+      }
+
+      if (this.workflows.length >= LIMITS.MAX_WORKFLOWS) {
+        throw new Error(
+          `Maximum number of workflows (${LIMITS.MAX_WORKFLOWS}) reached`
+        );
+      }
+
+      await this.save(
+        [...this.workflows, workflow],
+        'Failed to save workflow — storage quota may be full'
       );
-    }
 
-    this.workflows.push(workflow);
-    if (!(await storage.setWorkflows(this.workflows))) {
-      this.workflows.pop();
-      throw new Error('Failed to save workflow — storage quota may be full');
-    }
-
-    this.emit(EVENTS.WORKFLOW_CREATED, workflow);
-    return workflow;
+      this.emit(EVENTS.WORKFLOW_CREATED, workflow);
+      return workflow;
+    });
   }
 
-  async updateWorkflow(id, updates) {
-    await this.requireLoaded();
+  updateWorkflow(id, updates) {
+    return this.inTurn(async () => {
+      await this.requireLoaded();
 
-    const index = this.workflows.findIndex((workflow) => workflow.id === id);
-    if (index === -1) {
-      throw new Error('Workflow not found');
-    }
+      const index = this.workflows.findIndex((workflow) => workflow.id === id);
+      if (index === -1) {
+        throw new Error('Workflow not found');
+      }
 
-    const updated = {
-      ...this.workflows[index],
-      ...updates,
-      id,
-      updatedAt: new Date().toISOString(),
-    };
+      const updated = {
+        ...this.workflows[index],
+        ...updates,
+        id,
+        updatedAt: new Date().toISOString(),
+      };
 
-    if (updates.steps) {
-      updated.steps = updates.steps.map(normalizeStep);
-    }
+      if (updates.steps) {
+        updated.steps = updates.steps.map(normalizeStep);
+      }
 
-    const errors = validateWorkflow(updated);
-    if (errors.length > 0) {
-      throw new Error(errors.join(', '));
-    }
+      const errors = validateWorkflow(updated);
+      if (errors.length > 0) {
+        throw new Error(errors.join(', '));
+      }
 
-    const previous = this.workflows[index];
-    this.workflows[index] = updated;
-    if (!(await storage.setWorkflows(this.workflows))) {
-      this.workflows[index] = previous;
-      throw new Error('Failed to save workflow — storage quota may be full');
-    }
+      await this.save(
+        this.workflows.with(index, updated),
+        'Failed to save workflow — storage quota may be full'
+      );
 
-    this.emit(EVENTS.WORKFLOW_UPDATED, updated);
-    return updated;
+      this.emit(EVENTS.WORKFLOW_UPDATED, updated);
+      return updated;
+    });
   }
 
-  async deleteWorkflow(id) {
-    await this.requireLoaded();
+  deleteWorkflow(id) {
+    return this.inTurn(async () => {
+      await this.requireLoaded();
 
-    const index = this.workflows.findIndex((workflow) => workflow.id === id);
-    if (index === -1) {
-      throw new Error('Workflow not found');
-    }
+      const index = this.workflows.findIndex((workflow) => workflow.id === id);
+      if (index === -1) {
+        throw new Error('Workflow not found');
+      }
 
-    const deleted = this.workflows.splice(index, 1)[0];
-    if (!(await storage.setWorkflows(this.workflows))) {
-      this.workflows.splice(index, 0, deleted);
-      throw new Error('Failed to delete workflow — storage write failed');
-    }
+      const deleted = this.workflows[index];
+      await this.save(
+        this.workflows.toSpliced(index, 1),
+        'Failed to delete workflow — storage write failed'
+      );
 
-    this.emit(EVENTS.WORKFLOW_DELETED, deleted);
-    return deleted;
+      this.emit(EVENTS.WORKFLOW_DELETED, deleted);
+      return deleted;
+    });
   }
 
   async duplicateWorkflow(id) {

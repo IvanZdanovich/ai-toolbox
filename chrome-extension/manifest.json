@@ -37,6 +37,14 @@
   "side_panel": {
     "default_path": "sidepanel/sidepanel.html"
   },
+  "commands": {
+    "run-shortcut": {
+      "suggested_key": {
+        "default": "Alt+Shift+A"
+      },
+      "description": "Run the template or workflow chosen in AI Toolbox Settings on the selected text"
+    }
+  },
   "background": {
     "service_worker": "background/background.js",
     "type": "module"

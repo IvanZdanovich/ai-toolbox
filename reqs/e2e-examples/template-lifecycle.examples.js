@@ -19,7 +19,7 @@ export const customerReplyTemplate = {
 
 /** The field the prompt above asks for, labelled as the run tab shows it. */
 export const customerReplyInputs = {
-  'Customer Message': 'My order arrived damaged and I would like a refund.',
+  'Customer message': 'My order arrived damaged and I would like a refund.',
 };
 
 /** A name one character past the cap, which the editor must not accept whole. */

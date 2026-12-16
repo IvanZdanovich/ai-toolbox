@@ -1,5 +1,6 @@
 /**
- * The toolbox's idle scenes: coffee, a book on the bottom bar, a tool.
+ * The toolbox's idle scenes: coffee, a book on the bottom bar, a tool, a
+ * stroll, juggling, and a polish.
  * Origin: extension.adr-5.
  */
 
@@ -51,7 +52,7 @@ describe('AssistantScenes: Given a doubled stage standing at its spot', () => {
       offstage: (side) => (side === 'left' ? -96 : WIDTH + 20),
       seat: () => SEAT_Y,
     };
-    scenes = new Scenes(stage);
+    scenes = new Scenes(stage, { random: () => 0.5 });
   });
 
   afterEach(() => {
@@ -128,6 +129,73 @@ describe('AssistantScenes: Given a doubled stage standing at its spot', () => {
     });
   });
 
+  describe('AssistantScenes: When it strolls', () => {
+    it('AssistantScenes: Then it walks along its line, looks around, and hums its way back', async () => {
+      const played = scenes.play('stroll');
+      await vi.runAllTimersAsync();
+
+      expect(await played).toBe(true);
+      expect(moves).toEqual([{ x: (WIDTH - 90) / 2, y: HOME.y }, HOME]);
+      expect(figure.react).toHaveBeenCalledWith('glance');
+      expect(figure.react).toHaveBeenCalledWith('hum');
+      expect(figure.is('faces-left')).toBe(false);
+    });
+
+    it('AssistantScenes: Then on a page narrower than itself it stays at the left edge', async () => {
+      stage.width = () => 40;
+
+      scenes.play('stroll');
+      await vi.runAllTimersAsync();
+
+      expect(moves[0]).toEqual({ x: 0, y: HOME.y });
+    });
+  });
+
+  describe('AssistantScenes: When it juggles', () => {
+    it('AssistantScenes: Then it juggles, bows, and puts the nuts away', async () => {
+      const played = scenes.play('juggle');
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(figure.is('is-juggling')).toBe(true);
+
+      await vi.runAllTimersAsync();
+      expect(await played).toBe(true);
+      expect(figure.react.mock.calls.map(([name]) => name)).toEqual([
+        'take',
+        'bow',
+        'stow',
+      ]);
+      expect(figure.states.size).toBe(0);
+    });
+  });
+
+  describe('AssistantScenes: When it polishes itself', () => {
+    it('AssistantScenes: Then it rubs with a cloth, shines, and puts the cloth away', async () => {
+      const played = scenes.play('polish');
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(figure.is('is-polishing')).toBe(true);
+      expect(figure.is('holds-cloth')).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(3_600 + 1_100);
+      expect(figure.react).toHaveBeenCalledWith('shine');
+      expect(figure.react).toHaveBeenLastCalledWith('stow');
+      expect(figure.is('holds-cloth')).toBe(true);
+
+      await vi.runAllTimersAsync();
+      expect(await played).toBe(true);
+      expect(figure.states.size).toBe(0);
+    });
+  });
+
+  describe('AssistantScenes: When it picks a scene itself', () => {
+    it('AssistantScenes: Then the pick comes from the randomness it was given', async () => {
+      const picked = new Scenes(stage, { random: () => 0.99 });
+
+      picked.play();
+
+      expect(picked.playing).toBe('polish');
+    });
+  });
+
   describe('AssistantScenes: When something happens mid-scene', () => {
     it('AssistantScenes: Then it drops what it holds and is back at its spot at once', async () => {
       const played = scenes.play('book');
@@ -139,6 +207,16 @@ describe('AssistantScenes: Given a doubled stage standing at its spot', () => {
       expect(stage.jump).toHaveBeenCalledWith(HOME);
       expect(figure.states.size).toBe(0);
       expect(scenes.playing).toBeNull();
+    });
+
+    it('AssistantScenes: Then a juggle stops with nothing left in the air', async () => {
+      const played = scenes.play('juggle');
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      scenes.activity();
+
+      expect(await played).toBe(false);
+      expect(figure.is('is-juggling')).toBe(false);
     });
   });
 

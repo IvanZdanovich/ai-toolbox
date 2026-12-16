@@ -1,9 +1,12 @@
 import {
   aiService,
+  getQuickAccess,
   historyManager,
-  needsMoreThanSelection,
+  menuEntries,
+  opensPanel,
   requestRun,
   selectionInputs,
+  shortcutEntry,
   storage,
   templateForSelection,
   templateManager,
@@ -11,18 +14,43 @@ import {
   HISTORY_STATUS,
   STORAGE_KEYS,
 } from '../shared/index.js';
-import { MAX_MENU_TEMPLATES } from '../constraints/template.constraints.js';
+import {
+  OPEN_PANEL_ITEM,
+  SETTINGS_ITEM,
+  createSelectionMenu,
+  menuTarget,
+} from './selection-menu.js';
+import { runShortcut } from './shortcut.js';
 
-// Menu item ids say what a click does, because opening the side panel has to
-// happen at once — before there is time to look the template up.
-const RUN_ITEM = 'template-';
-const FORM_ITEM = 'form-';
+// Rebuilt when one of these changes, rather than on every right-click: the
+// menu is already on screen by the time a right-click could update it.
+const MENU_SOURCES = [
+  STORAGE_KEYS.TEMPLATES,
+  STORAGE_KEYS.WORKFLOWS,
+  STORAGE_KEYS.QUICK_ACCESS,
+];
 
 const KEEP_AWAKE_INTERVAL_MS = 20 * 1000;
+
+// content.css as text, read once per worker.
+let overlayCss = null;
+function overlayStyles() {
+  overlayCss ??= fetch(chrome.runtime.getURL('content/content.css'))
+    .then((response) => response.text())
+    .catch((error) => {
+      overlayCss = null;
+      throw error;
+    });
+  return overlayCss;
+}
 
 class AIToolboxBackground {
   constructor() {
     this.badgeClearTimer = null;
+    // What the keyboard shortcut runs, as `{type, id, inPanel}`, or null for
+    // nothing; undefined until worked out with the menu, so that the shortcut
+    // can open the panel at once.
+    this.shortcutTarget = undefined;
   }
 
   async init() {
@@ -44,10 +72,8 @@ class AIToolboxBackground {
       void this.setupContextMenus();
     });
 
-    // Rebuilt when the templates change rather than on every right-click: the
-    // menu is already on screen by the time a right-click could update it.
     storage.onChanged((keys) => {
-      if (keys.has(STORAGE_KEYS.TEMPLATES)) {
+      if (MENU_SOURCES.some((key) => keys.has(key))) {
         void this.setupContextMenus();
       }
     });
@@ -55,6 +81,12 @@ class AIToolboxBackground {
     chrome.contextMenus.onClicked.addListener((info, tab) => {
       this.handleContextMenuClick(info, tab).catch((error) =>
         console.error('Context menu action failed:', error)
+      );
+    });
+
+    chrome.commands?.onCommand.addListener((command, tab) => {
+      runShortcut(this, command, tab).catch((error) =>
+        console.error('Shortcut failed:', error)
       );
     });
 
@@ -99,84 +131,58 @@ class AIToolboxBackground {
     try {
       // Clear existing menus and wait for completion
       await chrome.contextMenus.removeAll();
-
-      chrome.contextMenus.create({
-        id: 'ai-toolbox-main',
-        title: 'AI Toolbox',
-        contexts: ['selection'],
-      });
-
-      chrome.contextMenus.create({
-        id: 'ai-toolbox-separator',
-        type: 'separator',
-        parentId: 'ai-toolbox-main',
-        contexts: ['selection'],
-      });
-
-      const templates = await this.getTemplates();
-
-      if (templates.length === 0) {
-        chrome.contextMenus.create({
-          id: 'no-templates',
-          title: 'No templates available',
-          parentId: 'ai-toolbox-main',
-          contexts: ['selection'],
-          enabled: false,
-        });
-      } else {
-        templates.slice(0, MAX_MENU_TEMPLATES).forEach((template) => {
-          const needsForm = needsMoreThanSelection(template);
-          chrome.contextMenus.create({
-            id: `${needsForm ? FORM_ITEM : RUN_ITEM}${template.id}`,
-            // The ellipsis is the usual sign of more to fill in first.
-            title: `Run “${template.name}”${needsForm ? '…' : ''}`,
-            parentId: 'ai-toolbox-main',
-            contexts: ['selection'],
-          });
-        });
-
-        if (templates.length > MAX_MENU_TEMPLATES) {
-          chrome.contextMenus.create({
-            id: 'more-templates',
-            title: `${templates.length - MAX_MENU_TEMPLATES} more in the side panel`,
-            parentId: 'ai-toolbox-main',
-            contexts: ['selection'],
-            enabled: false,
-          });
-        }
-      }
-
-      chrome.contextMenus.create({
-        id: 'open-popup',
-        title: 'Open AI Toolbox',
-        parentId: 'ai-toolbox-main',
-        contexts: ['selection'],
-      });
+      const [library, choices] = await Promise.all([
+        this.getLibrary(),
+        getQuickAccess(),
+      ]);
+      createSelectionMenu(
+        menuEntries(choices, library),
+        Array.isArray(choices.menu)
+      );
+      const entry = shortcutEntry(choices, library);
+      this.shortcutTarget = entry && {
+        type: entry.type,
+        id: entry.item.id,
+        inPanel: opensPanel(entry),
+      };
     } catch (error) {
       console.error('Failed to setup context menus:', error);
     }
   }
 
   async handleContextMenuClick({ menuItemId, selectionText = '' }, tab) {
-    const id = String(menuItemId);
-
-    if (id === 'open-popup') {
+    if (menuItemId === OPEN_PANEL_ITEM) {
       await this.openSidePanel(tab.id);
-    } else if (id.startsWith(FORM_ITEM)) {
-      // Called before anything is awaited: Chrome only opens the panel while
-      // it is still handling the click.
-      const opened = this.openSidePanel(tab.id);
-      await requestRun({
-        templateId: id.slice(FORM_ITEM.length),
-        selectedText: selectionText,
-        windowId: tab.windowId,
+    } else if (menuItemId === SETTINGS_ITEM) {
+      await chrome.tabs.create({
+        url: chrome.runtime.getURL(
+          'settings/settings.html?view=tab#quickAccess'
+        ),
       });
-      await opened;
-    } else if (id.startsWith(RUN_ITEM)) {
-      await this.stayAwake(
-        this.runOnSelection(id.slice(RUN_ITEM.length), selectionText, tab)
-      );
+    } else {
+      const target = menuTarget(menuItemId);
+      if (target) {
+        await this.runTarget(target, selectionText, tab);
+      }
     }
+  }
+
+  // `opened` is the panel already opening, if the caller had to start it.
+  async runTarget(target, selectedText, tab, opened = null) {
+    if (!target.inPanel) {
+      await this.stayAwake(this.runOnSelection(target.id, selectedText, tab));
+      return;
+    }
+    // Called before anything is awaited: Chrome only opens the panel while
+    // it is still handling the click.
+    const opening = opened ?? this.openSidePanel(tab.id);
+    await requestRun({
+      type: target.type,
+      id: target.id,
+      selectedText,
+      windowId: tab.windowId,
+    });
+    await opening;
   }
 
   // Chrome stops a worker that has been idle for 30 seconds, and waiting for a
@@ -268,18 +274,14 @@ class AIToolboxBackground {
     };
 
     if (!(await send({ action: 'ping' }))) {
-      const target = { tabId };
       try {
-        await Promise.all([
-          chrome.scripting.insertCSS({
-            target,
-            files: ['content/content.css'],
-          }),
-          chrome.scripting.executeScript({
-            target,
-            files: ['content/content.js'],
-          }),
-        ]);
+        await chrome.scripting.executeScript({
+          target: { tabId },
+          files: ['content/page-layer.js', 'content/content.js'],
+        });
+        // The overlay is drawn in a shadow root, which a stylesheet inserted
+        // into the page cannot reach, so it is handed its CSS as text.
+        await send({ action: 'useStyles', css: await overlayStyles() });
       } catch (error) {
         console.warn('This page takes no overlay:', error);
       }
@@ -317,6 +319,14 @@ class AIToolboxBackground {
       console.error('Failed to get templates:', error);
       return [];
     }
+  }
+
+  async getLibrary() {
+    const workflows = await storage.getWorkflows().catch((error) => {
+      console.error('Failed to get workflows:', error);
+      return [];
+    });
+    return { templates: await this.getTemplates(), workflows };
   }
 
   async getTemplate(templateId) {

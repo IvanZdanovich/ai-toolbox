@@ -1,7 +1,7 @@
 /**
  * Provider Registry Integration Tests
  *
- * Tests provider lookup, legacy id migration, and registry listing.
+ * Tests provider lookup, the fallback for unknown ids, and registry listing.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -23,15 +23,6 @@ describe('Providers: Given the provider registry', () => {
       );
     });
 
-    it.each([
-      ['llama', AI_PROVIDERS.GROQ],
-      ['anthropic', AI_PROVIDERS.CLAUDE],
-      ['google', AI_PROVIDERS.GEMINI],
-      ['xai', AI_PROVIDERS.GROK],
-    ])('Providers: Then legacy id %s maps to %s', (legacyId, expected) => {
-      expect(normalizeProviderId(legacyId)).toBe(expected);
-    });
-
     it('Providers: Then it falls back to the mock provider for an unknown id', () => {
       expect(normalizeProviderId('does-not-exist')).toBe(AI_PROVIDERS.MOCK);
     });
@@ -50,12 +41,6 @@ describe('Providers: Given the provider registry', () => {
         requiresApiKey: true,
         defaultModel: PROVIDERS[AI_PROVIDERS.OPENAI].defaultModel,
       });
-    });
-
-    it('Providers: Then it resolves a legacy id to its replacement definition', () => {
-      const provider = getProvider('anthropic');
-
-      expect(provider.id).toBe(AI_PROVIDERS.CLAUDE);
     });
 
     it('Providers: Then it resolves an unknown id to the mock provider definition', () => {

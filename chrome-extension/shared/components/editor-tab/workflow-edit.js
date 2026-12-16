@@ -10,6 +10,7 @@ import {
 import { LIMITS } from '../../constants.js';
 import Toast from '../toast.js';
 import { formProblemsHTML } from './form-problems.js';
+import { generateButtonHTML } from './ai-generate.js';
 
 // `uid` namespaces the label/input ids — see templateEditHTML.
 export function workflowEditHTML(uid) {
@@ -21,7 +22,14 @@ export function workflowEditHTML(uid) {
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="${uid}-wf-description">Description (optional)</label>
+        <div class="form-label-group">
+          <label class="form-label" for="${uid}-wf-description">Description (optional)</label>
+          ${generateButtonHTML({
+            role: 'generate-workflow-description-btn',
+            label: 'Generate description',
+            undoRole: 'undo-workflow-description-btn',
+          })}
+        </div>
         <input type="text" id="${uid}-wf-description" data-role="workflow-description" class="form-input" />
       </div>
 
@@ -74,11 +82,10 @@ export const workflowEditMethods = {
         this.currentWorkflow.description || '';
     }
 
+    // A copy all the way down: the editor changes its steps in place, and the
+    // saved workflow must not change with them before it is saved.
     this.workflowDraftSteps = this.currentWorkflow
-      ? this.currentWorkflow.steps.map((step) => ({
-          ...step,
-          tools: [...(step.tools || [])],
-        }))
+      ? structuredClone(this.currentWorkflow.steps)
       : [this.blankStep()];
 
     // Every template, not the panel's list, which a search may have narrowed.
@@ -90,6 +97,7 @@ export const workflowEditMethods = {
     this.markSaved();
     this.bindWorkflowSteps();
     this.bindProblems();
+    this.bindWorkflowGenerate();
 
     this.q('[data-role="add-step-btn"]').addEventListener('click', () => {
       this.addWorkflowStep();

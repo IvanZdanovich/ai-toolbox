@@ -29,7 +29,6 @@ vi.mock('../../chrome-extension/shared/storage/storage.js', async () => {
     default: {
       onChanged: vi.fn(),
       getSettings: vi.fn().mockResolvedValue({
-        apiKey: '',
         provider: 'mock',
         defaultProvider: 'mock',
         theme: 'auto',
@@ -180,7 +179,7 @@ describe('AiService: Given the AI service over a doubled network', () => {
           method: 'POST',
           headers: expect.objectContaining({
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${fixtures.settings.withOpenAI.apiKey}`,
+            Authorization: `Bearer ${fixtures.settings.withOpenAI.apiKeys.openai}`,
           }),
         })
       );
@@ -251,7 +250,7 @@ describe('AiService: Given the AI service over a doubled network', () => {
           method: 'POST',
           headers: expect.objectContaining({
             'Content-Type': 'application/json',
-            'x-api-key': fixtures.settings.withClaude.apiKey,
+            'x-api-key': fixtures.settings.withClaude.apiKeys.claude,
             'anthropic-version': '2023-06-01',
           }),
         })
@@ -365,7 +364,7 @@ describe('AiService: Given the AI service over a doubled network', () => {
       // Given: OpenAI provider without API key
       storage.getSettings.mockResolvedValue({
         ...fixtures.settings.withOpenAI,
-        apiKey: '',
+        apiKeys: {},
       });
       await aiService.init();
 
@@ -382,7 +381,7 @@ describe('AiService: Given the AI service over a doubled network', () => {
       // Given: Claude provider without API key
       storage.getSettings.mockResolvedValue({
         ...fixtures.settings.withClaude,
-        apiKey: '',
+        apiKeys: {},
       });
       await aiService.init();
 
@@ -482,7 +481,6 @@ describe('AiService: Given the per-provider request adapters', () => {
 
   const settingsFor = (provider, overrides = {}) => ({
     provider,
-    apiKey: '',
     apiKeys: { [provider]: 'test-key' },
     providerConfig: { [provider]: overrides },
   });
@@ -1049,7 +1047,6 @@ describe('AiService: Given the per-provider request adapters', () => {
     it('AiService: Then it calls Ollama on localhost without requiring a key', async () => {
       storage.getSettings.mockResolvedValue({
         provider: 'ollama',
-        apiKey: '',
         apiKeys: {},
         providerConfig: { ollama: { model: 'qwen3' } },
       });
@@ -1121,26 +1118,6 @@ describe('AiService: Given the per-provider request adapters', () => {
         expect.anything()
       );
       expect(models).toEqual(['llama3.2', 'qwen3']);
-    });
-  });
-
-  describe('AiService: When a retired provider id is used', () => {
-    it('AiService: Then it routes a stored "llama" provider to Groq', async () => {
-      storage.getSettings.mockResolvedValue({
-        provider: 'llama',
-        apiKeys: { groq: 'test-key' },
-        providerConfig: {},
-      });
-      await aiService.init();
-      mockFetch.mockResolvedValueOnce(
-        jsonResponse({ choices: [{ message: { content: 'ok' } }] })
-      );
-
-      await aiService.chat({ messages: [{ role: 'user', content: 'go' }] });
-
-      expect(lastRequest().url).toBe(
-        'https://api.groq.com/openai/v1/chat/completions'
-      );
     });
   });
 });

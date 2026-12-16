@@ -479,3 +479,27 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 0 var(--spacing-md);
 }
+
+/* Start-up, menu and shortcuts: fieldsets that look like the other groups. */
+.quick-access-group {
+  border: none;
+  padding: 0;
+  margin-inline: 0;
+}
+
+.menu-entries {
+  max-height: 240px;
+  overflow-y: auto;
+  position: relative;
+  padding: var(--spacing-xs) 0;
+}
+
+.shortcut-key {
+  margin-left: var(--spacing-xs);
+  padding: 0 var(--spacing-xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}

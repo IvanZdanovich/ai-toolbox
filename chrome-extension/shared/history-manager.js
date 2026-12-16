@@ -21,9 +21,9 @@ function chatTranscript(messages) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// The newest entries, as many and as recent as Settings allows.
-function withinLimits(entries, { maxEntries, maxAgeDays }) {
-  const oldest = maxAgeDays > 0 ? Date.now() - maxAgeDays * DAY_MS : 0;
+// The newest entries, as many and as recent as Settings allows at `now`.
+function withinLimits(entries, { maxEntries, maxAgeDays }, now = Date.now()) {
+  const oldest = maxAgeDays > 0 ? now - maxAgeDays * DAY_MS : 0;
   return entries
     .filter(({ timestamp }) => !oldest || Date.parse(timestamp) >= oldest)
     .slice(0, maxEntries);
@@ -87,7 +87,7 @@ class HistoryManager extends EventEmitter {
     if (!this.initialized) {
       await this.init();
     }
-    return [...this.history].sort(
+    return this.history.toSorted(
       (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
     );
   }

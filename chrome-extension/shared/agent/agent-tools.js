@@ -1,7 +1,10 @@
 import { LIMITS } from '../constants.js';
 import { hasSiteAccess } from '../site-access.js';
 import { assertPublicUrl } from './url-policy.js';
-import { TOOL_FETCH_TIMEOUT_MS } from '../../constraints/agent.constraints.js';
+import {
+  MAX_FETCH_BYTES,
+  TOOL_FETCH_TIMEOUT_MS,
+} from '../../constraints/agent.constraints.js';
 
 /**
  * Tools an `agent` workflow step can call.
@@ -72,6 +75,41 @@ function dropElements(html, opening) {
   return kept + html.slice(from);
 }
 
+// The body's first `maxBytes`, as text. The rest is never downloaded: a page
+// can be far larger than what the model is given, and collected whole it could
+// use up the extension's memory.
+async function readUpTo(response, maxBytes) {
+  if (!response.body) {
+    return response.text();
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  while (bytes < maxBytes) {
+    const { done, value } = await reader.read();
+    if (done) {
+      return text + decoder.decode();
+    }
+    const piece = value.subarray(0, maxBytes - bytes);
+    bytes += piece.length;
+    text += decoder.decode(piece, { stream: true });
+  }
+  await reader.cancel();
+  return text + decoder.decode();
+}
+
+// The tab used last, or undefined when there is none.
+function mostRecent(tabs) {
+  let latest;
+  for (const tab of tabs) {
+    if ((tab.lastAccessed || 0) > (latest?.lastAccessed ?? -1)) {
+      latest = tab;
+    }
+  }
+  return latest;
+}
+
 // The page the user means by "this page". In full screen the active tab is the
 // extension itself, so it is the web page they were on before that.
 async function getActiveTab() {
@@ -83,9 +121,7 @@ async function getActiveTab() {
   const active = tabs.find((tab) => tab.active);
   const tab =
     own && active?.id === own.id
-      ? tabs
-          .filter(({ url }) => /^https?:/.test(url || ''))
-          .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0]
+      ? mostRecent(tabs.filter(({ url }) => /^https?:/.test(url || '')))
       : active;
   if (!tab?.id) {
     throw new Error('No web page is open to read');
@@ -197,7 +233,7 @@ export const AGENT_TOOLS = {
         );
       }
 
-      const body = await response.text();
+      const body = await readUpTo(response, MAX_FETCH_BYTES);
       const contentType = response.headers.get('content-type') || '';
       const text = contentType.includes('html') ? htmlToText(body) : body;
 

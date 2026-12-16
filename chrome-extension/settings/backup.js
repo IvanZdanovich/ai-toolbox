@@ -5,9 +5,11 @@ import {
   parseJsonFile,
   EXTENSION_VERSION,
 } from '../shared/index.js';
+import { Toast } from '../shared/components/index.js';
+import { showStorageUsage } from './storage-usage.js';
 
 /** Downloads every template and workflow as one file. */
-export async function exportBackup() {
+async function exportBackup() {
   const { templates } = await templateManager.exportTemplates();
   const { workflows } = await workflowManager.exportWorkflows();
 
@@ -23,7 +25,7 @@ export async function exportBackup() {
  * @returns {Promise<{added: string[], errors: string[]}>} `added` reads like
  *   ["2 templates", "1 workflow"].
  */
-export async function importBackup(file) {
+async function importBackup(file) {
   const data = await parseJsonFile(file);
   const has = (list) => Array.isArray(data?.[list]) && data[list].length > 0;
   if (!has('templates') && !has('workflows')) {
@@ -56,4 +58,45 @@ export async function importBackup(file) {
   }
 
   return { added, errors };
+}
+
+/** Wires the Backup & Restore buttons; `fileInput` is the hidden file picker. */
+export function bindBackup(exportButton, importButton, fileInput) {
+  exportButton.addEventListener('click', async () => {
+    try {
+      await exportBackup();
+      Toast.show('Backup saved to your downloads', 'success');
+    } catch (error) {
+      console.error('Export failed:', error);
+      Toast.show('Could not export a backup. Try again.', 'error');
+    }
+  });
+  importButton.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const [file] = fileInput.files;
+    if (!file) {
+      return;
+    }
+    try {
+      const { added, errors } = await importBackup(file);
+      if (added.length > 0) {
+        Toast.show(`Imported ${added.join(' and ')}`, 'success');
+        void showStorageUsage();
+      }
+      if (errors.length > 0) {
+        console.warn('Import errors:', errors);
+        Toast.show(
+          errors.length === 1
+            ? errors[0]
+            : `${errors.length} items failed to import. First: ${errors[0]}`,
+          'warning'
+        );
+      }
+    } catch (error) {
+      console.error('Import failed:', error);
+      Toast.show(`Failed to import data: ${error.message}`, 'error');
+    } finally {
+      fileInput.value = '';
+    }
+  });
 }

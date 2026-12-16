@@ -2,7 +2,10 @@
 // the panel, which may still have to load before it can be told anything.
 const KEY = 'run_request';
 
-/** @param {{templateId: string, selectedText: string, windowId: number}} request */
+/**
+ * `type` is 'template' or 'workflow', and `id` names one of those.
+ * @param {{type: string, id: string, selectedText: string, windowId: number}} request
+ */
 export async function requestRun(request) {
   await chrome.storage.session.set({ [KEY]: request });
 }

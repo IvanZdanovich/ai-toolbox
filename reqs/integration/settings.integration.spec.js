@@ -38,7 +38,13 @@ import {
   DEFAULT_HISTORY_AGE_DAYS,
 } from '../../chrome-extension/constraints/history.constraints.js';
 import { AI_PROVIDERS } from '../../chrome-extension/shared/ai/providers.js';
-import { ollamaOnAnotherComputer } from '../integration-examples/settings.examples.js';
+import { LIMITS } from '../../chrome-extension/shared/constants.js';
+import { SHORTCUT_COMMAND } from '../../chrome-extension/constraints/quick-access.constraints.js';
+import {
+  ollamaOnAnotherComputer,
+  researchWorkflow,
+  templatesPastTheMenu,
+} from '../integration-examples/settings.examples.js';
 
 const SETTINGS = '../../chrome-extension/settings/settings.js';
 
@@ -78,6 +84,16 @@ async function chooseProvider(id) {
   select.dispatchEvent(new Event('change'));
   await vi.waitFor(() => {
     expect(field('aiProvider').value).toBe(id);
+  });
+}
+
+// As choosing a file in the picker does; resolves once the page has answered.
+async function importFile(file) {
+  const input = field('importFileInput');
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  input.dispatchEvent(new Event('change'));
+  await vi.waitFor(() => {
+    expect(field('toastContainer').textContent).not.toBe('');
   });
 }
 
@@ -137,9 +153,12 @@ describe('Settings: Given the settings page booted against its real markup', () 
       testUtils.setStorageState({
         [STORAGE_KEYS.SETTINGS]: {
           provider: AI_PROVIDERS.OPENAI,
-          apiKeys: { openai: 'sk-saved', claude: 'sk-other' },
         },
       });
+      testUtils.addStorageState(
+        { [STORAGE_KEYS.API_KEYS]: { openai: 'sk-saved', claude: 'sk-other' } },
+        'local'
+      );
 
       await bootSettings();
 
@@ -214,9 +233,14 @@ describe('Settings: Given the settings page booted against its real markup', () 
       testUtils.setStorageState({
         [STORAGE_KEYS.SETTINGS]: {
           provider: AI_PROVIDERS.OPENAI,
-          apiKeys: { openai: 'sk-openai', claude: 'sk-claude' },
         },
       });
+      testUtils.addStorageState(
+        {
+          [STORAGE_KEYS.API_KEYS]: { openai: 'sk-openai', claude: 'sk-claude' },
+        },
+        'local'
+      );
       await bootSettings();
 
       await chooseProvider(AI_PROVIDERS.CLAUDE);
@@ -372,9 +396,12 @@ describe('Settings: Given the settings page booted against its real markup', () 
       testUtils.setStorageState({
         [STORAGE_KEYS.SETTINGS]: {
           provider: AI_PROVIDERS.OPENAI,
-          apiKeys: { openai: '', claude: 'sk-claude' },
         },
       });
+      testUtils.addStorageState(
+        { [STORAGE_KEYS.API_KEYS]: { openai: '', claude: 'sk-claude' } },
+        'local'
+      );
       const page = await bootSettings();
       field('apiKey').value = 'sk-openai';
 
@@ -459,9 +486,12 @@ describe('Settings: Given the settings page booted against its real markup', () 
       testUtils.setStorageState({
         [STORAGE_KEYS.SETTINGS]: {
           provider: AI_PROVIDERS.OPENAI,
-          apiKeys: { openai: 'sk-saved' },
         },
       });
+      testUtils.addStorageState(
+        { [STORAGE_KEYS.API_KEYS]: { openai: 'sk-saved' } },
+        'local'
+      );
       const page = await bootSettings();
       await chooseProvider(AI_PROVIDERS.OPENAI);
       field('apiKey').value = 'sk-unsaved';
@@ -880,9 +910,122 @@ describe('Settings: Given the settings page booted against its real markup', () 
     });
   });
 
+  describe('Settings: When the user chooses what to reach without the lists', () => {
+    const templates = templatesPastTheMenu;
+    const workflow = researchWorkflow;
+
+    async function bootWithLibrary() {
+      testUtils.setStorageState(
+        {
+          [STORAGE_KEYS.TEMPLATES]: templates,
+          [STORAGE_KEYS.WORKFLOWS]: [workflow],
+          [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+          [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
+        },
+        'local'
+      );
+      await bootSettings();
+      await vi.waitFor(() =>
+        expect(field('startEntry').options.length).toBeGreaterThan(2)
+      );
+    }
+
+    function choose(id, value) {
+      field(id).value = value;
+      field(id).dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function storedChoices() {
+      return testUtils.getStorageState()[STORAGE_KEYS.QUICK_ACCESS];
+    }
+
+    function menuBoxes() {
+      return [...field('menuEntries').querySelectorAll('input')];
+    }
+
+    it('Settings: Then the panel’s start can be a workflow', async () => {
+      await bootWithLibrary();
+
+      choose('startEntry', 'workflow:w1');
+
+      await vi.waitFor(() =>
+        expect(storedChoices()?.start).toBe('workflow:w1')
+      );
+    });
+
+    it('Settings: Then the menu shows what it lists before any choice is made', async () => {
+      await bootWithLibrary();
+
+      expect(
+        menuBoxes()
+          .filter(({ checked }) => checked)
+          .map(({ value }) => value)
+      ).toEqual(
+        templates
+          .slice(0, LIMITS.MAX_MENU_TEMPLATES)
+          .map(({ id }) => `template:${id}`)
+      );
+    });
+
+    it('Settings: Then ticking a workflow adds it to the menu', async () => {
+      await bootWithLibrary();
+      const box = menuBoxes().find(({ value }) => value === 'workflow:w1');
+
+      box.checked = true;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+
+      await vi.waitFor(() =>
+        expect(storedChoices()?.menu).toContain('workflow:w1')
+      );
+    });
+
+    it('Settings: Then no more than MAX_MENU_ENTRIES can be ticked', async () => {
+      await bootWithLibrary();
+      const boxes = menuBoxes();
+      boxes
+        .slice(0, LIMITS.MAX_MENU_ENTRIES)
+        .forEach((box) => (box.checked = true));
+
+      boxes[0].dispatchEvent(new Event('change', { bubbles: true }));
+
+      expect(boxes.at(-1).disabled).toBe(true);
+    });
+
+    it('Settings: Then the shortcut is set to run a template', async () => {
+      await bootWithLibrary();
+
+      choose('shortcutEntry', 'template:t3');
+
+      await vi.waitFor(() =>
+        expect(storedChoices()?.shortcut).toBe('template:t3')
+      );
+    });
+
+    it('Settings: Then it shows the key Chrome bound to the shortcut', async () => {
+      vi.spyOn(chromeMock.commands, 'getAll').mockResolvedValue([
+        { name: SHORTCUT_COMMAND, shortcut: '⌥⇧A' },
+      ]);
+
+      await bootWithLibrary();
+
+      expect(field('shortcutKey').textContent).toBe('⌥⇧A');
+    });
+
+    it('Settings: Then “Change the keys” opens Chrome’s own shortcut page', async () => {
+      await bootWithLibrary();
+      const create = vi.spyOn(chromeMock.tabs, 'create');
+
+      field('shortcutKeysBtn').click();
+
+      expect(create).toHaveBeenCalledWith({
+        url: 'chrome://extensions/shortcuts',
+      });
+    });
+  });
+
   describe('Settings: When a backup is imported', () => {
     it('Settings: Then it adds the templates and workflows a backup file holds', async () => {
-      const page = await bootSettings();
+      await bootSettings();
       const backup = {
         templates: [{ name: 'Imported greeter', prompt: 'Hi {name}' }],
         workflows: [
@@ -900,7 +1043,7 @@ describe('Settings: Given the settings page booted against its real markup', () 
         ],
       };
 
-      await page.importData(
+      await importFile(
         new File([JSON.stringify(backup)], 'backup.json', {
           type: 'application/json',
         })
@@ -929,7 +1072,7 @@ describe('Settings: Given the settings page booted against its real markup', () 
         [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
         [STORAGE_KEYS.WORKFLOWS_SEEDED]: true,
       });
-      const page = await bootSettings();
+      await bootSettings();
       const backup = {
         templates: [{ id: 'old-id', name: 'Greeter', prompt: 'Hi {name}' }],
         workflows: [
@@ -947,7 +1090,7 @@ describe('Settings: Given the settings page booted against its real markup', () 
         ],
       };
 
-      await page.importData(new File([JSON.stringify(backup)], 'b.json'));
+      await importFile(new File([JSON.stringify(backup)], 'b.json'));
 
       const stored = testUtils.getStorageState('local');
       const template = stored[STORAGE_KEYS.TEMPLATES].find(
@@ -961,9 +1104,9 @@ describe('Settings: Given the settings page booted against its real markup', () 
     });
 
     it('Settings: Then a file with nothing to import says so', async () => {
-      const page = await bootSettings();
+      await bootSettings();
 
-      await page.importData(new File(['{"notes": []}'], 'other.json'));
+      await importFile(new File(['{"notes": []}'], 'other.json'));
 
       expect(field('toastContainer').textContent).toContain(
         'no templates or workflows'
@@ -971,9 +1114,9 @@ describe('Settings: Given the settings page booted against its real markup', () 
     });
 
     it('Settings: Then it reports a backup file it cannot read instead of failing silently', async () => {
-      const page = await bootSettings();
+      await bootSettings();
 
-      await page.importData(
+      await importFile(
         new File(['not json at all'], 'broken.json', {
           type: 'application/json',
         })

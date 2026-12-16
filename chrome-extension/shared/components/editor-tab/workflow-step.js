@@ -1,4 +1,5 @@
 import { textToolsHTML } from '../text-editing.js';
+import { generateButtonHTML } from './ai-generate.js';
 import { AGENT_TOOLS } from '../../agent/agent-tools.js';
 import {
   extractVariables,
@@ -34,12 +35,14 @@ function optionsHTML(options, selected) {
     .join('');
 }
 
-// `help` is the text under the control, and may be left out.
-function fieldHTML(id, field, label, control, help = '') {
+// `help` is the text under the control, and may be left out; `beside` is
+// what sits next to the label, such as a Generate button.
+function fieldHTML(id, field, label, control, help = '', beside = '') {
   const described = help ? ` aria-describedby="${id}-${field}-help"` : '';
+  const labelHTML = `<label class="input-mini-label" for="${id}-${field}">${label}</label>`;
   return `
     <div class="workflow-field">
-      <label class="input-mini-label" for="${id}-${field}">${label}</label>
+      ${beside ? `<div class="form-label-group">${labelHTML}${beside}</div>` : labelHTML}
       ${control(`id="${id}-${field}" data-field="${field}"${described}`)}
       ${help ? `<p class="form-help" id="${id}-${field}-help">${help}</p>` : ''}
     </div>`;
@@ -122,12 +125,18 @@ function bodyHTML(step, id, templates, earlier) {
   }
 
   const isAgent = step.type === WORKFLOW_STEP_TYPES.AGENT;
+  const what = isAgent ? 'goal' : 'prompt';
   const prompt = fieldHTML(
     id,
     'prompt',
     isAgent ? 'Goal' : 'Prompt',
     (attributes) =>
-      `<textarea class="form-textarea" ${attributes} rows="4">${sanitizeText(step.prompt || '')}</textarea>${textToolsHTML(isAgent ? 'Goal' : 'Prompt')}`
+      `<textarea class="form-textarea" ${attributes} rows="4">${sanitizeText(step.prompt || '')}</textarea>${textToolsHTML(isAgent ? 'Goal' : 'Prompt')}`,
+    '',
+    generateButtonHTML({
+      role: 'generate-step-btn',
+      label: `Generate the ${what} of this step`,
+    })
   );
 
   // Filled in by workflow-references.js, which keeps it up to date.

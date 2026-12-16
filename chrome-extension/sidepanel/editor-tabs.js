@@ -1,4 +1,4 @@
-import { IconHelper, sanitizeText } from '../shared/index.js';
+import { IconHelper, rememberUse, sanitizeText } from '../shared/index.js';
 import { EditorTab, Modal } from '../shared/components/index.js';
 
 const OPEN_TABS_KEY = 'aiToolbox.openEditorTabs';
@@ -43,6 +43,12 @@ export class EditorTabs {
     this.open.set(tab.uid, { tab, navTab, section });
     this.renumber();
     this.onSelect(tab.uid);
+    // What Settings can open the panel on next time.
+    if (mode === 'run' && id) {
+      rememberUse(type, id).catch((error) =>
+        console.error('Failed to note the last one used:', error)
+      );
+    }
 
     // Without this, opening an editor leaves focus on <body> and a keyboard
     // user has to tab in from the top of the panel to reach the form. Waits
@@ -132,10 +138,10 @@ export class EditorTabs {
     window.sessionStorage.setItem(OPEN_TABS_KEY, JSON.stringify(tabs));
   }
 
+  /** Reopens what remember() kept; returns whether there was anything kept. */
   restore() {
-    const tabs = JSON.parse(
-      window.sessionStorage.getItem(OPEN_TABS_KEY) ?? '[]'
-    );
+    const kept = window.sessionStorage.getItem(OPEN_TABS_KEY);
+    const tabs = JSON.parse(kept ?? '[]');
     window.sessionStorage.removeItem(OPEN_TABS_KEY);
     tabs.forEach(({ type, mode, id, inputs, entryId }) =>
       this.add(type, mode, id, inputs, entryId)
@@ -143,6 +149,7 @@ export class EditorTabs {
     if (tabs.length > 0) {
       this.onSelect(null);
     }
+    return kept !== null;
   }
 
   hasUnsavedChanges() {

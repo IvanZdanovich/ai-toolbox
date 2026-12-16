@@ -1,15 +1,18 @@
 /**
  * What the toolbox does when it is bored: short scenes played now and then
- * when nothing has happened for a while. It fetches a coffee and holds it
- * until touched, when it throws it away; fetches a book and reads it sitting
- * on the bottom bar; or takes a tool out of itself, wonders at it and puts it
- * back. Anything that happens ends a scene at once and puts it back where it
+ * when nothing has happened for a while. It fetches a coffee and holds it,
+ * sipping, until touched, when it throws it away; fetches a book and reads it
+ * sitting on the bottom bar; takes a tool out of itself, wonders at it and
+ * puts it back; strolls along the bottom, looks around and hums its way back;
+ * juggles three nuts from inside itself and takes a bow; or polishes itself
+ * with a cloth until it shines. Anything that happens ends a scene at once and puts it back where it
  * stood, so it is never away when it has something to say. With reduced
  * motion it plays none.
  *
  * `stage` is what the toolbox lends it: `figure`, `at()` where it stands,
  * `walk(point)` (a promise, and allowed past the edges), `jump(point)`,
  * `offstage(side)` the x just out of sight, and `seat()` the y it sits at.
+ * `random` picks the scene, and where a stroll goes.
  */
 
 // How long nothing must have happened before it gets bored.
@@ -17,12 +20,35 @@ const BORED_AFTER_MS = 30_000;
 const AWAY_MS = 1_800;
 const READ_MS = 10_000;
 const INSPECT_MS = 2_800;
+const TAKE_MS = 900;
+const STOW_MS = 1_000;
+const LOOK_AROUND_MS = 1_800;
+const JUGGLE_MS = 4_800;
+const BOW_MS = 900;
+const POLISH_MS = 3_600;
+const SHINE_MS = 1_100;
+// The figure's width and a margin: how far from the right edge a stroll stops.
+const STROLL_ROOM = 90;
+
+// Everything a scene may leave it holding or doing.
+const SCENE_STATES = [
+  'holds-coffee',
+  'holds-book',
+  'holds-tool',
+  'holds-cloth',
+  'is-sitting',
+  'is-reading',
+  'is-inspecting',
+  'is-juggling',
+  'is-polishing',
+];
 
 class Interrupted extends Error {}
 
 export class Scenes {
-  constructor(stage) {
+  constructor(stage, { random = Math.random } = {}) {
     this.stage = stage;
+    this.random = random;
     this.playing = null;
     this.home = null;
     this.lastActivity = Date.now();
@@ -62,12 +88,14 @@ export class Scenes {
       coffee: this.coffee,
       book: this.book,
       tinker: this.tinker,
+      stroll: this.stroll,
+      juggle: this.juggle,
+      polish: this.polish,
     };
     const names = Object.keys(scenes);
-    const chosen = name ?? names[Math.floor(Math.random() * names.length)];
+    const chosen = name ?? names[Math.floor(this.random() * names.length)];
     this.playing = chosen;
     this.home = this.stage.at();
-    this.figure.awake();
     try {
       await scenes[chosen].call(this);
       return true;
@@ -95,14 +123,7 @@ export class Scenes {
   }
 
   putAway() {
-    [
-      'holds-book',
-      'holds-tool',
-      'is-sitting',
-      'is-reading',
-      'is-inspecting',
-    ].forEach((state) => this.figure.set(state, false));
-    this.figure.set('holds-coffee', false);
+    SCENE_STATES.forEach((state) => this.figure.set(state, false));
     this.figure.walking(null);
     this.figure.set('faces-left', false);
   }
@@ -160,14 +181,52 @@ export class Scenes {
 
   async tinker() {
     this.figure.react('take');
-    await this.wait(900);
+    await this.wait(TAKE_MS);
     this.figure.set('holds-tool', true);
     this.figure.set('is-inspecting', true);
     await this.wait(INSPECT_MS);
     this.figure.set('is-inspecting', false);
     this.figure.set('holds-tool', false);
     this.figure.react('stow');
-    await this.wait(1_000);
+    await this.wait(STOW_MS);
+  }
+
+  // Somewhere along the line it stands on, a look around, and back humming.
+  async stroll() {
+    const room = Math.max(0, this.stage.width() - STROLL_ROOM);
+    await this.walk({ x: Math.round(this.random() * room), y: this.home.y });
+    this.figure.react('glance');
+    await this.wait(LOOK_AROUND_MS);
+    this.figure.react('hum');
+    await this.walk(this.home);
+    this.figure.set('faces-left', false);
+  }
+
+  async juggle() {
+    this.figure.react('take');
+    await this.wait(TAKE_MS);
+    this.figure.set('is-juggling', true);
+    await this.wait(JUGGLE_MS);
+    this.figure.set('is-juggling', false);
+    this.figure.react('bow');
+    await this.wait(BOW_MS);
+    this.figure.react('stow');
+    await this.wait(STOW_MS);
+  }
+
+  async polish() {
+    this.figure.react('take');
+    await this.wait(TAKE_MS);
+    this.figure.set('holds-cloth', true);
+    this.figure.set('is-polishing', true);
+    await this.wait(POLISH_MS);
+    this.figure.set('is-polishing', false);
+    this.figure.react('shine');
+    await this.wait(SHINE_MS);
+    // Held while it is put away, so it is the cloth that goes in.
+    this.figure.react('stow');
+    await this.wait(STOW_MS);
+    this.figure.set('holds-cloth', false);
   }
 
   stop() {

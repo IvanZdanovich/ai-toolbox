@@ -2,6 +2,10 @@
 
 A Chrome extension that provides an AI-powered template toolbox for automating routine tasks. Create reusable prompt templates, chain them into agentic workflows, run them against cloud or local models, and keep your history.
 
+| Templates                                        | Workflows                                        | Running a workflow                                          |
+| ------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------- |
+| ![Templates tab](docs/screenshots/templates.png) | ![Workflows tab](docs/screenshots/workflows.png) | ![A workflow's run form](docs/screenshots/workflow-run.png) |
+
 ## Features
 
 - Reusable prompt templates with custom variables
@@ -12,6 +16,8 @@ A Chrome extension that provides an AI-powered template toolbox for automating r
   never)
 - Templates and workflows kept on your computer with no size limit, and synced to your other devices while they fit in Chrome's 100 KB
 - Import/Export templates and workflows
+- Right-click menu and a keyboard shortcut that run a template on the text you selected
+- An animated toolbox assistant that gives notifications and tips, and can be turned off
 
 ## Agentic workflows
 
@@ -34,7 +40,52 @@ Tools an agent step can be given:
 - **Fetch a URL** — retrieves a public page or API endpoint as text
 - **Run a saved template** — reuses one of your existing prompts
 
-Tools are opt-in per step, agent loops are bounded by a per-step number of rounds, and a run can be stopped mid-flight. Three starter workflows (Research Brief, Page to Action Items, Draft/Critique/Revise) are seeded on first launch.
+Tools are opt-in per step, agent loops are bounded by a per-step number of rounds, and a run can be stopped mid-flight.
+
+![Editing a workflow's steps](docs/screenshots/workflow-edit.png)
+
+## Starter library
+
+A fresh install starts with templates and workflows for work that comes up again and again. Each says when to use it, so the chat can pick the right one, and each prompt states its goal, how to lean when instructions conflict, and a check to run
+before answering. Edit, duplicate or delete any of them. They are added once, on first launch; an existing library is left as it is.
+
+**Templates.** The first four need only the text you select, so a right-click runs them at once. Until you choose what the right-click menu lists, it lists the first templates, so these are there from the start.
+
+| Template                   | Use it to                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Summarize Text             | Get the gist, key points, and any asks and deadlines of a long passage or thread                      |
+| Explain Simply             | Put jargon into plain words, with the terms explained and an everyday example                         |
+| Explain Code               | Learn what a snippet does, step by step, and where it may break                                       |
+| Complete a Ticket          | Fill out a thin ticket in your team's format, with Given/When/Then criteria and open decisions listed |
+| Social Media Post          | Write a post for one platform, within its rules                                                       |
+| Spreadsheet Formula Helper | Get an Excel or Google Sheets formula, explained and checked on sample rows                           |
+| Email Triage & Rewrite     | Rate the urgency of your draft email and make its ask clear                                           |
+| Reply to a Message         | Answer every question in a message and make your points                                               |
+| Bug Ticket from Title      | Turn a short bug title into a reproducible ticket                                                     |
+| Story Ticket from Title    | Turn a feature title into a user story with acceptance criteria                                       |
+| Goal Breakdown             | Plan a large goal: dated milestones, the next 2 weeks' tasks, and the risks to the deadline           |
+| Pull Request Description   | Write a PR description from the diff, commits or notes, with how to test it                           |
+| Context-Aware Translation  | Translate so it reads naturally where it will be used                                                 |
+| Idiom Localization         | Adapt idioms and cultural references for another audience                                             |
+| Template Builder           | Turn a task you repeat into a new template of your own                                                |
+
+**Workflows.** Each one reads first, from your active tab or from pages it fetches, then writes only from what it read.
+
+| Workflow                 | Steps                                                                                                                                              |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Research Brief           | Gather findings from the web → write a brief with every source linked                                                                              |
+| Research to Claude Skill | Gather what experts and real failures teach → keep only entries an agent would get wrong → write a `SKILL.md` → list its weak writing → rewrite it |
+| Page to Action Items     | Read the page → list owners, actions and dates as a table                                                                                          |
+| Draft, Critique, Revise  | Write a draft → list its weak points → rewrite to fix them                                                                                         |
+| Summarize This Page      | Read the page → summary, what it says about why you are reading, and whether it is worth reading in full                                           |
+| Reply to This Thread     | Read the email, chat or issue in your tab → write a reply that answers every open question                                                         |
+| Job Post to Application  | Read the posting → table of how you match, with the gaps → cover letter                                                                            |
+| Compare Options          | Gather the facts from each option's page → comparison table and a pick                                                                             |
+| Fact-Check a Claim       | Gather evidence from sources → verdict, with links                                                                                                 |
+| Article to Social Posts  | Read the article → one post per platform, with its link                                                                                            |
+
+**Research to Claude Skill** writes a Claude skill in the format this repo's own skills follow: a `Use when … Not for …` description of at most 50 words, an Intent with a tie-break, Steps only where order matters, Reasoning Principles that each name
+the failure they prevent and their cost, and Validation checks. Two of its five steps are about the writing alone: a strict editor pass that quotes every vague amount, long sentence or entry an agent would not need, and a rewrite that fixes each one.
 
 ## Supported providers
 
@@ -90,12 +141,28 @@ calling on the API used here. Under **More options** a step can be given a provi
 5. **Chat** (bottom left): ask anything. When a request fits one of your templates, it is used, with its variables filled in from what you have said; anything the conversation hasn't said is asked for. A note under the reply shows which template was
    used and with what
 6. View results in the History tab: what each run was given and what came back, with the reason when one failed. Copy a result or run it again. Chats are kept there too, as they go: copy one, or continue it where you left off
-7. The **toolbox** in the bottom-right corner tells you what happened, in speech bubbles, thinks while something works, and dozes off when nothing does. Left alone, it shares one tip about the screen you're on, then waits until you next click or move
-   it before another; turn tips off with **Tips** in Settings. Click a bubble, or press Escape on the toolbox, to close it. When bored it fetches a coffee (click it to make it throw the cup away), reads a book on the bottom bar, or tinkers with a
-   tool; anything that happens brings it straight back. Drag it anywhere, or focus it and use the arrow keys; Home sends it back, and clicking it opens a chat. Don't want it? Turn off **Show the animated toolbox** in Settings, and the same messages
-   show as ordinary notifications
+7. The **toolbox** in the bottom-right corner (see [The toolbox assistant](#the-toolbox-assistant)) tells you what happened, thinks while something works, and shares tips
 
 The full screen button at the bottom opens the panel in a tab of its own, with the editor or run you had open.
+
+![Settings](docs/screenshots/settings.png)
+
+## The toolbox assistant
+
+![The toolbox's moods and idle scenes](docs/screenshots/assistant-poses.png)
+
+<img src="docs/screenshots/assistant-tip.png" alt="The toolbox giving a tip in a speech bubble" width="280" align="right">
+
+The toolbox stands over the page and speaks in bubbles: every notification, and the Chrome AI hint, come from it while it is shown.
+
+- **It reacts.** It talks as it speaks, hops with the lid flipping open on success, frowns and sweats on an error, raises an alert on a warning, and thinks, with a thought cloud, while a run or chat is working.
+- **It gives tips.** Left alone, it shares one tip about the screen you're on, then waits until you next click or move it before another. Turn them off with **Tips** in Settings.
+- **It moves.** Drag it anywhere, or focus it and use the arrow keys (Shift for long steps); Home sends it back, Escape closes what it is saying, and clicking it opens a chat. Shake it about while carrying it, and it lands dizzy.
+- **It idles.** Now and then it waves, glances around, stretches, taps a foot, yawns or hums. Bored, after 30 seconds with nothing happening, it plays a scene: fetches a coffee and sips it until you click it, which makes it throw the cup away; reads
+  a book sitting on the bottom bar; takes a tool out of itself and wonders at it; strolls along the bottom and hums its way back; juggles three nuts and takes a bow; or polishes itself until it shines. Anything that happens brings it straight back.
+- **It sleeps.** After 90 seconds with nothing from you or the page, it nods off, and yawns when woken.
+
+With *reduce motion* set in your system, it stays still and plays no scenes, and every state still shows. Don't want it at all? Turn off **Show the animated toolbox** in Settings, and the same messages show as ordinary notifications.
 
 ## Development
 

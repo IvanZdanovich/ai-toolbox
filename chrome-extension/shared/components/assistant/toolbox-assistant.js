@@ -1,10 +1,11 @@
 import storage from '../../storage/storage.js';
 import { STORAGE_KEYS } from '../../constants.js';
 import { ASSISTANT_EVENTS } from './assistant-signals.js';
-import { ToolboxFigure, FIDGETS } from './toolbox-figure.js';
+import { ToolboxFigure, LEAVE_MS } from './toolbox-figure.js';
 import { Remarks } from './assistant-remarks.js';
 import { Scenes } from './assistant-scenes.js';
 import { enableDragging, moveByKey } from './assistant-handling.js';
+import { placeBubbles } from './assistant-bubbles.js';
 
 /**
  * The toolbox assistant: a character standing on top of the page, by default
@@ -80,23 +81,6 @@ function clamp({ x, y }) {
   };
 }
 
-// Bubbles open towards the roomier side: above it in the lower half of the
-// page, below it in the upper; lined up with its left or right edge.
-function placeBubbles() {
-  const { width, height } = viewport();
-  const above = position.y + HEIGHT / 2 > height / 2;
-  const fromRight = position.x + WIDTH / 2 > width / 2;
-  bubbles.classList.toggle('above', above);
-  bubbles.classList.toggle('below', !above);
-  bubbles.classList.toggle('from-right', fromRight);
-  Object.assign(bubbles.style, {
-    top: above ? 'auto' : `${position.y + HEIGHT + 4}px`,
-    bottom: above ? `${height - position.y + 2}px` : 'auto',
-    left: fromRight ? 'auto' : `${position.x}px`,
-    right: fromRight ? `${width - position.x - WIDTH}px` : 'auto',
-  });
-}
-
 /** Returns how long the walk takes, in seconds. `free` lets a scene take it
  * past the edges. */
 function moveTo(target, { walk = false, free = false } = {}) {
@@ -112,7 +96,7 @@ function moveTo(target, { walk = false, free = false } = {}) {
       : 0;
   const transition = seconds ? `${seconds.toFixed(2)}s linear` : '0s';
   button.style.transition = `transform ${transition}`;
-  bubbles.style.transition = ['top', 'bottom', 'left', 'right']
+  bubbles.style.transition = ['top', 'bottom', 'left']
     .map((side) => `${side} ${transition}`)
     .join(', ');
 
@@ -123,7 +107,12 @@ function moveTo(target, { walk = false, free = false } = {}) {
   }
   position = next;
   button.style.transform = `translate(${next.x}px, ${next.y}px)`;
-  placeBubbles();
+  placeBubbles(bubbles, {
+    at: next,
+    figure: { width: WIDTH, height: HEIGHT },
+    page: viewport(),
+    margin: MARGIN,
+  });
   return seconds;
 }
 
@@ -143,6 +132,7 @@ const stage = {
 /** The user did something to it: a held coffee goes, a scene stops, and one
  * more tip may come. Returns whether a coffee was thrown. */
 function touched() {
+  figure.awake();
   remarks.touched();
   return scenes.activity({ touched: true });
 }
@@ -239,7 +229,7 @@ function build() {
       figure.carried(true);
       remarks.dismiss();
     },
-    dropped: () => figure.carried(false),
+    dropped: (shaken) => figure.carried(false, { shaken }),
   };
   button.addEventListener('keydown', (event) => moveByKey(event, handling));
   enableDragging(button, handling);
@@ -247,17 +237,17 @@ function build() {
     // Nobody is watching a page in a background tab.
     if (
       document.hidden ||
-      ['is-thinking', 'is-sleeping', 'holds-coffee'].some((state) =>
-        figure.is(state)
-      ) ||
+      ['is-thinking', 'is-sleeping'].some((state) => figure.is(state)) ||
       scenes.playing
     ) {
       return;
     }
-    if (scenes.bored() && !reducedMotion() && Math.random() < SCENE_CHANCE) {
+    // With a coffee in hand it stays put, sipping.
+    const free = !figure.is('holds-coffee') && !reducedMotion();
+    if (free && scenes.bored() && Math.random() < SCENE_CHANCE) {
       void scenes.play();
     } else {
-      figure.react(FIDGETS[Math.floor(Math.random() * FIDGETS.length)]);
+      figure.fidget();
     }
   }, FIDGET_EVERY_MS);
 }
@@ -270,8 +260,18 @@ function tearDown() {
   [...bubbles.children].forEach((element) => {
     element.assistantHome?.replaceWith(element);
   });
-  figure.destroy();
-  layer.remove();
+  // It sinks out of sight before it goes; turned on again meanwhile, a new
+  // one comes up while this one leaves.
+  const [leaving, gone] = [layer, figure];
+  button.inert = true;
+  gone.leave();
+  setTimeout(
+    () => {
+      gone.destroy();
+      leaving.remove();
+    },
+    reducedMotion() ? 0 : LEAVE_MS
+  );
   layer = button = bubbles = figure = remarks = scenes = null;
 }
 

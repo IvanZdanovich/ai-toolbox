@@ -36,15 +36,6 @@ export const AI_PROVIDERS = {
   CUSTOM: 'custom',
 };
 
-// Providers that were removed or renamed, mapped to their replacement so
-// stored settings keep working after an update.
-export const LEGACY_PROVIDER_ALIASES = {
-  llama: AI_PROVIDERS.GROQ,
-  anthropic: AI_PROVIDERS.CLAUDE,
-  google: AI_PROVIDERS.GEMINI,
-  xai: AI_PROVIDERS.GROK,
-};
-
 export const PROVIDERS = {
   [AI_PROVIDERS.MOCK]: {
     id: AI_PROVIDERS.MOCK,
@@ -269,12 +260,9 @@ export const PROVIDERS = {
 
 export const PROVIDER_IDS = Object.keys(PROVIDERS);
 
-// Resolves legacy ids and unknown values to something usable.
+// An id no provider has, or none, falls back to the mock provider.
 export function normalizeProviderId(id) {
-  if (PROVIDERS[id]) {
-    return id;
-  }
-  return LEGACY_PROVIDER_ALIASES[id] || AI_PROVIDERS.MOCK;
+  return PROVIDERS[id] ? id : AI_PROVIDERS.MOCK;
 }
 
 export function getProvider(id) {
