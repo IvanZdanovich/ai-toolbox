@@ -1,12 +1,12 @@
 ---
 paths:
-  - 'reqs/e2e/*.e2e.spec.js'
-  - 'reqs/e2e-examples/*.examples.js'
-  - 'reqs/support/*.selectors.js'
-  - 'reqs/support/*.commands.js'
-  - 'reqs/support/*.localization.js'
-  - 'reqs/support/playwright.driver.js'
-  - 'playwright.config.js'
+  - 'dev/reqs/e2e/*.e2e.spec.js'
+  - 'dev/reqs/e2e-examples/*.examples.js'
+  - 'dev/reqs/support/*.selectors.js'
+  - 'dev/reqs/support/*.commands.js'
+  - 'dev/reqs/support/*.localization.js'
+  - 'dev/reqs/support/playwright.driver.js'
+  - 'dev/playwright.config.js'
 ---
 
 # Intent
@@ -25,7 +25,7 @@ This level is the slowest and the flakiest. If you add breadth here, the widest 
 RUN_FLOW_AS_ONE_SEQUENCE — Run a flow's steps in order against one open panel, with `test.describe.configure({ mode: 'serial' })`.
 Put the action in each `When` block's `beforeAll` and the assertions in its `Then` cases. A person does not start over between steps. If you rebuild the world for each case, the flow is never tested as a flow. The cost is that one failing step skips the rest.
 
-GO_THROUGH_SUPPORT_LAYERS — Go through `reqs/support/` commands, selectors, and `en.localization.js` to set up, drive, and read the panel.
+GO_THROUGH_SUPPORT_LAYERS — Go through `dev/reqs/support/` commands, selectors, and `en.localization.js` to set up, drive, and read the panel.
 These files absorb markup and wording changes in one place. If you write raw selectors, quoted UI text, or storage writes in a case, every markup rename rewrites the suite. The cost is a support entry for each new surface.
 
 SPLIT_SUPPORT_BY_WHAT_CHANGES — Split support by what changes: addresses in `<page>.selectors.js`, deeds in `<page>.commands.js`, copy in `<language>.localization.js`, and the browser in `playwright.driver.js`.
@@ -34,7 +34,7 @@ A markup rename, a reworded flow, and a translation arrive separately and from d
 NAME_COMMAND_FOR_DEED — Name a command for the deed and its surface, such as `sidePanel_CreateTemplate`, and return what the case asserts on.
 The command waits until the UI has settled, so the case can assert at once. If a command asserts inside itself, the requirement moves into support, where no reader looks for it. The cost is a return value per command.
 
-KEEP_LOGIC_IN_SUPPORT — Keep branching, retry counts, and waiting in `reqs/support/`, and keep each case to arrange, act, and assert.
+KEEP_LOGIC_IN_SUPPORT — Keep branching, retry counts, and waiting in `dev/reqs/support/`, and keep each case to arrange, act, and assert.
 A case should read as the flow. If a case holds loops and waits, it reads as a program, and a failure names a line rather than a rule. The cost is more support code.
 
 USE_DEMO_PROVIDER_WITH_RETRY — Use the demo provider, and retry a run rather than assert on one attempt.
@@ -50,6 +50,6 @@ WRITE_TITLE_FROM_ACTOR — Write the `Given` as the user's situation, the `When`
 
 DRIVE_ONLY_USER_SURFACES_CHECK — Search each case for imports from `chrome-extension/`, and confirm only `constraints/` files appear.
 GO_THROUGH_SUPPORT_LAYERS_CHECK — Search each case for quoted CSS selectors and quoted UI copy, and confirm none appears.
-RUNNER_CHECK — Run `npx playwright test --list` and `npx vitest list --filesOnly`, and confirm every `reqs/e2e/` file is in the first list only.
+RUNNER_CHECK — Run `npx playwright test --list` and `npx vitest list --filesOnly`, and confirm every `dev/reqs/e2e/` file is in the first list only.
 KEEP_CASES_LOAD_BEARING_CHECK — Confirm each case names a failure a user would see, and that coverage a lower level could hold has moved there.
 BREAK_E2E_CHECK — Confirm each case was seen failing against a break only the shipped UI shows, such as removing the name field's `maxlength`.

@@ -1,6 +1,7 @@
 ---
 paths:
   - 'chrome-extension/constraints/*.constraints.js'
+  - 'dev/constraints/*.constraints.js'
 ---
 
 # Intent
@@ -13,6 +14,9 @@ When entries conflict, choose the reading that keeps one owner per boundary and 
 KEEP_TREE_INSIDE_EXTENSION — Keep `constraints/` under `chrome-extension/`, and leave it there when it looks misplaced.
 Chrome packages only `chrome-extension/`, and the app imports these files at run time. If you move the tree to the repo root, it still resolves under Vitest, but the shipped extension fails to load. This placement is a settled decision. Following this costs nothing.
 
+PUT_LINT_ONLY_IN_DEV — Put a boundary that only lint rules and specs read in `dev/constraints/`, not `chrome-extension/constraints/`.
+Everything under `chrome-extension/` ships to users. If you leave a lint-only file there, every install carries code the app never runs. The cost is checking who imports a file before choosing its folder.
+
 EXPORT_BOUNDARY_AS_CONSTANT — Export each boundary as a named constant, such as `export const MAX_TEMPLATES = 50;`.
 Every consumer can then import it. If you state a limit in a comment or repeat a literal at each use, nothing can import it, and every copy drifts alone. The cost is an import at each consumer.
 
@@ -23,7 +27,7 @@ A single-use value, or a descriptive one such as a label, a sample sentence, or 
 IMPORT_EXISTING_CONSTANT — Import the variable that already states a boundary, rather than declaring a second one.
 One boundary has one name. If you add a second variable for it, the two drift, and no reader can tell which is real. The cost is searching this folder before adding a constant.
 
-CHECK_EVERY_CONSUMER_CAN_IMPORT — Check that each consumer imports the variable, guarding any copy that cannot with a `reqs/cross/` check.
+CHECK_EVERY_CONSUMER_CAN_IMPORT — Check that each consumer imports the variable, guarding any copy that cannot with a `dev/reqs/cross/` check.
 `package.json` and `manifest.json` cannot import JavaScript, so their copies need a cross check. If a copy has no guard, it agrees with the constraint only by luck. The cost is one cross check per unimportable copy.
 
 KEEP_ONE_FILE_PER_OWNER — Keep one file per owning subject, such as `template`, `storage`, or `agent`, and split any `limits` or `config` grab-bag by owner.
@@ -34,12 +38,13 @@ The app imports these files at run time. If a constraints file holds fixtures, t
 
 # Output Shape
 
-NAME_FILE_BY_SUBJECT — Name every file `<subject>.constraints.js`, directly inside `chrome-extension/constraints/`, with no folders and no `index.js`.
+NAME_FILE_BY_SUBJECT — Name every file `<subject>.constraints.js`, directly inside `chrome-extension/constraints/` or `dev/constraints/`, with no folders and no `index.js`.
 The lint configs and the rule's glob find these files by that suffix. If you add a folder or a barrel file, the glob stops matching, and a reader cannot tell a constraints file from a module.
 
 # Validation
 
-NAME_FILE_BY_SUBJECT_CHECK — List `chrome-extension/constraints/`, and confirm every file matches `<subject>.constraints.js` and no folder or `index.js` exists.
+NAME_FILE_BY_SUBJECT_CHECK — List both constraints folders, and confirm every file matches `<subject>.constraints.js` and no folder or `index.js` exists.
 BOUNDARY_EXPORT_CHECK — Confirm every boundary in the folder is a named `export const`, and no limit appears only in a comment.
+PUT_LINT_ONLY_IN_DEV_CHECK — Confirm every file in `chrome-extension/constraints/` is imported by at least one file under `chrome-extension/`, outside `constraints/`.
 IMPORT_EXISTING_CONSTANT_CHECK — Confirm no two variables state the same boundary.
-CONSUMER_IMPORT_CHECK — Confirm each variable is imported by every consumer that must agree with it, or a `reqs/cross/` check guards the copy.
+CONSUMER_IMPORT_CHECK — Confirm each variable is imported by every consumer that must agree with it, or a `dev/reqs/cross/` check guards the copy.

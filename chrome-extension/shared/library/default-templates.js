@@ -10,7 +10,7 @@ import { WORK_TEMPLATES } from './default-work-templates.js';
 // confused with it, "Not for …; use <neighbour>." Each prompt follows one
 // shape: the task, a goal with the way to lean when instructions conflict, the
 // parts in order, and a check to run before answering. The Template Builder
-// below teaches the same shape, and reqs/unit/default-library.spec.js holds
+// below teaches the same shape, and dev/reqs/unit/default-library.spec.js holds
 // every starter to it.
 export const DEFAULT_TEMPLATES = [
   // Run on a selection, and the first the right-click menu lists.

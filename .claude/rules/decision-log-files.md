@@ -1,7 +1,7 @@
 ---
 paths:
-  - 'reqs/adr/*/*.adr.md'
-  - 'reqs/adr/*/*.wip.md'
+  - 'dev/reqs/adr/*/*.adr.md'
+  - 'dev/reqs/adr/*/*.wip.md'
 ---
 
 # Intent
@@ -14,10 +14,10 @@ When entries conflict, choose fewer entries and the reading that leaves accepted
 FLOW: SCOPE → NUMBER → DRAFT → [PROMOTE]
 
 SCOPE — Scope the decision to the smallest unit that fully contains the decision: one module, one feature, or one cross-cutting concern.
-Done when the entry has a file `reqs/adr/<scope>/<scope>.adr.md`, or `.wip.md` for intent not yet built. If you file a system-wide decision under one module, or a local one in a system file, the next reader looks in the wrong place.
+Done when the entry has a file `dev/reqs/adr/<scope>/<scope>.adr.md`, or `.wip.md` for intent not yet built. If you file a system-wide decision under one module, or a local one in a system file, the next reader looks in the wrong place.
 
 NUMBER — Number the entry with the next free id, `<scope>.adr-<n>`, or extend its parent's id, such as `extension.adr-9.1`.
-Done when the id appears nowhere else in `reqs/adr/`. If you reuse or renumber an id, every spec header and commit that cites it points at the wrong decision.
+Done when the id appears nowhere else in `dev/reqs/adr/`. If you reuse or renumber an id, every spec header and commit that cites it points at the wrong decision.
 
 DRAFT — Draft the entry in the shape below, with status `proposed`.
 Done when the entry has at least `status`, `date`, `context`, `decision`, `consequences`, and `links`. If you wait for every field before writing, real pivots ship unrecorded, which is why this log once sat empty.
@@ -76,21 +76,21 @@ A `proposed` entry needs only `status`, `date`, `context`, `decision`, `conseque
 - **decision:** the choice · alternatives considered and why each lost
 - **consequences:** good outcomes · bad outcomes · risks · mitigations
 - **constraints:** variables this decision governs, with their `chrome-extension/constraints/<subject>.constraints.js` file, or none
-- **rules:** `reqs/rules/*.rules.js` or `*.boundary.js` files it adds or changes, or none
+- **rules:** `dev/reqs/rules/*.rules.js` or `*.boundary.js` files it adds or changes, or none
 - **spec_changes:** domain · architecture · workflows · functional · implementation
 - **specs_affected:** unit · integration · e2e · cross, naming the files
 - **links:** parent, child, superseded, upstream, and downstream ids, or none
 ```
 
-KEEP_ONLY_LOG_FILES — Keep only `<scope>/<scope>.adr.md` and `<scope>/<scope>.wip.md` under `reqs/adr/`, with `<scope>` in kebab-case.
+KEEP_ONLY_LOG_FILES — Keep only `<scope>/<scope>.adr.md` and `<scope>/<scope>.wip.md` under `dev/reqs/adr/`, with `<scope>` in kebab-case.
 If a `README.md` or `notes.md` appears, the log splits, and no file reads as the one to trust.
 
 # Validation
 
-NUMBER_CHECK — Search `reqs/adr/` for each new id, and confirm it appears once as a heading.
+NUMBER_CHECK — Search `dev/reqs/adr/` for each new id, and confirm it appears once as a heading.
 SHAPE_ENTRY_AS_BELOW_CHECK — Confirm every `accepted` entry has all ten fields, and every `proposed` entry has at least the six draft fields.
 LIST_REJECTED_ALTERNATIVES_CHECK — Confirm every `decision` field names at least one rejected alternative with its reason.
 RECORD_ONLY_PIVOTS_CHECK — Confirm each new entry changes a boundary, a module's job, a contract, a cross-cutting target, or a technology.
-KEEP_ONLY_LOG_FILES_CHECK — List `reqs/adr/`, and confirm every file is `<scope>/<scope>.adr.md` or `<scope>/<scope>.wip.md`.
+KEEP_ONLY_LOG_FILES_CHECK — List `dev/reqs/adr/`, and confirm every file is `<scope>/<scope>.adr.md` or `<scope>/<scope>.wip.md`.
 PROMOTE_CHECK — Confirm no id appears in both a `.wip.md` and an `.adr.md` file.
 LINK_BY_FULL_ID_CHECK — Follow `links` from each new entry, and confirm the chain ends without returning to it.

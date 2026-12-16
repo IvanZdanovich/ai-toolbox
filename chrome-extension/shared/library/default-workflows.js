@@ -8,7 +8,7 @@ import { PAGE_WORKFLOWS } from './default-page-workflows.js';
 // task, a goal with the way to lean in a conflict, the parts in order, and a
 // check. An agent step also says when to stop calling tools. A workflow's
 // fields are labelled from the variable name alone, so each variable is named
-// to read as its label. reqs/unit/default-library.spec.js checks all of this.
+// to read as its label. dev/reqs/unit/default-library.spec.js checks all of this.
 export const DEFAULT_WORKFLOWS = [
   {
     name: 'Research Brief',

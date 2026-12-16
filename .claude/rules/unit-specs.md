@@ -1,7 +1,7 @@
 ---
 paths:
-  - 'reqs/unit/*.spec.js'
-  - 'reqs/unit-examples/*.examples.js'
+  - 'dev/reqs/unit/*.spec.js'
+  - 'dev/reqs/unit-examples/*.examples.js'
 ---
 
 # Intent
@@ -11,7 +11,7 @@ When entries conflict, choose the reading that keeps the spec faster and narrowe
 
 # Reasoning Principles
 
-DOUBLE_EVERY_COLLABORATOR — Double every collaborator of the source item, and send a case that needs two real modules to `reqs/integration/`.
+DOUBLE_EVERY_COLLABORATOR — Double every collaborator of the source item, and send a case that needs two real modules to `dev/reqs/integration/`.
 The unit level stays fast, and its failures name one module. If you let a second real module in, the two levels converge, the suite slows to integration speed, and a failure stops pointing anywhere. The cost is a double for each collaborator.
 
 REACH_PRIVATE_THROUGH_PUBLIC — Reach a private helper through the public entry that uses it, not by importing the helper's file.
@@ -24,12 +24,12 @@ PASS_CLOCK_AND_NETWORK_IN — Pass the clock, randomness, network, and file syst
 A real clock or network makes the case depend on the machine. If you use the real ones, the suite flakes, and its failures stop being about the module. The cost is a fake for each one. A case that needs the real ones belongs at integration or e2e.
 
 NAME_DIRECTORY_MODULE_BY_FOLDER — Name the spec for a directory module after its folder, not `index`.
-`shared/components/editor-tab/index.js` is covered by `reqs/unit/editor-tab.spec.js`. If you name it `index.spec.js`, a second directory module cannot get a spec of its own. Following this costs nothing.
+`shared/components/editor-tab/index.js` is covered by `dev/reqs/unit/editor-tab.spec.js`. If you name it `index.spec.js`, a second directory module cannot get a spec of its own. Following this costs nothing.
 
 QUALIFY_CLASHING_NAMES — Qualify a spec's name with its parent folder when two source files share a base name.
 `shared/components/toast.js` and a later `content/toast.js` become `toast.spec.js` and `content-toast.spec.js`. If you reuse the name, the flat folder holds only one of the two specs. The cost is a longer name for the second file. The title's subject follows the file name.
 
-PUT_SHARED_DOUBLE_IN_SUPPORT — Put a collaborator's double in `reqs/support/` when a second spec needs it, and keep a single-use stub inline.
+PUT_SHARED_DOUBLE_IN_SUPPORT — Put a collaborator's double in `dev/reqs/support/` when a second spec needs it, and keep a single-use stub inline.
 The support rule owns where a shared double lives and how it is named. If you copy a double into a second spec, the two copies drift. Following this costs nothing until the second consumer arrives.
 
 SPLIT_TEST_DATA_BY_SUBJECT — Split test data by subject, giving a new subject its own `<subject>.examples.js` with named exports, rather than a new key in `test-data.examples.js`.

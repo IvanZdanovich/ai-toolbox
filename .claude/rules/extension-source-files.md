@@ -42,7 +42,7 @@ IMPORT_BY_RELATIVE_PATH — Import run-time code by relative path, and vendor a 
 The package has no bundler, no import map, and no `node_modules`. If you import a package by name, it resolves under Vitest and fails in Chrome. The cost is updating vendored files by hand.
 
 WIDEN_SHARED_ENTRY_ON_NEED — Widen `shared/index.js` or `shared/components/index.js` with an export when outside code needs something internal, rather than importing the internal file.
-`reqs/rules/shared.boundary.js` fails the lint on imports past those entries. If you work around it, the public surface grows where nobody reviews it. The cost is a visible change to the entry file.
+`dev/reqs/rules/shared.boundary.js` fails the lint on imports past those entries. If you work around it, the public surface grows where nobody reviews it. The cost is a visible change to the entry file.
 
 EXPORT_ONLY_WHAT_CALLERS_USE — Export from a public entry only what an outside caller uses, by name, never with `export *`.
 If you re-export everything, the surface grows without anyone deciding it, and it cannot shrink later without breaking callers. The cost is editing the entry for each new caller.
@@ -59,7 +59,7 @@ Chrome grants the request only while it still counts the click. If you await sto
 UPDATE_MANIFEST_ON_RENAME — Update every path in `manifest.json` in the same change that moves or renames the file it names.
 The manifest names `.js`, `.html`, `.css`, and `.png` files as plain strings that no import or lint rule follows. If you rename a file without it, every gate passes, and the extension fails to load. The cost is checking the manifest on every rename.
 
-GUARD_MANIFEST_COPIES — Guard every value `manifest.json` copies from code with a `reqs/cross/*.cross.spec.js` check.
+GUARD_MANIFEST_COPIES — Guard every value `manifest.json` copies from code with a `dev/reqs/cross/*.cross.spec.js` check.
 The manifest cannot import JavaScript, so its version and host list agree with the code only by luck. `version.cross.spec.js` and `host-permissions.cross.spec.js` show the pattern. If you add a copied value without a guard, a release ships with a mismatch. The cost is one cross check per copied value.
 
 POSITION_SCROLL_CONTAINERS — Position a scroll container with `position: relative` when it holds an absolutely positioned child, such as an `.sr-only` element.
@@ -72,7 +72,7 @@ NAME_FILES_IN_KEBAB_CASE — Name every source file in kebab-case with a single 
 `template-manager.js` and `icon-helper.js` follow this, with `index.js` kept for public entries. If you add `.mjs`, `.ts`, or `.jsx`, the package needs a build step it does not have. The cost is a rename for files from other conventions.
 
 KEEP_ONLY_SHIPPING_FILES — Keep only `.js`, `.css`, `.html`, `manifest.json`, and `icons/*.png` in `chrome-extension/`.
-Everything here ships to users. If you add a README, a `.json` fixture, or notes, they ship too, with no tool checking them. Generated `chrome-extension/coverage/` is the one exception and is never edited. The cost is keeping docs in `reqs/` or the repo root.
+Everything here ships to users. If you add a README, a `.json` fixture, or notes, they ship too, with no tool checking them. Generated `chrome-extension/coverage/` is the one exception and is never edited. The cost is keeping docs in `dev/reqs/` or the repo root.
 
 LOAD_PAGE_SCRIPTS_AS_MODULES — Load page scripts with `<script type="module" src="<name>.js"></script>`, with no inline script body.
 The extension's content security policy rejects inline code. If you write a classic or inline script, it loses `import` or is blocked outright. Following this costs nothing.
@@ -86,7 +86,7 @@ If you scaffold files by convention, empty files pile up that nobody maintains. 
 WRITE_WHY_IN_COMMENTS — Write in a module's comments why it exists, its contract, and its traps, not what the code already says.
 If a comment restates a signature, it duplicates the code and goes stale at the next edit. The cost is fewer, longer comments.
 
-RECORD_PIVOT_IN_DECISION_LOG — Record a decision-log entry in `reqs/adr/` when you create, split, or merge a module, change a contract between modules, or choose a technology.
+RECORD_PIVOT_IN_DECISION_LOG — Record a decision-log entry in `dev/reqs/adr/` when you create, split, or merge a module, change a contract between modules, or choose a technology.
 If you skip the entry, the next reader cannot tell why the module has its shape, and may undo it. Routine choices get no entry. The cost is a few minutes per pivot.
 
 # Validation

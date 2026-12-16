@@ -1,10 +1,10 @@
 // Thin loader only: ESLint discovers this path, but every rule lives under
-// reqs/rules, named for what it governs (RULES_LOCATION_CHECK).
+// dev/reqs/rules, named for what it governs (RULES_LOCATION_CHECK).
 
-import naming from './reqs/rules/naming.rules.js';
-import sharedBoundary from './reqs/rules/shared.boundary.js';
-import complexity from './reqs/rules/complexity.rules.js';
-import specTitles from './reqs/rules/spec-titles.rules.js';
+import naming from './dev/reqs/rules/naming.rules.js';
+import sharedBoundary from './dev/reqs/rules/shared.boundary.js';
+import complexity from './dev/reqs/rules/complexity.rules.js';
+import specTitles from './dev/reqs/rules/spec-titles.rules.js';
 
 const browserGlobals = {
   chrome: 'readonly',
@@ -51,23 +51,23 @@ export default [
   ...naming,
 
   {
-    files: ['chrome-extension/**/*.js', 'reqs/**/*.js'],
+    files: ['chrome-extension/**/*.js', 'dev/reqs/**/*.js'],
     languageOptions: { globals: browserGlobals },
   },
   {
-    files: ['reqs/**/*.js'],
+    files: ['dev/reqs/**/*.js'],
     languageOptions: {
       globals: {
         global: 'readonly',
         performance: 'readonly',
         __dirname: 'readonly',
-        // reqs/browser runs under Node rather than jsdom (layout.adr-5).
+        // dev/reqs/browser runs under Node rather than jsdom (layout.adr-5).
         process: 'readonly',
       },
     },
   },
   {
-    files: ['vitest.config.js', 'eslint.config.js', 'playwright.config.js'],
+    files: ['dev/*.config.js', 'eslint.config.js'],
     languageOptions: {
       globals: { __dirname: 'readonly', process: 'readonly' },
     },
@@ -75,7 +75,7 @@ export default [
 
   {
     // Developer scripts run by npm under Node.
-    files: ['tools/**/*.js'],
+    files: ['dev/tools/**/*.js'],
     languageOptions: {
       globals: {
         process: 'readonly',

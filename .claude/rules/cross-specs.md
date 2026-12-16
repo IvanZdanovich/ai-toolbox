@@ -1,6 +1,6 @@
 ---
 paths:
-  - 'reqs/cross/*.cross.spec.js'
+  - 'dev/reqs/cross/*.cross.spec.js'
 ---
 
 # Intent
@@ -13,7 +13,7 @@ When entries conflict, choose the reading that fails loudly over the one that st
 CHECK_PROPERTY_OF_MANY — Check a requirement that holds across many modules, such as a version three files share, not a behaviour one module performs.
 A cross check never mirrors the app tree and never names a module in its path. If you check one module's behaviour here, the file drifts into a unit spec with a wide import list. The cost is a separate unit spec for that behaviour.
 
-DECLARE_REQUIREMENT_ONCE — Declare the requirement once: one variable in `chrome-extension/constraints/<concern>.constraints.js` and one check in `reqs/cross/<concern>.cross.spec.js`.
+DECLARE_REQUIREMENT_ONCE — Declare the requirement once: one variable in `chrome-extension/constraints/<concern>.constraints.js` and one check in `dev/reqs/cross/<concern>.cross.spec.js`.
 One owner keeps the requirement in one place. If you copy it into module specs, the copies diverge, and a module added later escapes it. The cost is that a module's own spec does not show the requirement.
 
 FIND_TARGETS_BY_SELECTOR — Find the check's targets at run time with a stated selector, such as a glob, a name pattern, or a manifest field.
