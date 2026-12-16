@@ -1,7 +1,7 @@
 /**
  * Template manager — integration.
  *
- * Primary module: chrome-extension/shared/template-manager.js, whose contract
+ * Primary module: chrome-extension/shared/library/template-manager.js, whose contract
  * is with storage.js — what it hands over to be persisted, what it expects to
  * read back, and what it does when a write is refused. helpers.js (validation
  * and variable extraction) stays real too; only chrome.storage, the platform
@@ -24,7 +24,8 @@ import {
   MAX_TEMPLATE_PROMPT_LENGTH,
 } from '../../chrome-extension/constraints/template.constraints.js';
 
-const TEMPLATE_MANAGER = '../../chrome-extension/shared/template-manager.js';
+const TEMPLATE_MANAGER =
+  '../../chrome-extension/shared/library/template-manager.js';
 
 async function freshManager() {
   vi.resetModules();

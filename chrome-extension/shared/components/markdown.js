@@ -31,7 +31,7 @@ function emphasis(text) {
 }
 
 // Inline code is kept as it is written: no bold inside backticks.
-export function inlineHTML(text) {
+function inlineHTML(text) {
   return sanitizeText(text)
     .split(/(`[^`]+`)/)
     .map((part, index) =>

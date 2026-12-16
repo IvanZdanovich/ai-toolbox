@@ -11,6 +11,9 @@ export const STORAGE_KEYS = {
   HISTORY: 'history',
   HISTORY_LIMITS: 'history_limits',
   SETTINGS: 'settings',
+  // The API keys, kept on this device only (local): settings are synced,
+  // and sync would copy them to every computer signed in to the profile.
+  API_KEYS: 'api_keys',
   TEMPLATES_SEEDED: 'templates_seeded',
   WORKFLOWS_SEEDED: 'workflows_seeded',
   // Whether to use Chrome's built-in AI on this computer.

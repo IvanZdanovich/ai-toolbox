@@ -117,3 +117,29 @@
 - **spec_changes:** functional
 - **specs_affected:** unit (`history-manager.spec.js`) · integration (`editor-tab.integration.spec.js`, `sidepanel.integration.spec.js`)
 - **links:** none
+
+## extension.adr-8 — shared/ is grouped into folders by concept, behind one entry
+
+- **status:** accepted
+- **date:** 2026-12-15
+- **context:** `shared/` had grown to 27 files spanning storage, AI providers, the template and workflow library, agent runs, History and helpers, with the assistant's six files mixed into `components/`. Finding where a change belongs meant reading file names one by one.
+- **decision:** group the files into `storage/`, `ai/`, `library/` and `agent/`, and the assistant into `components/assistant/`, keeping `shared/index.js` and `shared/components/index.js` the only entries from outside, as `SHARED_PUBLIC_ENTRIES` already enforces. The folders get no `index.js` of their own and files import each other directly. Rejected: an entry per folder, because `library/workflow-schema.js` uses `agent/agent-tools.js` and `agent/agent-runtime.js` uses `library/template-manager.js`, so imports through folder entries would be a cycle; and a flat `shared/`, which no longer fits on one screen.
+- **consequences:** every path into `shared/` moved once; specs keep their flat names, as `KEEP_LEVELS_FLAT` asks. A folder boundary is a convention, not a lint rule, until the library and the agent stop depending on each other.
+- **constraints:** `SHARED_PUBLIC_ENTRIES`, `SHARED_CONSUMERS` (`chrome-extension/constraints/shared.constraints.js`), unchanged
+- **rules:** none
+- **spec_changes:** architecture
+- **specs_affected:** unit · integration (import paths only)
+- **links:** none
+
+## extension.adr-9 — Websites beyond the AI providers are asked for when first needed
+
+- **status:** accepted
+- **date:** 2026-12-16
+- **context:** the extension was installed with `<all_urls>`, which Chrome presents as "read and change all your data on all websites", though only the agent's page tools and a typed provider address use it. The agent's fetch tool also followed redirects, and an extension cannot see where a redirect points before following it, so a public page could send the request to an address on the user's own network.
+- **decision:** `host_permissions` lists the providers' addresses and localhost; `<all_urls>` moves to `optional_host_permissions`, asked for by `shared/site-access.js` when a workflow whose steps read or fetch pages is run, and for a typed provider address when it is saved or tested. The right-click overlay uses `activeTab`, which a context-menu click grants for that tab. The fetch tool follows no redirect (`redirect: 'manual'`) and fetches `http://` addresses over https, since that is the redirect most pages make. Rejected: blocking private addresses with `declarativeNetRequest`, which would also block Ollama and llama.cpp on localhost and cannot tell a provider call from a tool's.
+- **consequences:** a workflow that reads pages asks once, on its first run; refused, its tools tell the model how to allow it. A page that only redirects cannot be fetched; the model is told to fetch the address it leads to. A host that resolves to a private address is still not caught, as an extension cannot resolve names. Installs that had `<all_urls>` keep what Chrome kept for them.
+- **constraints:** none
+- **rules:** none
+- **spec_changes:** functional · architecture
+- **specs_affected:** unit (`site-access.spec.js`, `agent-tools.spec.js`) · integration (`editor-tab.integration.spec.js`, `agent-runtime.integration.spec.js`) · cross (`host-permissions.cross.spec.js`)
+- **links:** none

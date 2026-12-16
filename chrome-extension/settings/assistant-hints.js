@@ -1,5 +1,5 @@
 // The toolbox's tips in Settings, each shown once, ever; see
-// shared/components/assistant-remarks.js.
+// shared/components/assistant/assistant-remarks.js.
 export const SETTINGS_HINTS = [
   [
     'chrome-ai',

@@ -1783,6 +1783,14 @@ select.form-input option:checked {
   animation: tb-throw 0.8s ease-in forwards;
 }
 
+/* Thinking dots, sleep and steam animate only while shown: at opacity 0 they
+   would still be redrawn every frame. */
+.toolbox:not(.is-thinking) .tb-thought-dots circle,
+.toolbox:not(.is-sleeping) .tb-zzz text,
+.toolbox:not(.holds-coffee) .tb-steam path {
+  animation: none;
+}
+
 .toolbox.do-throw .tb-arm-right {
   animation: tb-fling 0.5s ease-out;
 }

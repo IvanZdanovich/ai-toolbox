@@ -180,6 +180,13 @@ export const chromeMock = {
     lastError: null,
   },
 
+  // Every optional permission counts as granted; a spec about a refusal
+  // overrides contains or request with vi.spyOn.
+  permissions: {
+    contains: () => Promise.resolve(true),
+    request: () => Promise.resolve(true),
+  },
+
   scripting: {
     executeScript: () => Promise.resolve([]),
     insertCSS: () => Promise.resolve(),

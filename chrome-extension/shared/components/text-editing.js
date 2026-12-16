@@ -143,7 +143,12 @@ const TOOLS = {
       value &&
       copyToClipboard(value)
         .then(() => Toast.show('Text copied to clipboard', 'success'))
-        .catch(() => Toast.show('Failed to copy the text', 'error')),
+        .catch(() =>
+          Toast.show(
+            'Could not copy the text. Select it and copy it yourself.',
+            'error'
+          )
+        ),
   },
   clear: {
     label: 'Clear',

@@ -33,7 +33,7 @@ describe('Storage: Given the storage service over a Chrome storage double', () =
     vi.resetModules();
 
     const StorageModule =
-      await import('../../chrome-extension/shared/storage.js');
+      await import('../../chrome-extension/shared/storage/storage.js');
     storage = StorageModule.default;
 
     // Clear cache
@@ -227,6 +227,42 @@ describe('Storage: Given the storage service over a Chrome storage double', () =
   });
 
   describe('Storage: When settings are persisted', () => {
+    it('Storage: Then the API keys are kept on this device and never synced', async () => {
+      await storage.setSettings({
+        provider: 'openai',
+        apiKeys: { openai: 'sk-here' },
+      });
+
+      const synced = testUtils.getStorageState('sync')[STORAGE_KEYS.SETTINGS];
+      expect(JSON.stringify(synced)).not.toContain('sk-here');
+      expect(
+        testUtils.getStorageState('local')[STORAGE_KEYS.API_KEYS].openai
+      ).toBe('sk-here');
+      expect((await storage.getSettings()).apiKeys.openai).toBe('sk-here');
+    });
+
+    it('Storage: Then keys an older version synced move to this device, out of sync', async () => {
+      testUtils.setStorageState(
+        {
+          [STORAGE_KEYS.SETTINGS]: {
+            provider: 'claude',
+            apiKey: 'sk-old',
+            apiKeys: { claude: 'sk-old' },
+          },
+        },
+        'sync'
+      );
+
+      const settings = await storage.getSettings();
+
+      expect(settings.apiKeys.claude).toBe('sk-old');
+      const synced = testUtils.getStorageState('sync')[STORAGE_KEYS.SETTINGS];
+      expect(JSON.stringify(synced)).not.toContain('sk-old');
+      expect(
+        testUtils.getStorageState('local')[STORAGE_KEYS.API_KEYS].claude
+      ).toBe('sk-old');
+    });
+
     it('Storage: Then it stores and retrieve settings', async () => {
       // Given: Custom settings
       const settings = fixtures.settings.withOpenAI;
@@ -336,7 +372,8 @@ describe('Storage: Given templates already saved in chunks', () => {
 
   async function reopenStorage() {
     vi.resetModules();
-    return (await import('../../chrome-extension/shared/storage.js')).default;
+    return (await import('../../chrome-extension/shared/storage/storage.js'))
+      .default;
   }
 
   beforeEach(async () => {
@@ -424,7 +461,8 @@ describe('Storage: Given history kept on this device', () => {
 
   async function openStorage() {
     vi.resetModules();
-    return (await import('../../chrome-extension/shared/storage.js')).default;
+    return (await import('../../chrome-extension/shared/storage/storage.js'))
+      .default;
   }
 
   beforeEach(async () => {
@@ -533,7 +571,7 @@ describe('Storage: Given a Chrome storage layer that fails', () => {
 
     vi.resetModules();
     const StorageModule =
-      await import('../../chrome-extension/shared/storage.js');
+      await import('../../chrome-extension/shared/storage/storage.js');
     const storage = StorageModule.default;
 
     // When: Getting templates

@@ -1,7 +1,7 @@
 /**
  * Agent runtime — integration.
  *
- * Primary module: chrome-extension/shared/agent-runtime.js, whose contract is
+ * Primary module: chrome-extension/shared/agent/agent-runtime.js, whose contract is
  * with ai-service.js (the neutral message/tool shape it sends and the
  * { content, toolCalls } it reads back), with agent-tools.js (what a tool run
  * returns and how a failure is reported) and with template-manager.js (a
@@ -26,8 +26,9 @@ import {
 import { STORAGE_KEYS } from '../../chrome-extension/constraints/storage.constraints.js';
 import { MAX_TOOL_OUTPUT_CHARS } from '../../chrome-extension/constraints/agent.constraints.js';
 
-const AGENT_RUNTIME = '../../chrome-extension/shared/agent-runtime.js';
-const TEMPLATE_MANAGER = '../../chrome-extension/shared/template-manager.js';
+const AGENT_RUNTIME = '../../chrome-extension/shared/agent/agent-runtime.js';
+const TEMPLATE_MANAGER =
+  '../../chrome-extension/shared/library/template-manager.js';
 
 const CHAT_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
 
@@ -75,7 +76,13 @@ function installFetchDouble() {
     if (!page) {
       throw new Error(`Nothing queued for ${url}`);
     }
+    // A redirect fetched with redirect: 'manual' comes back opaque, as Chrome
+    // returns it: no status, no headers, no body.
+    if (page.redirect) {
+      return { type: 'opaqueredirect', ok: false, status: 0, url: '' };
+    }
     return {
+      type: 'basic',
       url: page.url || String(url),
       ok: page.ok !== false,
       status: page.status || 200,
@@ -502,7 +509,7 @@ describe('AgentRuntime: Given the agent runtime against the real provider and to
       expect(chatRequests[1].messages.at(-1).content).toMatch(/private/i);
     });
 
-    it('AgentRuntime: Then it withholds a page that redirected onto the user’s network', async () => {
+    it('AgentRuntime: Then it does not follow a page that redirects, so none reaches the user’s network', async () => {
       const runtime = await bootRuntime();
       chatReplies.push(
         modelSays('', [
@@ -510,13 +517,14 @@ describe('AgentRuntime: Given the agent runtime against the real provider and to
         ]),
         modelSays('done')
       );
-      pageReplies.push({ body: 'ROUTER ADMIN', url: 'http://192.168.1.1/' });
+      pageReplies.push({ redirect: true }, { body: 'ROUTER ADMIN' });
 
       await runtime.runWorkflow({ name: 'Agent', steps: [agentStep()] });
 
-      expect(chatRequests[1].messages.at(-1).content).not.toContain(
-        'ROUTER ADMIN'
+      expect(chatRequests[1].messages.at(-1).content).toContain(
+        'redirects are not followed'
       );
+      expect(pageReplies).toHaveLength(1);
     });
 
     it('AgentRuntime: Then a page it read cannot steer it into sending that page elsewhere', async () => {

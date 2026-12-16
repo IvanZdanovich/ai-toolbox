@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const stored = { value: {} };
 
-vi.mock('../../chrome-extension/shared/storage.js', () => ({
+vi.mock('../../chrome-extension/shared/storage/storage.js', () => ({
   default: {
     getAssistant: vi.fn(async () => ({
       shown: true,
@@ -23,7 +23,7 @@ vi.mock('../../chrome-extension/shared/storage.js', () => ({
 }));
 
 const { Remarks } =
-  await import('../../chrome-extension/shared/components/assistant-remarks.js');
+  await import('../../chrome-extension/shared/components/assistant/assistant-remarks.js');
 
 const tips = [
   { id: 'first', text: 'First tip' },

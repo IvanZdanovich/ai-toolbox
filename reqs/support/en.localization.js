@@ -44,7 +44,7 @@ export const toasts = {
   templateCreated: 'Template created successfully',
   templateUpdated: 'Template updated successfully',
   templateDeleted: 'Template deleted successfully',
-  templateExecuted: 'Template executed successfully',
+  templateExecuted: (name) => `“${name}” is done`,
   resultCopied: 'Result copied to clipboard',
 };
 

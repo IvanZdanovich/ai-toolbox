@@ -15,11 +15,11 @@ import {
   uninstallChromeMock,
   testUtils,
 } from '../support/chrome-api.mock.js';
-import { AGENT_TOOLS } from '../../chrome-extension/shared/agent-tools.js';
+import { AGENT_TOOLS } from '../../chrome-extension/shared/agent/agent-tools.js';
 
 // The runtime pulls in ai-service, which touches chrome.storage at import time;
 // the runtime under test is driven through injected doubles anyway.
-vi.mock('../../chrome-extension/shared/storage.js', () => ({
+vi.mock('../../chrome-extension/shared/storage/storage.js', () => ({
   default: {
     onChanged: vi.fn(),
     getSettings: vi.fn().mockResolvedValue({ provider: 'mock' }),
@@ -32,7 +32,7 @@ vi.mock('../../chrome-extension/shared/storage.js', () => ({
 }));
 
 const { AgentRuntime } =
-  await import('../../chrome-extension/shared/agent-runtime.js');
+  await import('../../chrome-extension/shared/agent/agent-runtime.js');
 
 const step = (overrides = {}) => ({
   id: overrides.id || `step-${Math.random().toString(36).slice(2)}`,

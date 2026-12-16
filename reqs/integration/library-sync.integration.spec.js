@@ -1,7 +1,7 @@
 /**
  * Origin: storage.adr-2. The library of templates and workflows: kept on this computer, with a copy
  * in Chrome's synced storage while it fits, which other devices take when it
- * is newer than theirs (shared/library-sync.js through shared/storage.js).
+ * is newer than theirs (shared/storage/library-sync.js through shared/storage/storage.js).
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -18,7 +18,8 @@ const { TEMPLATES, WORKFLOWS, TEMPLATES_SEEDED, LIBRARY_COPY, LIBRARY_STATE } =
 
 async function openStorage() {
   vi.resetModules();
-  return (await import('../../chrome-extension/shared/storage.js')).default;
+  return (await import('../../chrome-extension/shared/storage/storage.js'))
+    .default;
 }
 
 // As another device does: its copy arrives in sync, announced by Chrome.

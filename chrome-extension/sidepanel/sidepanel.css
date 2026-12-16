@@ -875,6 +875,13 @@ html {
   font: 700 18px var(--font-family-base);
 }
 
+/* The originals in the sprite are never seen, but would animate forever.
+   Their copies on screen are styled where they are shown, so keep theirs.
+   After the parts' own rules, which it overrides at the same specificity. */
+.art-sprite * {
+  animation: none;
+}
+
 @media (prefers-color-scheme: dark) {
   .empty-art {
     --art-card: #1f2937;

@@ -1,10 +1,10 @@
-import templateManager from '../../template-manager.js';
-import aiService from '../../ai-service.js';
+import templateManager from '../../library/template-manager.js';
+import aiService from '../../ai/ai-service.js';
 import { copyToClipboard, sanitizeText } from '../../helpers.js';
 import { HISTORY_STATUS } from '../../constants.js';
 import { textToolsHTML } from '../text-editing.js';
 import Toast from '../toast.js';
-import { signalBusy } from '../assistant-signals.js';
+import { signalBusy } from '../assistant/assistant-signals.js';
 
 export function templateRunHTML() {
   return `
@@ -48,7 +48,10 @@ export const templateRunMethods = {
 
     if (!this.currentTemplate) {
       this.setTitle('Template not found');
-      Toast.show('Template not found', 'error');
+      Toast.show(
+        'This template no longer exists. Pick another one under Templates.',
+        'error'
+      );
       return;
     }
 
@@ -126,7 +129,7 @@ export const templateRunMethods = {
       const result = await aiService.processTemplate(template, inputs, {
         signal: controller.signal,
         onWait: (ms) => {
-          loadingText.textContent = `Too many requests this minute — continuing in ${Math.ceil(ms / 1000)} s`;
+          loadingText.textContent = `The AI provider is busy — trying again in ${Math.ceil(ms / 1000)} s`;
         },
       });
 
@@ -148,7 +151,7 @@ export const templateRunMethods = {
         <span>Duration: ${result.duration}ms</span>
       `;
       resultEl.classList.remove('hidden');
-      Toast.show('Template executed successfully', 'success');
+      Toast.show(`“${template.name}” is done`, 'success');
 
       const seedMessages = [];
       if (template.systemPrompt) {
@@ -200,7 +203,10 @@ export const templateRunMethods = {
           Toast.show('Result copied to clipboard', 'success');
         })
         .catch(() => {
-          Toast.show('Failed to copy result', 'error');
+          Toast.show(
+            'Could not copy the result. Select it and copy it yourself.',
+            'error'
+          );
         });
     }
   },

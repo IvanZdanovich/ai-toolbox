@@ -16,7 +16,11 @@ import {
   Toast,
 } from '../shared/components/index.js';
 import { exportBackup, importBackup } from './backup.js';
-import { ConnectionTest, missingField } from './connection-test.js';
+import {
+  ConnectionTest,
+  missingField,
+  reachProvider,
+} from './connection-test.js';
 import { showStorageUsage } from './storage-usage.js';
 import { bindHistoryLimits } from './history-limits.js';
 import { showProviderFields } from './provider-fields.js';
@@ -43,7 +47,10 @@ class SettingsPage {
       this.populateForm();
     } catch (error) {
       console.error('Failed to initialize SettingsPage:', error);
-      Toast.show('Failed to initialize settings page', 'error');
+      Toast.show(
+        'Settings could not load. Close this page and open it again.',
+        'error'
+      );
     }
   }
 
@@ -274,6 +281,12 @@ class SettingsPage {
   }
 
   async saveSettings() {
+    const provider = aiService
+      .getAvailableProviders()
+      .find(({ id }) => id === this.selectedProvider);
+    const baseUrl =
+      this.readProviderFields().baseUrl || provider?.defaultBaseUrl;
+    const reached = reachProvider(baseUrl);
     try {
       const saved = await storage.setSettings(this.editedSettings());
       if (!saved) {
@@ -285,22 +298,29 @@ class SettingsPage {
       this.drafts = {};
       this.savedFields = this.readProviderFields();
       this.showProviders(this.selectedProvider);
-      if (!this.askForMissing('before running anything with it', 'Saved. ')) {
-        Toast.show('Settings saved successfully', 'success');
+      if (!(await reached)) {
+        Toast.show(
+          `Saved, but Chrome was not allowed to reach ${baseUrl}. Save again and choose Allow.`,
+          'error'
+        );
+      } else if (
+        !this.askForMissing('before running anything with it', 'Saved. ')
+      ) {
+        Toast.show('Settings saved', 'success');
       }
     } catch (error) {
       console.error('Failed to save settings:', error);
-      Toast.show('Failed to save settings', 'error');
+      Toast.show('Settings could not be saved. Try again.', 'error');
     }
   }
 
   async exportData() {
     try {
       await exportBackup();
-      Toast.show('Data exported successfully', 'success');
+      Toast.show('Backup saved to your downloads', 'success');
     } catch (error) {
       console.error('Export failed:', error);
-      Toast.show('Failed to export data', 'error');
+      Toast.show('Could not export a backup. Try again.', 'error');
     }
   }
 

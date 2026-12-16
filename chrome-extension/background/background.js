@@ -11,6 +11,7 @@ import {
   HISTORY_STATUS,
   STORAGE_KEYS,
 } from '../shared/index.js';
+import { MAX_MENU_TEMPLATES } from '../constraints/template.constraints.js';
 
 // Menu item ids say what a click does, because opening the side panel has to
 // happen at once — before there is time to look the template up.
@@ -71,9 +72,9 @@ class AIToolboxBackground {
           // the notification fails with "Unable to download all specified
           // images".
           iconUrl: chrome.runtime.getURL('icons/icon-48.png'),
-          title: 'AI Toolbox Installed!',
+          title: 'AI Toolbox is ready',
           message:
-            'Click the extension icon to get started with AI-powered templates.',
+            'Select text on any page and right-click it, or click the toolbar icon to open your templates.',
         })
         .catch((error) => {
           // A welcome notification is never worth an unhandled rejection.
@@ -123,21 +124,21 @@ class AIToolboxBackground {
           enabled: false,
         });
       } else {
-        templates.slice(0, 5).forEach((template) => {
+        templates.slice(0, MAX_MENU_TEMPLATES).forEach((template) => {
           const needsForm = needsMoreThanSelection(template);
           chrome.contextMenus.create({
             id: `${needsForm ? FORM_ITEM : RUN_ITEM}${template.id}`,
             // The ellipsis is the usual sign of more to fill in first.
-            title: `Process with "${template.name}"${needsForm ? '…' : ''}`,
+            title: `Run “${template.name}”${needsForm ? '…' : ''}`,
             parentId: 'ai-toolbox-main',
             contexts: ['selection'],
           });
         });
 
-        if (templates.length > 5) {
+        if (templates.length > MAX_MENU_TEMPLATES) {
           chrome.contextMenus.create({
             id: 'more-templates',
-            title: `... and ${templates.length - 5} more templates`,
+            title: `${templates.length - MAX_MENU_TEMPLATES} more in the side panel`,
             parentId: 'ai-toolbox-main',
             contexts: ['selection'],
             enabled: false,

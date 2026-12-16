@@ -1,4 +1,21 @@
-import { aiService } from '../shared/index.js';
+import { aiService, askForSiteAccess, sitePattern } from '../shared/index.js';
+
+/**
+ * Asks Chrome for access to the address a provider is called at: one the
+ * user typed, or its own, which the user can revoke under the extension's
+ * site access. Resolves to whether it may be reached; one already allowed
+ * asks nothing.
+ * Called on a click, before anything else is awaited.
+ */
+export function reachProvider(baseUrl) {
+  let pattern;
+  try {
+    pattern = sitePattern(baseUrl);
+  } catch {
+    return Promise.resolve(true); // no address typed, or none to reach
+  }
+  return askForSiteAccess([pattern]);
+}
 
 /**
  * What a provider can't work without and the form doesn't have yet.
@@ -43,6 +60,7 @@ export class ConnectionTest {
   }
 
   async run(provider, { apiKey, baseUrl, model }) {
+    const reached = reachProvider(baseUrl || provider.defaultBaseUrl);
     this.clear();
     const asked = this.asked;
     this.button.disabled = true;
@@ -51,6 +69,9 @@ export class ConnectionTest {
     let valid = false;
     let message;
     try {
+      if (!(await reached)) {
+        throw new Error(`Chrome was not allowed to reach ${baseUrl}`);
+      }
       // Validates against a temporary copy of the settings — testing must not
       // persist an unsaved provider/key the user never confirmed with Save.
       ({ valid, message } = await aiService.validateApiKey(provider, apiKey, {

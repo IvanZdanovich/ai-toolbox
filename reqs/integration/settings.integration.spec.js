@@ -21,10 +21,11 @@ import {
   browserIs,
   installChromeModel,
   noChromeModel,
-} from '../support/chrome-model.double.js';
+} from '../support/chrome-model.mock.js';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import {
+  chromeMock,
   installChromeMock,
   uninstallChromeMock,
   testUtils,
@@ -36,7 +37,8 @@ import {
   HISTORY_AGE_CHOICES_DAYS,
   DEFAULT_HISTORY_AGE_DAYS,
 } from '../../chrome-extension/constraints/history.constraints.js';
-import { AI_PROVIDERS } from '../../chrome-extension/shared/providers.js';
+import { AI_PROVIDERS } from '../../chrome-extension/shared/ai/providers.js';
+import { ollamaOnAnotherComputer } from '../integration-examples/settings.examples.js';
 
 const SETTINGS = '../../chrome-extension/settings/settings.js';
 
@@ -79,8 +81,11 @@ async function chooseProvider(id) {
   });
 }
 
+// What is synced, with the API keys kept on this device put back in.
 function storedSettings() {
-  return testUtils.getStorageState()[STORAGE_KEYS.SETTINGS];
+  const synced = testUtils.getStorageState()[STORAGE_KEYS.SETTINGS];
+  const apiKeys = testUtils.getStorageState('local')[STORAGE_KEYS.API_KEYS];
+  return synced && { ...synced, apiKeys };
 }
 
 // What opening the model dropdown offers.
@@ -151,7 +156,7 @@ describe('Settings: Given the settings page booted against its real markup', () 
 
     it('Settings: Then it says templates and workflows are kept here only once they no longer fit in sync', async () => {
       const { default: storage } =
-        await import('../../chrome-extension/shared/storage.js');
+        await import('../../chrome-extension/shared/storage/storage.js');
       await storage.setTemplates([{ id: 'big', prompt: 'y'.repeat(150000) }]);
 
       await bootSettings();
@@ -326,6 +331,32 @@ describe('Settings: Given the settings page booted against its real markup', () 
   });
 
   describe('Settings: When settings are saved', () => {
+    it('Settings: Then it asks Chrome for access to a provider address the user typed', async () => {
+      const request = vi.spyOn(chromeMock.permissions, 'request');
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OLLAMA);
+      field('baseUrl').value = ollamaOnAnotherComputer;
+
+      await page.saveSettings();
+
+      expect(request).toHaveBeenCalledWith({
+        origins: ['http://my-box.lan/*'],
+      });
+    });
+
+    it('Settings: Then it says so when the user refuses that access', async () => {
+      vi.spyOn(chromeMock.permissions, 'request').mockResolvedValue(false);
+      const page = await bootSettings();
+      await chooseProvider(AI_PROVIDERS.OLLAMA);
+      field('baseUrl').value = ollamaOnAnotherComputer;
+
+      await page.saveSettings();
+
+      expect(field('toastContainer').textContent).toContain(
+        'Chrome was not allowed to reach'
+      );
+    });
+
     it('Settings: Then it stores the key under the provider it was entered for', async () => {
       const page = await bootSettings();
       await chooseProvider(AI_PROVIDERS.OPENAI);
@@ -374,13 +405,18 @@ describe('Settings: Given the settings page booted against its real markup', () 
       await page.saveSettings();
       field('toastContainer').innerHTML = '';
 
-      field('apiKey').value = 'k'.repeat(120000);
+      vi.spyOn(chromeMock.storage.local, 'set').mockRejectedValueOnce(
+        new Error('QUOTA_BYTES quota exceeded')
+      );
+      field('apiKey').value = 'sk-second';
       await page.saveSettings();
 
       expect(field('toastContainer').textContent).toContain(
-        'Failed to save settings'
+        'Settings could not be saved'
       );
-      expect(field('toastContainer').textContent).not.toContain('successfully');
+      expect(field('toastContainer').textContent).not.toContain(
+        'Settings saved'
+      );
       expect(storedSettings().apiKeys.openai).toBe('sk-first');
     });
 
@@ -871,10 +907,10 @@ describe('Settings: Given the settings page booted against its real markup', () 
       );
 
       const templateManager = (
-        await import('../../chrome-extension/shared/template-manager.js')
+        await import('../../chrome-extension/shared/library/template-manager.js')
       ).default;
       const workflowManager = (
-        await import('../../chrome-extension/shared/workflow-manager.js')
+        await import('../../chrome-extension/shared/library/workflow-manager.js')
       ).default;
       expect(
         (await templateManager.getAllTemplates()).some(

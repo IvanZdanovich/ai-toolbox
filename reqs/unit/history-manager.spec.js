@@ -26,7 +26,7 @@ import {
 const limits = vi.hoisted(() => ({ value: {} }));
 
 // Mock storage module
-vi.mock('../../chrome-extension/shared/storage.js', async () => {
+vi.mock('../../chrome-extension/shared/storage/storage.js', async () => {
   const {
     MAX_HISTORY_ENTRIES: defaultEntries,
     DEFAULT_HISTORY_AGE_DAYS: defaultAge,
@@ -56,7 +56,7 @@ describe('HistoryManager: Given the history manager over a doubled storage', () 
 
     vi.resetModules();
 
-    storage = (await import('../../chrome-extension/shared/storage.js'))
+    storage = (await import('../../chrome-extension/shared/storage/storage.js'))
       .default;
     const HistoryManagerModule =
       await import('../../chrome-extension/shared/history-manager.js');
@@ -556,8 +556,9 @@ describe('HistoryManager: Given a storage layer that fails', () => {
   it('HistoryManager: Then it handles storage errors gracefully', async () => {
     // Given: Storage that throws errors
     vi.resetModules();
-    const storage = (await import('../../chrome-extension/shared/storage.js'))
-      .default;
+    const storage = (
+      await import('../../chrome-extension/shared/storage/storage.js')
+    ).default;
     storage.getHistory.mockRejectedValue(new Error('Storage unavailable'));
 
     const HistoryManagerModule =

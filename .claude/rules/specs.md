@@ -1,93 +1,122 @@
 ---
 paths:
-  - 'reqs/**/*.js'
-  - 'reqs/**/*.md'
+  - 'reqs/unit/*.spec.js'
+  - 'reqs/integration/*.spec.js'
+  - 'reqs/e2e/*.spec.js'
+  - 'reqs/cross/*.spec.js'
+  - 'reqs/*-examples/*.examples.js'
 ---
 
-# Specs in `reqs/`
+# Intent
+
+Produce specs whose level, file name, and title tell a reader which modules stay real and which rule each case holds.
+When entries conflict, choose the lower, faster level and the reading that gives each requirement one owner.
+
+# Steps
+
+FLOW: PICK → WRITE → BREAK → RESTORE
+
+PICK — Pick the level by which app modules the case keeps real, before you name the file.
+Done when the case has a level and its file name carries that level's infix. Does the case need a real Chrome? If a person's flow, use `reqs/e2e/`. If only the install, use `reqs/browser/`. Must two real app modules agree? If yes, use `reqs/integration/`. Must many modules hold one property? If yes, use `reqs/cross/`. Otherwise use `reqs/unit/`.
+
+WRITE — Write the case in the file its level names, and run it until it passes.
+Done when the new case passes and the rest of the file still passes. If you write the case before picking the level, it lands where its runner cannot host it.
+
+BREAK — Break the behaviour the case covers, and watch the case fail.
+Done when the run shows the new case red for the reason its title states. If you skip this, a case that inspects nothing ships green. Here a renamed container id, removed output escaping, and a changed menu cap were each caught only this way.
+
+RESTORE — Restore the behaviour, and run the case again.
+Done when the break is gone from the diff and the case passes. If you forget this, the deliberate break ships with the spec.
 
 # Reasoning Principles
 
-## What belongs here
+IMPORT_APP_INTO_REQS_ONLY — Import from `chrome-extension/` into `reqs/` freely, and import nothing from `reqs/` into `chrome-extension/`.
+Chrome packages only `chrome-extension/`, so nothing under `reqs/` ships. If an app file imports from `reqs/`, the extension loads a path that exists only at test time and fails on the user's machine. Following this costs nothing.
 
-REQS_VERIFIES_THE_APP: keeps in `reqs/` everything that verifies or justifies `chrome-extension/` and nothing the extension ships — otherwise a packaged file depends on a tree Chrome never loads.
-SPECS_IMPORT_ONE_WAY: imports from `reqs/` into the app freely and never back, since nothing here is packaged — otherwise the shipped extension carries a path that exists only at test time.
-CHAIN_IS_UNBROKEN: carries a requirement through three files — a named variable in `chrome-extension/constraints/` → a named instance in `reqs/<scope>-examples/` → a case in `reqs/<scope>/` whose title states the rule and whose assertion references both — referring at each hop over restating the value — otherwise a literal mid-chain is an orphan that a later boundary change silently misses.
+IMPORT_SUBJECT_FOR_REAL — Import the module the spec is named after for real, and double only its collaborators.
+A case proves something only about the code it runs. If you mock the subject or rebuild it inside the spec, the suite passes while the subject shows 0% coverage. Two suites here once did this across a thousand lines. The cost is setting up the subject's collaborators or their doubles.
 
-## Choosing a level
+END_CASE_WITH_ASSERTION — End every case with at least one assertion about the subject.
+A case that only arranges state proves nothing. If you keep a case that concedes the outcome "may vary", it reads as coverage it never had. The cost is deleting cases that look busy.
 
-LEVEL_BY_WHAT_STAYS_REAL: picks the level by which modules stay real over what the file is about — otherwise the filing says nothing true about the spec, as it did for a dozen specs that sat under `integration/` while doubling every collaborator.
-PLATFORM_EDGE: doubles `chrome.*`, network, storage and time from `reqs/support/`, and never an app module the case is meant to exercise — otherwise the spec asserts against its own mock and the subject reports 0% coverage.
-BROWSER_IS_NOT_COLLECTED: leaves `reqs/browser/` and `reqs/e2e/` out of `vitest.config.js` — the first runs under Node's test runner, the second under Playwright — and sends anything jsdom _could_ cover down to a level `npm test` runs — otherwise the check nobody runs becomes the one the project depends on.
-TWO_BROWSER_LEVELS: splits the real-Chrome work by what it asks of the browser — `reqs/browser/` drives the `chrome-devtools` CLI for what only Chrome can answer about the _install_ (the manifest, the service worker, module resolution, no console error), `reqs/e2e/` drives Playwright for what a _person_ does with the panel — over merging them, since one is a boot check and the other is a flow.
+COVER_EVERY_SCENARIO — Cover the happy path, each branch, empty and missing inputs, each error path, and each boundary value.
+One passing example says nothing about the other paths. If you stop at the happy path, a null input or a rejected promise reaches users untested. The cost is more cases per module.
 
-## What every case does
+ASSERT_ONE_RULE_PER_CASE — Assert one independently testable rule per case, splitting a compound one.
+A failure then names exactly one broken rule. If a case checks several rules, its failure points at none of them. The cost is more, shorter cases.
 
-SPEC_IMPORTS_SUBJECT: imports the module the spec is named after and asserts against its behaviour, doubling only its _collaborators_, over a local re-implementation or a mock standing in for the subject — otherwise the suite passes while the subject reports 0% coverage, as two suites here did across a thousand lines rebuilding `background.js` and `sidepanel.js` inline.
-SPEC_ASSERTS: ends every case in at least one assertion about the subject, and deletes a case that only arranges state or concedes in a comment that the outcome "may vary depending on implementation" — otherwise a green case stands in for coverage it never had.
-SPEC_SCENARIOS: covers happy path, every conditional branch, empty/null/zero/undefined inputs, error and rejection paths, and boundary values — otherwise one passing example passes for a suite.
-ONE_RULE_PER_CASE: asserts one independently testable rule per case, splitting a compound one — otherwise a failure names several rules and points at none.
-SPEC_IMPORTS_THE_CONSTRAINT: imports the boundary from `chrome-extension/constraints/<subject>.constraints.js` — `MAX_TEMPLATES`, `STORAGE_CHUNK_SIZE` — over writing the number, and names the variable in the title when the case exists because of it (`When a value exceeds STORAGE_CHUNK_SIZE`) — otherwise the spec keeps passing against a boundary the app no longer enforces.
-NO_ANONYMOUS_DATA: builds a case's inputs from a named example over an inline literal — otherwise the reader reconstructs the scenario from field values and the title is the only statement of intent.
-REQUIREMENT_TRACE: names the origin of a spec that exists because of a decision in the file header (`Origin: <scope>.adr-<n>`) — otherwise a later reader cannot tell broken code from a retired rule.
-PROVE_IT_FAILS: breaks the covered behaviour → watches the new case go red → restores it, before trusting the case — otherwise a case that inspects nothing ships green, which a renamed container id, removed output escaping and a changed menu cap each caught here.
+CAPTURE_DECIDED_RULES_ONLY — Capture a requirement as a case only when someone decided it: a stated business rule, an agreed tradeoff, or a found edge case.
+A decided rule is worth guarding against a later change. If you write a case for an assumption, the suite pins a guess, and the next person cannot tell it from a decision. The cost is asking before writing a case for an open question.
+
+CARRY_BOUNDARY_THROUGH_CHAIN — Carry a boundary from its constraint variable through a named example into the case, referencing it at each step.
+The chain is `chrome-extension/constraints/` → `reqs/<level>-examples/` → `reqs/<level>/`. If you retype the number anywhere in between, a later boundary change misses that copy. The spec then passes against a limit the app no longer holds. The cost is an import in each file.
+
+NAME_CONSTRAINT_IN_TITLE — Name the constraint variable in the title when the case exists because of it.
+`When a value exceeds STORAGE_CHUNK_SIZE` tells the reader which boundary the case guards. If you write the number instead, nobody finds the case when the boundary changes. The cost is longer titles.
+
+BUILD_INPUTS_FROM_NAMED_EXAMPLES — Build a case's inputs from a named example, not an inline literal.
+The example name states the scenario. If you inline the fields, the reader rebuilds the scenario from values, and the title is the only statement of intent. The cost is one more file to open. A short single-use string, such as the message a double throws, may stay inline.
+
+TRACE_ORIGIN_IN_HEADER — Trace a spec that exists because of a decision to that decision, with `Origin: <scope>.adr-<n>` in its header.
+A reader can then tell broken code from a retired rule. If you leave the origin out, a later reader deletes a guard that a decision still needs. Following this costs nothing.
+
+KEEP_LEVELS_FLAT — Keep every level and examples directory one level deep, naming each file for its subject.
+`ls reqs/unit` then lists what is covered, and moving a module between app folders does not move its spec. If you mirror `chrome-extension/` inside `reqs/`, two trees must be kept in step, and a source move looks like a coverage change. The cost is a qualified name when two subjects share a base name.
+
+NAME_LEVEL_IN_SUFFIX — Name the level in every spec's suffix: `.spec.js` for unit, then `.integration.spec.js`, `.e2e.spec.js`, and `.cross.spec.js`.
+The runners collect files by this suffix. If the infix disagrees with the directory, the file is collected by the wrong runner or by none. The cost is renaming the file when its level changes.
+
+KEEP_LEVEL_IN_ONE_RUNNER — Keep each level in exactly one runner's file set: Vitest for unit, integration and cross, Playwright for e2e, and `node:test` for browser.
+Each runner hosts one environment. If `vitest.config.js` collects `reqs/e2e/` or `reqs/browser/`, `npm test` runs a file it cannot host and fails for reasons unrelated to the extension. The cost is three commands to run every level.
+
+WRITE_RELATIVE_SPEC_IMPORTS — Write app imports as relative paths ending in `.js`, such as `'../../chrome-extension/shared/ai/providers.js'`.
+Every level directory sits two folders below the repo root, so the prefix is always `../../`. If you use the `@app` or `@constraints` aliases, the import resolves only under Vitest and hides a path the extension itself cannot load. The cost is longer import lines.
+
+WRITE_TITLES_AS_GHERKIN — Write the outer `describe` as `Subject: Given …`, each nested `describe` as `Subject: When …`, and each case as `Subject: Then …`.
+`reqs/rules/spec-titles.rules.js` fails the lint on any other shape, on a subject that differs from the file's base name, and on a repeated title. If you write titles another way, the lint fails before review. Following this costs nothing.
+
+PUT_STATE_IN_GIVEN — Put what is already true in `Given`, the action in `When`, and what must hold in `Then`.
+The lint checks the keywords, not their meaning. If you split one sentence across the three, the keywords only decorate it, and the reader still has to open the body. The cost is rewording titles that read naturally as one sentence.
+
+STATE_OUTCOME_AFTER_THEN — State after `Then` the rule the case enforces, not the call it makes.
+"Then it escapes a template name rather than rendering it as markup" survives a refactor. If you write "Then it calls sanitizeText", renaming the function makes the title wrong. The cost is naming the rule before naming the case.
+
+PAIR_LEVEL_WITH_EXAMPLES — Pair each spec with `reqs/<level>-examples/<subject>.examples.js`, matching the spec's base name.
+`unit-examples/foo.examples.js` backs `unit/foo.spec.js`, so the pair is found by swapping the suffix. If you put examples elsewhere, a reader cannot tell which spec uses them. The cost is a second directory per level.
+
+EXPORT_EXAMPLES_AS_CONSTANTS — Export each example as a named constant that describes its case, such as `templateAtTheLimit`.
+The name tells the reader the scenario before they read its fields. If you put examples in an anonymous array, each case refers to "the third one", and its intent lives only in the title. The cost is a name for every example.
+
+KEEP_EXAMPLES_TO_DATA — Keep an examples file to data, importing boundary fields from `chrome-extension/constraints/`.
+Descriptive values, such as a display name or a sample sentence, stay literal. If you put logic or a retyped boundary in an examples file, a requirement hides in a fixture, and a boundary change misses it. The cost is an import for each boundary field.
+
+NAME_EXAMPLE_FOR_DOMAIN — Name an example for what it is in the domain, not for the case that first used it.
+`emailTemplate` serves any case that needs one. If you write `templateForSearchTest`, the second user renames it or, more often, copies it. The cost is finding a domain name.
 
 # Output Shape
 
-## File names
+NAME_FILE_BY_LEVEL — Name each file for the level that holds it, as below.
+The runners and the lint rules find files by these names. If you invent another suffix, the file is collected by no runner and checked by no rule.
 
-| Level / role | What stays real                             | File name                                              | Runner     |
-| ------------ | ------------------------------------------- | ------------------------------------------------------ | ---------- |
-| unit         | exactly one module, collaborators doubled   | `reqs/unit/<module>.spec.js` (flat)                    | Vitest     |
-| integration  | two or more, only the platform edge doubled | `reqs/integration/<module>.integration.spec.js` (flat) | Vitest     |
-| e2e          | the shipped UI, in a real Chrome            | `reqs/e2e/<flow>.e2e.spec.js` (flat)                   | Playwright |
-| cross        | a property every module must hold           | `reqs/cross/<concern>.cross.spec.js` (flat)            | Vitest     |
-| browser      | all of them, in a real Chrome               | `reqs/browser/<flow>.smoke.js` (flat)                  | node:test  |
-| example data | —                                           | `<subject>.examples.js`                                | —          |
-| double       | —                                           | `<subject>.mock.js`                                    | —          |
-| harness      | —                                           | `<runner>.setup.js`                                    | —          |
-| driver       | —                                           | `<runner>.driver.js`                                   | —          |
-| UI address   | —                                           | `<page>.selectors.js`                                  | —          |
-| UI deed      | —                                           | `<page>.commands.js`                                   | —          |
-| UI copy      | —                                           | `<language>.localization.js`                           | —          |
-| lint rule    | —                                           | `<concern>.rules.js`, `<module>.boundary.js`           | —          |
-| decision log | —                                           | `<scope>.adr.md`, `<scope>.wip.md`                     | —          |
-
-EVERY_LEVEL_IS_FLAT: keeps `unit/`, `integration/`, `e2e/`, `cross/`, `browser/` and each `-examples/` directory one level deep, naming the file for its subject over mirroring `chrome-extension/`'s tree inside them — `ls reqs/unit` then lists what is covered, and a module moved between app directories does not drag its spec across `reqs/` for a rename that states nothing — otherwise two trees have to be kept in step and a source move reads as a coverage change.
-SPEC_SUFFIX_IS_THE_LEVEL: ends every spec in `.spec.js` and states its level in the infix before it — bare for unit, `.integration.`, `.e2e.`, `.cross.` — moving a spec's file and its infix together when its level changes, over renaming one to stand for the other — otherwise the file sits at one level, is collected as another, or drops out of the run when its suffix stops matching `vitest.config.js`'s `include` or `playwright.config.js`'s `testMatch`.
-RUNNER_BY_WHERE_IT_RUNS: gives a level to the runner its environment needs — Vitest/jsdom for unit, integration and cross; Playwright for `reqs/e2e/`, which needs a real Chrome with the extension installed; Node's runner for `reqs/browser/` — and keeps each level in exactly one runner's file set — otherwise a file is executed by a runner that cannot host it, or by none at all.
-SPEC_IMPORTS_ARE_RELATIVE_AND_EXTENSIONED: reaches the app by a relative specifier ending in `.js` — `'../../chrome-extension/shared/providers.js'`, one `..` out of the level directory and one out of `reqs/` from every level, now that none of them nests — over the `@app`/`@constraints`/`@reqs` aliases `vitest.config.js` declares, which resolve only under Vitest — otherwise a spec's import graph stops resembling the one the extension runs, and hides a path the app itself must be able to load.
-
-## Titles
-
-```javascript
-describe('TemplateManager: Given the template manager over a doubled storage', () => {
-  describe('TemplateManager: When the template limit is reached', () => {
-    it('TemplateManager: Then it refuses the next template and names the limit', ...
+```text
+unit          reqs/unit/<module>.spec.js                     one module, collaborators doubled
+integration   reqs/integration/<module>.integration.spec.js  two or more modules, platform doubled
+e2e           reqs/e2e/<flow>.e2e.spec.js                    the shipped UI in a real Chrome
+cross         reqs/cross/<concern>.cross.spec.js             a property every module must hold
+browser       reqs/browser/<flow>.smoke.js                   the install in a real Chrome
+examples      reqs/<level>-examples/<subject>.examples.js
+support       reqs/support/<subject>.{mock,setup,driver,selectors,commands,localization}.js
+lint rules    reqs/rules/<concern>.rules.js and reqs/rules/<module>.boundary.js
+decisions     reqs/adr/<scope>/<scope>.adr.md and <scope>.wip.md
 ```
-
-GHERKIN_BY_DEPTH: writes the outer `describe` as `Given <preconditions>`, every nested `describe` as `When <condition>`, and every `it`/`test` as `Then <expected result>` — otherwise a suite reads as three levels of unlabelled prose and nothing separates the state a case assumes from the action it takes.
-GIVEN_IS_STATE_WHEN_IS_ACTION: puts what is already true in the `Given`, what happens in the `When`, and what must hold in the `Then`, over splitting one sentence across the three — otherwise the keywords are decoration and the reader still has to open the body.
-TITLE_NAMES_ITS_SUBJECT: prefixes every title with the module or component a failure would blame, PascalCase and dot-separated to reach a sub-component (`EditorTab.TemplateRun`), first segment matching the spec file's own base name — otherwise a failing line in a run of several hundred cases says what broke but not what owns it, and `--reporter=verbose | grep <Subject>` stops answering what a module is held to.
-OUTCOME_NOT_STEPS: states the rule the case enforces after `Then` over the call it makes — "Then it escapes a template name rather than rendering it as markup", not "Then it calls sanitizeText" — otherwise renaming the implementation invalidates the title.
-TITLE_IS_UNIQUE: gives no two blocks in a file the same title, separating near-identical cases by the input that differs — otherwise a duplicate title cannot identify which rule failed.
-TITLES_ARE_LINTED: leaves the three title rules to `reqs/rules/spec-titles.rules.js` over review — otherwise the convention holds only as long as the reviewer's attention does.
-
-## Examples
-
-EXAMPLES_SIT_BESIDE_THEIR_LEVEL: pairs each level directory with `reqs/<scope>-examples/`, flat like the level it serves and naming every file `<subject>.examples.js` — `unit-examples/foo.examples.js` backs `unit/foo.spec.js`, `e2e-examples/<flow>.examples.js` backs `e2e/<flow>.e2e.spec.js` — so the two names match with the suffix swapped and no directory has to be kept in step.
-EXAMPLE_IS_A_NAMED_VARIABLE: exports each instance as a named constant describing the case it serves — `templateAtTheLimit`, `historyEntryThatFailed`, `settingsWithOpenAI` — over an anonymous literal in the case or a positional entry in an array — otherwise the case is a wall of field values and its intent lives only in the title.
-EXAMPLES_HOLD_DATA_ONLY: keeps an examples file to data, composing boundary-bearing fields from `chrome-extension/constraints/` and leaving descriptive values such as a display name or a sample sentence as literals — otherwise a requirement hides in a fixture and a boundary change misses it.
-EXAMPLE_NAME_IS_STABLE: names an example for what it is in the domain over the case that first needed it — `emailTemplate`, not `templateForSearchTest` — otherwise the second consumer either renames it or, more often, copies it.
 
 # Validation
 
-LEVEL_CHECK: each spec's level matches which modules it keeps real, per the table above.
-SUFFIX_CHECK: every file under `reqs/` carries one of the file names in the table, its infix agrees with the directory it sits in, and no `.test.js` exists.
-COLLECTION_CHECK: `npx vitest list --filesOnly` names every unit, integration and cross spec, and `npx playwright test --list` names every e2e spec; a file absent from both has the wrong suffix or the wrong path.
-TITLE_CHECK: `npx eslint "reqs/**/*.js"` passes, so every title carries its subject and its keyword and no two in a file match.
-SUBJECT_IMPORT_CHECK: the module named in the file name is imported for real, and no mock stands in for it.
-ASSERTION_CHECK: every case ends in an assertion about the subject.
-BOUNDARY_IMPORT_CHECK: no spec or examples file holds a boundary literal that a constraint variable already states.
-CHAIN_CHECK: reading a case top to bottom reaches the constraint variable through a named example and an assertion that references it, with no literal restated between them.
-RED_FIRST_CHECK: each new case has been seen failing against a deliberate break of the thing it covers.
+PICK_CHECK — Confirm each spec's level matches which modules it keeps real.
+NAME_LEVEL_IN_SUFFIX_CHECK — Verify every file under `reqs/` has a name from `NAME_FILE_BY_LEVEL`, its infix agrees with its directory, and no `.test.js` exists.
+KEEP_LEVEL_IN_ONE_RUNNER_CHECK — Run `npx vitest list --filesOnly` and `npx playwright test --list`, and confirm every spec appears in exactly one of them.
+WRITE_TITLES_AS_GHERKIN_CHECK — Run `npx eslint "reqs/**/*.js"` and confirm it reports no title problem.
+IMPORT_SUBJECT_FOR_REAL_CHECK — Confirm the module named by the file name is imported for real and no mock replaces it.
+END_CASE_WITH_ASSERTION_CHECK — Confirm every case contains an `expect` or `assert` about the subject.
+RETYPED_BOUNDARY_CHECK — Search each spec and examples file for numbers a constraint variable already states, and confirm none appears.
+BREAK_CHECK — Confirm each new case was seen failing against a deliberate break before it was trusted.

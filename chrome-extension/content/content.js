@@ -235,27 +235,18 @@
       }
     }
 
-    templateRow(template) {
-      return `
-      <div class="ai-toolbox-template">
-        <strong>Template:</strong> ${this.escapeHtml(template?.name)}
-      </div>
-    `;
-    }
-
     showProcessingOverlay(template, selectedText) {
       const text = String(selectedText || '');
       this.mountOverlay(
-        'Processing with AI Toolbox',
+        `Running “${template?.name ?? 'template'}”`,
         `
-        ${this.templateRow(template)}
         <div class="ai-toolbox-input">
           <strong>Selected Text:</strong>
           <div class="ai-toolbox-text">${this.escapeHtml(text.substring(0, 200))}${text.length > 200 ? '...' : ''}</div>
         </div>
         <div class="ai-toolbox-status" role="status">
           <div class="ai-toolbox-spinner" aria-hidden="true"></div>
-          <span>Processing...</span>
+          <span>Waiting for the AI…</span>
         </div>
       `
       );
@@ -263,16 +254,15 @@
 
     showResultOverlay(template, selectedText, result) {
       const overlay = this.mountOverlay(
-        'AI Processing Complete',
+        `“${template?.name ?? 'Template'}” is done`,
         `
-        ${this.templateRow(template)}
         <div class="ai-toolbox-result">
           <strong>Result:</strong>
           <div class="ai-toolbox-text ai-toolbox-result-text">${this.escapeHtml(result)}</div>
         </div>
         <div class="ai-toolbox-actions">
           <button class="ai-toolbox-btn ai-toolbox-btn-primary" data-action="insert">Insert Text</button>
-          <button class="ai-toolbox-btn ai-toolbox-btn-secondary" data-action="copy">Copy to Clipboard</button>
+          <button class="ai-toolbox-btn ai-toolbox-btn-secondary" data-action="copy">Copy</button>
           <button class="ai-toolbox-btn ai-toolbox-btn-secondary" data-action="close">Close</button>
         </div>
       `
@@ -294,16 +284,18 @@
               this.showToast('Result copied to clipboard', 'success');
             })
             .catch(() => {
-              this.showToast('Failed to copy result', 'error');
+              this.showToast(
+                'Could not copy the result. Select it and copy it yourself.',
+                'error'
+              );
             });
         });
     }
 
     showErrorOverlay(template, selectedText, error) {
       this.mountOverlay(
-        'AI Processing Failed',
+        `“${template?.name ?? 'Template'}” failed`,
         `
-        ${this.templateRow(template)}
         <div class="ai-toolbox-error-message">
           <strong>Error:</strong> ${this.escapeHtml(error)}
         </div>

@@ -17,9 +17,10 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { installChromeModel } from '../support/chrome-model.double.js';
+import { installChromeModel } from '../support/chrome-model.mock.js';
 import { MAX_TEMPLATE_USES_PER_REPLY } from '../../chrome-extension/constraints/agent.constraints.js';
 import {
+  chromeMock,
   installChromeMock,
   uninstallChromeMock,
   testUtils,
@@ -29,11 +30,13 @@ import { MAX_TEMPLATE_PROMPT_LENGTH } from '../../chrome-extension/constraints/t
 
 const EDITOR_TAB =
   '../../chrome-extension/shared/components/editor-tab/index.js';
-const TEMPLATE_MANAGER = '../../chrome-extension/shared/template-manager.js';
-const WORKFLOW_MANAGER = '../../chrome-extension/shared/workflow-manager.js';
+const TEMPLATE_MANAGER =
+  '../../chrome-extension/shared/library/template-manager.js';
+const WORKFLOW_MANAGER =
+  '../../chrome-extension/shared/library/workflow-manager.js';
 const HISTORY_MANAGER = '../../chrome-extension/shared/history-manager.js';
 const TEXT_EDITING = '../../chrome-extension/shared/components/text-editing.js';
-const AI_SERVICE = '../../chrome-extension/shared/ai-service.js';
+const AI_SERVICE = '../../chrome-extension/shared/ai/ai-service.js';
 
 let chatReplies;
 let chatRequests;
@@ -519,6 +522,33 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       );
     });
 
+    it('EditorTab: Then one whose step reads web pages asks Chrome for access before it starts', async () => {
+      const request = vi.spyOn(chromeMock.permissions, 'request');
+      const { tab } = await openWorkflowRun([
+        promptStep({ type: 'agent', tools: ['read_page'] }),
+      ]);
+      chatReplies.push('done');
+
+      submit(tab, 'run-form');
+
+      await vi.waitFor(() => {
+        expect(request).toHaveBeenCalledWith({ origins: ['<all_urls>'] });
+      });
+    });
+
+    it('EditorTab: Then one with no web tools asks for no access', async () => {
+      const request = vi.spyOn(chromeMock.permissions, 'request');
+      const { tab } = await openWorkflowRun([promptStep()]);
+      chatReplies.push('output');
+
+      submit(tab, 'run-form');
+
+      await vi.waitFor(() => {
+        expect(tab.q('.run-step-status').dataset.status).toBe('completed');
+      });
+      expect(request).not.toHaveBeenCalled();
+    });
+
     it('EditorTab: Then it shows a timeline row per step and marks each one done', async () => {
       const { tab } = await openWorkflowRun([
         promptStep(),
@@ -797,8 +827,12 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
 
     // With OpenAI saved in Settings, as the second choice.
     async function chatOnChrome(choice, { status, useFirst = true } = {}) {
+      // Added to what is stored here, the API keys among it.
       testUtils.setStorageState(
-        { [STORAGE_KEYS.BROWSER_AI]: { useFirst } },
+        {
+          ...testUtils.getStorageState('local'),
+          [STORAGE_KEYS.BROWSER_AI]: { useFirst },
+        },
         'local'
       );
       await loadModules();

@@ -1,0 +1,112 @@
+# semgrep CE rules for a JavaScript Node.js service. Run them with `--error` and explicit targets:
+#   uvx semgrep==1.181.0 scan --error --metrics off --config p/default --config semgrep-rules.yaml src/
+# Each rule is anchored to its import or to `req`/`request` sources: unanchored versions matched
+# unrelated `decode()` calls and any object's `.query` on a large codebase. Taint mode stays inside
+# one function, so request data passed to a helper in another module is not followed.
+# Check async-ness with an ESLint selector or the AST script instead: in semgrep 1.181 the pattern
+# `async (...) => { ... }` also matches non-async arrows and functions.
+rules:
+ - id: request-input-to-command
+   languages: [javascript]
+   severity: ERROR
+   message: Request input reaches a shell command; use execFile or spawn with an argument array.
+   mode: taint
+   pattern-sources:
+    - patterns:
+       - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.body
+          - pattern: $REQ.params
+          - pattern: $REQ.headers
+       - metavariable-regex:
+          metavariable: $REQ
+          regex: ^(req|request)$
+   pattern-sinks:
+    - patterns:
+       - pattern-either:
+          - patterns:
+             - pattern-either:
+                - pattern-inside: |
+                   import { $FN } from 'node:child_process';
+                   ...
+                - pattern-inside: |
+                   import { $FN } from 'child_process';
+                   ...
+                - pattern-inside: |
+                   const { $FN } = require('node:child_process');
+                   ...
+                - pattern-inside: |
+                   const { $FN } = require('child_process');
+                   ...
+             - pattern: $FN($CMD, ...)
+          - patterns:
+             - pattern-either:
+                - pattern-inside: |
+                   import $CP from 'node:child_process';
+                   ...
+                - pattern-inside: |
+                   import $CP from 'child_process';
+                   ...
+                - pattern-inside: |
+                   import * as $CP from 'node:child_process';
+                   ...
+                - pattern-inside: |
+                   import * as $CP from 'child_process';
+                   ...
+                - pattern-inside: |
+                   $CP = require('node:child_process');
+                   ...
+                - pattern-inside: |
+                   $CP = require('child_process');
+                   ...
+             - pattern: $CP.$FN($CMD, ...)
+          - pattern: require('child_process').$FN($CMD, ...)
+          - pattern: require('node:child_process').$FN($CMD, ...)
+       - metavariable-regex:
+          metavariable: $FN
+          regex: ^(exec|execSync)$
+       - focus-metavariable: $CMD
+
+ - id: request-input-to-fetch
+   languages: [javascript]
+   severity: ERROR
+   message: Request input chooses the URL of an outbound request (SSRF); check it against an allow-list.
+   mode: taint
+   pattern-sources:
+    - patterns:
+       - pattern-either:
+          - pattern: $REQ.query
+          - pattern: $REQ.body
+          - pattern: $REQ.params
+       - metavariable-regex:
+          metavariable: $REQ
+          regex: ^(req|request)$
+   pattern-sinks:
+    - patterns:
+       - pattern: fetch($URL, ...)
+       - focus-metavariable: $URL
+
+ - id: cors-reflect-origin-with-credentials
+   languages: [javascript]
+   severity: ERROR
+   message: cors with origin true and credentials true lets any site make credentialed requests; list the allowed origins.
+   pattern-either:
+    - pattern: 'cors({..., origin: true, ..., credentials: true, ...})'
+    - pattern: 'cors({..., credentials: true, ..., origin: true, ...})'
+
+ - id: jwt-decode-without-verify
+   languages: [javascript]
+   severity: ERROR
+   message: jwt.decode does not check the signature; use jwt.verify with an explicit algorithms list.
+   patterns:
+    - pattern-either:
+       - pattern-inside: |
+          import $JWT from 'jsonwebtoken';
+          ...
+       - pattern-inside: |
+          import * as $JWT from 'jsonwebtoken';
+          ...
+       - pattern-inside: |
+          $JWT = require('jsonwebtoken');
+          ...
+    - pattern: $JWT.decode(...)

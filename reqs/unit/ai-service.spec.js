@@ -24,7 +24,7 @@ import {
 } from '../../chrome-extension/constraints/provider.constraints.js';
 
 // Mock storage module
-vi.mock('../../chrome-extension/shared/storage.js', async () => {
+vi.mock('../../chrome-extension/shared/storage/storage.js', async () => {
   return {
     default: {
       onChanged: vi.fn(),
@@ -54,10 +54,10 @@ describe('AiService: Given the AI service over a doubled network', () => {
 
     vi.resetModules();
 
-    storage = (await import('../../chrome-extension/shared/storage.js'))
+    storage = (await import('../../chrome-extension/shared/storage/storage.js'))
       .default;
     const AIServiceModule =
-      await import('../../chrome-extension/shared/ai-service.js');
+      await import('../../chrome-extension/shared/ai/ai-service.js');
     aiService = AIServiceModule.default;
     aiService.mockFailureRate = 0;
 
@@ -192,10 +192,10 @@ describe('AiService: Given the AI service over a doubled network', () => {
       // Given: Mock API error
       mockFetch.mockResolvedValueOnce({
         ok: false,
-        status: 429,
+        status: 401,
         json: () =>
           Promise.resolve({
-            error: { message: 'Rate limit exceeded' },
+            error: { message: 'Incorrect API key provided' },
           }),
       });
 
@@ -205,7 +205,7 @@ describe('AiService: Given the AI service over a doubled network', () => {
           fixtures.templates.email,
           fixtures.userInputs.email
         )
-      ).rejects.toThrow('Rate limit exceeded');
+      ).rejects.toThrow('Incorrect API key provided');
     });
 
     it('AiService: Then it handles network errors', async () => {
@@ -515,9 +515,9 @@ describe('AiService: Given the per-provider request adapters', () => {
     mockFetch.mockReset();
     vi.resetModules();
 
-    storage = (await import('../../chrome-extension/shared/storage.js'))
+    storage = (await import('../../chrome-extension/shared/storage/storage.js'))
       .default;
-    aiService = (await import('../../chrome-extension/shared/ai-service.js'))
+    aiService = (await import('../../chrome-extension/shared/ai/ai-service.js'))
       .default;
     aiService.settings = null;
     aiService.requestTimestamps = [];
@@ -1160,12 +1160,13 @@ describe('AiService: Given a provider that fails', () => {
   it('AiService: Then it handles malformed API responses', async () => {
     // Given: OpenAI provider
     vi.resetModules();
-    const storage = (await import('../../chrome-extension/shared/storage.js'))
-      .default;
+    const storage = (
+      await import('../../chrome-extension/shared/storage/storage.js')
+    ).default;
     storage.getSettings.mockResolvedValue(fixtures.settings.withOpenAI);
 
     const AIServiceModule =
-      await import('../../chrome-extension/shared/ai-service.js');
+      await import('../../chrome-extension/shared/ai/ai-service.js');
     const aiService = AIServiceModule.default;
     await aiService.init();
 
@@ -1192,12 +1193,13 @@ describe('AiService: Given a provider that fails', () => {
   it('AiService: Then it handles timeout errors', async () => {
     // Given: OpenAI provider
     vi.resetModules();
-    const storage = (await import('../../chrome-extension/shared/storage.js'))
-      .default;
+    const storage = (
+      await import('../../chrome-extension/shared/storage/storage.js')
+    ).default;
     storage.getSettings.mockResolvedValue(fixtures.settings.withOpenAI);
 
     const AIServiceModule =
-      await import('../../chrome-extension/shared/ai-service.js');
+      await import('../../chrome-extension/shared/ai/ai-service.js');
     const aiService = AIServiceModule.default;
     await aiService.init();
 
@@ -1216,12 +1218,13 @@ describe('AiService: Given a provider that fails', () => {
   it('AiService: Then it handles JSON parse errors', async () => {
     // Given: OpenAI provider
     vi.resetModules();
-    const storage = (await import('../../chrome-extension/shared/storage.js'))
-      .default;
+    const storage = (
+      await import('../../chrome-extension/shared/storage/storage.js')
+    ).default;
     storage.getSettings.mockResolvedValue(fixtures.settings.withOpenAI);
 
     const AIServiceModule =
-      await import('../../chrome-extension/shared/ai-service.js');
+      await import('../../chrome-extension/shared/ai/ai-service.js');
     const aiService = AIServiceModule.default;
     await aiService.init();
 

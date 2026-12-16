@@ -205,7 +205,7 @@ class EditorTab {
         return;
       }
       console.error('Failed to initialize editor tab:', error);
-      Toast.show('Failed to open editor', 'error');
+      Toast.show('This tab could not open. Close it and try again.', 'error');
     });
 
     return section;

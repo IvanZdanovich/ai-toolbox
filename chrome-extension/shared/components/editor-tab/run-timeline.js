@@ -1,4 +1,4 @@
-import { AGENT_TOOLS } from '../../agent-tools.js';
+import { AGENT_TOOLS } from '../../agent/agent-tools.js';
 import { sanitizeText, truncateText } from '../../helpers.js';
 import { RUN_STATUS } from '../../constants.js';
 
@@ -121,7 +121,7 @@ export const runTimelineMethods = {
         this.updateRunStep(
           event.step.id,
           RUN_STATUS.RUNNING,
-          `too many requests this minute — continuing in ${Math.ceil(event.ms / 1000)} s`
+          `the AI provider is busy — trying again in ${Math.ceil(event.ms / 1000)} s`
         );
         break;
       case 'tool-call':

@@ -1,12 +1,12 @@
 import { textToolsHTML } from '../text-editing.js';
-import { AGENT_TOOLS } from '../../agent-tools.js';
+import { AGENT_TOOLS } from '../../agent/agent-tools.js';
 import {
   extractVariables,
   sanitizeText,
   variableLabel,
 } from '../../helpers.js';
 import { LIMITS, WORKFLOW_STEP_TYPES } from '../../constants.js';
-import { AI_PROVIDERS } from '../../providers.js';
+import { AI_PROVIDERS } from '../../ai/providers.js';
 import { modelPickerHTML } from '../model-picker.js';
 import { providerOptionsHTML } from '../provider-options.js';
 

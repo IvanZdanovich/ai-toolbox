@@ -31,12 +31,12 @@ describe('Workflows: Given a first-time user with an empty library', () => {
 
     // Import all modules fresh
     templateManager = (
-      await import('../../chrome-extension/shared/template-manager.js')
+      await import('../../chrome-extension/shared/library/template-manager.js')
     ).default;
     historyManager = (
       await import('../../chrome-extension/shared/history-manager.js')
     ).default;
-    aiService = (await import('../../chrome-extension/shared/ai-service.js'))
+    aiService = (await import('../../chrome-extension/shared/ai/ai-service.js'))
       .default;
     aiService.mockFailureRate = 0;
   });
@@ -218,9 +218,9 @@ describe('Workflows: Given a user configuring the extension', () => {
     testUtils.resetStorage();
     vi.resetModules();
 
-    storage = (await import('../../chrome-extension/shared/storage.js'))
+    storage = (await import('../../chrome-extension/shared/storage/storage.js'))
       .default;
-    aiService = (await import('../../chrome-extension/shared/ai-service.js'))
+    aiService = (await import('../../chrome-extension/shared/ai/ai-service.js'))
       .default;
     aiService.mockFailureRate = 0;
   });
@@ -270,7 +270,7 @@ describe('Workflows: Given a user configuring the extension', () => {
       // Simulate session restart by resetting modules
       vi.resetModules();
       const newStorage = (
-        await import('../../chrome-extension/shared/storage.js')
+        await import('../../chrome-extension/shared/storage/storage.js')
       ).default;
 
       // Session 2: Verify settings persisted
@@ -338,12 +338,12 @@ describe('Workflows: Given a user hitting failures mid-flow', () => {
     vi.resetModules();
 
     templateManager = (
-      await import('../../chrome-extension/shared/template-manager.js')
+      await import('../../chrome-extension/shared/library/template-manager.js')
     ).default;
     historyManager = (
       await import('../../chrome-extension/shared/history-manager.js')
     ).default;
-    aiService = (await import('../../chrome-extension/shared/ai-service.js'))
+    aiService = (await import('../../chrome-extension/shared/ai/ai-service.js'))
       .default;
     aiService.mockFailureRate = 0;
   });
@@ -405,7 +405,7 @@ describe('Workflows: Given a user hitting failures mid-flow', () => {
       // Initialize should handle gracefully
       vi.resetModules();
       const newTemplateManager = (
-        await import('../../chrome-extension/shared/template-manager.js')
+        await import('../../chrome-extension/shared/library/template-manager.js')
       ).default;
 
       // Should not crash
@@ -433,10 +433,11 @@ describe('Workflows: Given a user returning in a new browser session', () => {
     it('Workflows: Then it maintains all data across simulated sessions', async () => {
       // Session 1: Create data
       vi.resetModules();
-      let storage = (await import('../../chrome-extension/shared/storage.js'))
-        .default;
+      let storage = (
+        await import('../../chrome-extension/shared/storage/storage.js')
+      ).default;
       let templateManager = (
-        await import('../../chrome-extension/shared/template-manager.js')
+        await import('../../chrome-extension/shared/library/template-manager.js')
       ).default;
       let historyManager = (
         await import('../../chrome-extension/shared/history-manager.js')
@@ -466,10 +467,11 @@ describe('Workflows: Given a user returning in a new browser session', () => {
 
       // Session 2: Verify data persists
       vi.resetModules();
-      storage = (await import('../../chrome-extension/shared/storage.js'))
-        .default;
+      storage = (
+        await import('../../chrome-extension/shared/storage/storage.js')
+      ).default;
       templateManager = (
-        await import('../../chrome-extension/shared/template-manager.js')
+        await import('../../chrome-extension/shared/library/template-manager.js')
       ).default;
       historyManager = (
         await import('../../chrome-extension/shared/history-manager.js')
@@ -511,7 +513,7 @@ describe('Workflows: Given a user running several operations at once', () => {
     it('Workflows: Then it handles concurrent template creations', async () => {
       vi.resetModules();
       const templateManager = (
-        await import('../../chrome-extension/shared/template-manager.js')
+        await import('../../chrome-extension/shared/library/template-manager.js')
       ).default;
       await templateManager.init();
 

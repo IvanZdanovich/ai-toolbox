@@ -1,10 +1,10 @@
-import workflowManager from '../../workflow-manager.js';
+import workflowManager from '../../library/workflow-manager.js';
 import {
   describeWorkflowInputs,
   normalizeStep,
-} from '../../workflow-schema.js';
-import templateManager from '../../template-manager.js';
-import agentRuntime from '../../agent-runtime.js';
+} from '../../library/workflow-schema.js';
+import templateManager from '../../library/template-manager.js';
+import agentRuntime from '../../agent/agent-runtime.js';
 import { copyToClipboard, sanitizeText } from '../../helpers.js';
 import { EVENTS, HISTORY_STATUS } from '../../constants.js';
 import {
@@ -13,8 +13,9 @@ import {
   textToolsHTML,
 } from '../text-editing.js';
 import Toast from '../toast.js';
-import { signalBusy } from '../assistant-signals.js';
+import { signalBusy } from '../assistant/assistant-signals.js';
 import { formatSeconds } from './run-timeline.js';
+import { askForSiteAccess, workflowNeedsSites } from '../../site-access.js';
 
 export function workflowRunHTML() {
   return `
@@ -70,7 +71,10 @@ export const workflowRunMethods = {
 
     if (!this.currentWorkflow) {
       this.setTitle('Workflow not found');
-      Toast.show('Workflow not found', 'error');
+      Toast.show(
+        'This workflow no longer exists. Pick another one under Workflows.',
+        'error'
+      );
       return;
     }
 
@@ -112,7 +116,12 @@ export const workflowRunMethods = {
         const content = this.q('[data-role="run-result-content"]').textContent;
         copyToClipboard(content)
           .then(() => Toast.show('Result copied to clipboard', 'success'))
-          .catch(() => Toast.show('Failed to copy result', 'error'));
+          .catch(() =>
+            Toast.show(
+              'Could not copy the result. Select it and copy it yourself.',
+              'error'
+            )
+          );
       }
     );
   },
@@ -266,6 +275,10 @@ export const workflowRunMethods = {
     this.showRunButtons();
 
     try {
+      // First, while Chrome still counts the click that started the run.
+      if (workflowNeedsSites(workflow)) {
+        await askForSiteAccess();
+      }
       const run = await agentRuntime.runWorkflow(workflow, inputs, {
         signal: controller.signal,
         resume,
@@ -291,7 +304,7 @@ export const workflowRunMethods = {
       `;
       resultEl.classList.remove('hidden');
 
-      Toast.show('Workflow completed', 'success');
+      Toast.show(`“${workflow.name}” is done`, 'success');
 
       const inputEntries = Object.entries(inputs);
       const inputsSummary = inputEntries.length

@@ -16,7 +16,10 @@ export async function copyResult({ result, kind }) {
       'success'
     );
   } catch {
-    Toast.show('Failed to copy result', 'error');
+    Toast.show(
+      'Could not copy the result. Select it and copy it yourself.',
+      'error'
+    );
   }
 }
 
@@ -76,7 +79,7 @@ export async function clearHistory() {
     Toast.show(`Cleared ${clearedCount} history entries`, 'success');
   } catch (error) {
     console.error('Failed to clear history:', error);
-    Toast.show('Failed to clear history', 'error');
+    Toast.show('History could not be cleared. Try again.', 'error');
   }
 }
 

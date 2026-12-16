@@ -66,3 +66,21 @@ export function panelHints(section, tab) {
     text,
   }));
 }
+
+const bar = () => document.querySelector('.sidepanel-footer');
+
+// Where the toolbox stands: above the bottom bar, clear of its buttons, and
+// above the chat box of a tab that has one, which sticks to the bottom and
+// whose Send button it would otherwise cover.
+export function panelHome() {
+  const chat = document.querySelector('.section.active .chat-form');
+  return {
+    right: 12,
+    bottom: bar().offsetHeight + (chat?.offsetHeight ?? 0) + 8,
+  };
+}
+
+// How far above the bottom it sits to read: on the bottom bar.
+export function panelSeat() {
+  return bar().offsetHeight - 16;
+}

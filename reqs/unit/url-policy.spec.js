@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import {
   FetchScope,
   assertPublicUrl,
-} from '../../chrome-extension/shared/url-policy.js';
+} from '../../chrome-extension/shared/agent/url-policy.js';
 
 describe('UrlPolicy: Given an address the agent wants to fetch', () => {
   it.each([

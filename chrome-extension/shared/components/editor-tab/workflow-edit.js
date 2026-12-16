@@ -1,9 +1,12 @@
-import workflowManager from '../../workflow-manager.js';
-import templateManager from '../../template-manager.js';
-import aiService from '../../ai-service.js';
+import workflowManager from '../../library/workflow-manager.js';
+import templateManager from '../../library/template-manager.js';
+import aiService from '../../ai/ai-service.js';
 import { downloadAsJson } from '../../helpers.js';
-import { normalizeProviderId } from '../../providers.js';
-import { findWorkflowProblems, normalizeStep } from '../../workflow-schema.js';
+import { normalizeProviderId } from '../../ai/providers.js';
+import {
+  findWorkflowProblems,
+  normalizeStep,
+} from '../../library/workflow-schema.js';
 import { LIMITS } from '../../constants.js';
 import Toast from '../toast.js';
 import { formProblemsHTML } from './form-problems.js';
@@ -50,7 +53,10 @@ export const workflowEditMethods = {
       this.currentWorkflow = await workflowManager.getWorkflow(this.id);
       if (!this.currentWorkflow) {
         this.setTitle('Workflow not found');
-        Toast.show('Workflow not found', 'error');
+        Toast.show(
+          'This workflow no longer exists. Pick another one under Workflows.',
+          'error'
+        );
         return;
       }
     }
@@ -151,7 +157,10 @@ export const workflowEditMethods = {
       ]);
       const workflow = data.workflows[0];
       if (!workflow) {
-        Toast.show('Workflow not found', 'error');
+        Toast.show(
+          'This workflow no longer exists. Pick another one under Workflows.',
+          'error'
+        );
         return;
       }
 
@@ -160,11 +169,11 @@ export const workflowEditMethods = {
         .replace(/\s+/g, '-')
         .toLowerCase()}-workflow.json`;
       downloadAsJson(data, filename);
-      Toast.show('Workflow exported successfully', 'success');
+      Toast.show(`“${workflow.name}” saved to your downloads`, 'success');
       this.warnIfUnsaved('Exported');
     } catch (error) {
       console.error('Failed to export workflow:', error);
-      Toast.show('Failed to export workflow', 'error');
+      Toast.show('Could not export the workflow. Try again.', 'error');
     }
   },
 

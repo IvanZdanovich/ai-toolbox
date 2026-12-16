@@ -1,6 +1,6 @@
 import { extractVariables, sanitizeText } from '../../helpers.js';
 import { WORKFLOW_STEP_TYPES } from '../../constants.js';
-import { describeWorkflowInputs } from '../../workflow-schema.js';
+import { describeWorkflowInputs } from '../../library/workflow-schema.js';
 import { writeText } from '../text-editing.js';
 
 // What a prompt in the workflow editor can refer to: the results of the steps
@@ -15,7 +15,7 @@ export function chipHTML(reference, label) {
 }
 
 /** References to step results that no earlier step produces. */
-export function brokenReferences(steps, index) {
+function brokenReferences(steps, index) {
   const available = new Set(
     steps.slice(0, index).map(({ outputKey }) => `steps.${outputKey}`)
   );

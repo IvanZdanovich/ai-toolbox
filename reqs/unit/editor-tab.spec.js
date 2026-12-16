@@ -52,11 +52,11 @@ const mockAgentRuntime = {
   runWorkflow: vi.fn(),
 };
 
-vi.mock('../../chrome-extension/shared/template-manager.js', () => ({
+vi.mock('../../chrome-extension/shared/library/template-manager.js', () => ({
   default: mockTemplateManager,
 }));
 
-vi.mock('../../chrome-extension/shared/workflow-manager.js', () => ({
+vi.mock('../../chrome-extension/shared/library/workflow-manager.js', () => ({
   default: mockWorkflowManager,
 }));
 
@@ -64,11 +64,11 @@ vi.mock('../../chrome-extension/shared/history-manager.js', () => ({
   default: mockHistoryManager,
 }));
 
-vi.mock('../../chrome-extension/shared/ai-service.js', () => ({
+vi.mock('../../chrome-extension/shared/ai/ai-service.js', () => ({
   default: mockAiService,
 }));
 
-vi.mock('../../chrome-extension/shared/agent-runtime.js', () => ({
+vi.mock('../../chrome-extension/shared/agent/agent-runtime.js', () => ({
   default: mockAgentRuntime,
 }));
 

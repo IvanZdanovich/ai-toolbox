@@ -1,5 +1,5 @@
 import { generateId, sanitizeText } from '../helpers.js';
-import { assistantShown, signalMood } from './assistant-signals.js';
+import { assistantShown, signalMood } from './assistant/assistant-signals.js';
 
 class Toast {
   constructor() {

@@ -12,7 +12,7 @@ import {
   normalizeProviderId,
   getProvider,
   listProviders,
-} from '../../chrome-extension/shared/providers.js';
+} from '../../chrome-extension/shared/ai/providers.js';
 import { providerOptionsHTML } from '../../chrome-extension/shared/components/provider-options.js';
 
 describe('Providers: Given the provider registry', () => {

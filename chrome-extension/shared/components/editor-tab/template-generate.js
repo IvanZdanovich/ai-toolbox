@@ -1,6 +1,6 @@
-import aiService from '../../ai-service.js';
+import aiService from '../../ai/ai-service.js';
 import { LIMITS } from '../../constants.js';
-import { AI_PROVIDERS, normalizeProviderId } from '../../providers.js';
+import { AI_PROVIDERS, normalizeProviderId } from '../../ai/providers.js';
 import { undo, writeText } from '../text-editing.js';
 import Toast from '../toast.js';
 

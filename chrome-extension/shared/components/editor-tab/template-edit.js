@@ -1,4 +1,4 @@
-import templateManager from '../../template-manager.js';
+import templateManager from '../../library/template-manager.js';
 import { downloadAsJson, findTemplateProblems } from '../../helpers.js';
 import { EXTENSION_VERSION, LIMITS } from '../../constants.js';
 import { textToolsHTML } from '../text-editing.js';
@@ -55,7 +55,10 @@ export const templateEditMethods = {
       this.currentTemplate = await templateManager.getTemplate(this.id);
       if (!this.currentTemplate) {
         this.setTitle('Template not found');
-        Toast.show('Template not found', 'error');
+        Toast.show(
+          'This template no longer exists. Pick another one under Templates.',
+          'error'
+        );
         return;
       }
     }
@@ -141,11 +144,14 @@ export const templateEditMethods = {
         .replace(/\s+/g, '-')
         .toLowerCase()}-template.json`;
       downloadAsJson(exportData, filename);
-      Toast.show('Template exported successfully', 'success');
+      Toast.show(
+        `“${this.currentTemplate.name}” saved to your downloads`,
+        'success'
+      );
       this.warnIfUnsaved('Exported');
     } catch (error) {
       console.error('Failed to export template:', error);
-      Toast.show('Failed to export template', 'error');
+      Toast.show('Could not export the template. Try again.', 'error');
     }
   },
 

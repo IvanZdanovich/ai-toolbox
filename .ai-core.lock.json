@@ -65,6 +65,180 @@
       "files": {
         "SKILL.md": "e0219ec366beb90a763d98d7b61ca02599ec12f56869ba817c4262deec9ef2cc"
       }
+    },
+    "skills/secrets-management": {
+      "version": "1.3.2",
+      "ref": "skills/secrets-management@1.3.2",
+      "dest": ".claude/skills/secrets-management",
+      "files": {
+        "SKILL.md": "b7c05c0d39126b0c16f3d46be2fccd54ea38233703e65c255dd9207d183fa998"
+      }
+    },
+    "skills/privacy-compliance": {
+      "version": "1.3.2",
+      "ref": "skills/privacy-compliance@1.3.2",
+      "dest": ".claude/skills/privacy-compliance",
+      "files": {
+        "SKILL.md": "010e16da6fa45d617aaf01fe6c9668ba69c7c9e334a8399878140462a19ade92",
+        "references/preconsent-audit.mjs": "d95769e32c8d6e56eec9666dae6169079665b358c32169b532089cbf01aee61a",
+        "references/privacy-code-check.py": "b7cee72133b726fdc0cecfb3a9d9209fe8d3b2c06da96f6acc9955ab7c4110d6"
+      }
+    },
+    "skills/software-supply-chain-security": {
+      "version": "1.1.1",
+      "ref": "skills/software-supply-chain-security@1.1.1",
+      "dest": ".claude/skills/software-supply-chain-security",
+      "files": {
+        "SKILL.md": "fffd0344d0795c02a17a47d2d09af215d4392a50e921a033aa81227c130fd51c"
+      }
+    },
+    "skills/service-call-error-handling": {
+      "version": "2.0.1",
+      "ref": "skills/service-call-error-handling@2.0.1",
+      "dest": ".claude/skills/service-call-error-handling",
+      "files": {
+        "SKILL.md": "0fc05ae74e2e5f63851ff8130bf921be5e0c0ce241f1e25a67c4a940fe7b0e1f"
+      }
+    },
+    "skills/javascript-static-analysis-setup": {
+      "version": "2.0.1",
+      "ref": "skills/javascript-static-analysis-setup@2.0.1",
+      "dest": ".claude/skills/javascript-static-analysis-setup",
+      "files": {
+        "SKILL.md": "d66e10daec1eeb9765ac67a9f8485d09d68f66706ff5c6a59c7fabdd2f8e63d3",
+        "references/baseline.md": "7e844e5956af0f21c6e3f038b0289b9dea9e0298a1946c516dcb38bbd3578c11",
+        "references/check-async-hazards.mjs": "0251613943e06b02a70b40014d3a8783f5f59c856d7251c4f2176870c559587d",
+        "references/semgrep-rules.yaml": "9758d74896283e4fc7c408fccf867e0de5645734deef526c5addfe3545b5a1d8"
+      }
+    },
+    "skills/ux-writing": {
+      "version": "1.2.1",
+      "ref": "skills/ux-writing@1.2.1",
+      "dest": ".claude/skills/ux-writing",
+      "files": {
+        "SKILL.md": "f927f26e1194b220b681d2da98ca35f633b7ace6e1d2ac32bd56cb2dbad2913b"
+      }
+    },
+    "skills/ui-animation-motion": {
+      "version": "1.2.1",
+      "ref": "skills/ui-animation-motion@1.2.1",
+      "dest": ".claude/skills/ui-animation-motion",
+      "files": {
+        "SKILL.md": "c6b1a978a1aff44e9a7d76d2a0377262f04524b628b305793f5583238a23c005"
+      }
+    },
+    "skills/responsive-layout-development": {
+      "version": "1.2.2",
+      "ref": "skills/responsive-layout-development@1.2.2",
+      "dest": ".claude/skills/responsive-layout-development",
+      "files": {
+        "SKILL.md": "49965703067af480cea516d59f13bf497249e3302da6d6e7239c0c3cc21d62a9"
+      }
+    },
+    "skills/web-accessibility-testing": {
+      "version": "1.0.1",
+      "ref": "skills/web-accessibility-testing@1.0.1",
+      "dest": ".claude/skills/web-accessibility-testing",
+      "files": {
+        "SKILL.md": "6d132949103ff07a5c57fdf741b5b25cc04d3ed56ed17b79d0b52b2d837bfe56",
+        "references/criteria-by-check.md": "d2b9968ded1891988f142c3bdba115239f366a89421aa24f668150de3dd27462"
+      }
+    },
+    "rules/guidance-files": {
+      "version": "4.0.0",
+      "ref": "rules/guidance-files@4.0.0",
+      "dest": ".claude/rules",
+      "files": {
+        "guidance-files.md": "9ebc2a38594faffa8f84a7761ff4504d361878ebb5b01cc22b23be66f64705b1"
+      }
+    },
+    "skills/claude-skill-writing": {
+      "version": "4.0.1",
+      "ref": "skills/claude-skill-writing@4.0.1",
+      "dest": ".claude/skills/claude-skill-writing",
+      "files": {
+        "SKILL.md": "5157aa4efb392dadcf63cd6dc11b90a4e48cf510e16186c1670b46722b0d4cd6"
+      }
+    },
+    "skills/claude-rule-writing": {
+      "version": "5.0.1",
+      "ref": "skills/claude-rule-writing@5.0.1",
+      "dest": ".claude/skills/claude-rule-writing",
+      "files": {
+        "SKILL.md": "d0901619beef721dd175a1c303e450c5dac3f49908041092c1f89bb48155f3d7"
+      }
+    },
+    "rules/lint-rule-files": {
+      "version": "3.0.0",
+      "ref": "rules/lint-rule-files@3.0.0",
+      "dest": ".claude/rules",
+      "files": {
+        "lint-rule-files.md": "11faf452fe809e5861909428c9c5450b0d1412abafdf7b26f8847baff3665075"
+      }
+    },
+    "skills/cookie-debugging": {
+      "version": "2.1.1",
+      "ref": "skills/cookie-debugging@2.1.1",
+      "dest": ".claude/skills/cookie-debugging",
+      "files": {
+        "SKILL.md": "b594fb8eecfde3edac1f815a11500bbd108a20bd4c6c05443b07cc37d47cab6e"
+      }
+    },
+    "skills/web-accessibility-debugging": {
+      "version": "3.1.0",
+      "ref": "skills/web-accessibility-debugging@3.1.0",
+      "dest": ".claude/skills/web-accessibility-debugging",
+      "files": {
+        "SKILL.md": "2207514d2364e66e65b4736da25e2611e3a1f0d537f24d9c15bfe2c27f795682",
+        "references/a11y-snippets.md": "c9c5970d811ae64f79f65924e9955b29e768a7c65cf0a7eaf5856317fe37ab58"
+      }
+    },
+    "skills/chrome-devtools-web-page-debugging": {
+      "version": "3.0.2",
+      "ref": "skills/chrome-devtools-web-page-debugging@3.0.2",
+      "dest": ".claude/skills/chrome-devtools-web-page-debugging",
+      "files": {
+        "SKILL.md": "ebf2950fae508c7860007703770696e0708f863c35be3ab6c8b2474f467a35c1"
+      }
+    },
+    "skills/chrome-devtools-cli-scripting": {
+      "version": "3.0.1",
+      "ref": "skills/chrome-devtools-cli-scripting@3.0.1",
+      "dest": ".claude/skills/chrome-devtools-cli-scripting",
+      "files": {
+        "SKILL.md": "96aa53f2a6f9147ec1189070faef665361ced8130399f8084f9aeec94a982f35",
+        "references/commands.md": "76f7530f7fa2c049ea8e87c912240088751710ec5e013f8c5d065d199eaee567",
+        "references/installation.md": "e1517c49bfd8f22117fcd2cfb2193e082d0e8d0f96d0675619c346f48a1b6e32"
+      }
+    },
+    "skills/chrome-devtools-connection-debugging": {
+      "version": "2.1.1",
+      "ref": "skills/chrome-devtools-connection-debugging@2.1.1",
+      "dest": ".claude/skills/chrome-devtools-connection-debugging",
+      "files": {
+        "SKILL.md": "225f92d592c7c1ee8291a7698b614a8db7846350252361590f9ad0597f01a515"
+      }
+    },
+    "skills/largest-contentful-paint-optimization": {
+      "version": "3.0.1",
+      "ref": "skills/largest-contentful-paint-optimization@3.0.1",
+      "dest": ".claude/skills/largest-contentful-paint-optimization",
+      "files": {
+        "SKILL.md": "5ceceb9f84eb99f308caa1bd50cccc0b194b628befc49bed1c2b4c847f584438",
+        "references/elements-and-size.md": "a99e9e5f93ad2e5b5b65e84abd2bb220e0560be66cc87059361f1d5f7ef2aed7",
+        "references/lcp-breakdown.md": "2d6f4d85f7842a3bd0aee0a69c935e325fedcf98c34aa8d11fc3078a619fadb2",
+        "references/lcp-snippets.md": "340700baa8c5bc24f92876bd0ea868bdff6355e4371a89c5eb18deb9167fa5e9",
+        "references/optimization-strategies.md": "786691daf6216f1aacb0e2bafdc08ef8450067a392ab26814337ac9837c048c1"
+      }
+    },
+    "skills/javascript-memory-leak-debugging": {
+      "version": "3.0.1",
+      "ref": "skills/javascript-memory-leak-debugging@3.0.1",
+      "dest": ".claude/skills/javascript-memory-leak-debugging",
+      "files": {
+        "SKILL.md": "d933ef3d97dd28050a1d9d66890e3943746532d85787859edc568fd07206e015",
+        "references/common-leaks.md": "9770c1fa9f74c9bee3f9608ddc347594c685023ee9bc01c23ac323b19bfe7a49"
+      }
     }
   },
   "source": "github:RootCovenant/ai-core"

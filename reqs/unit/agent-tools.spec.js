@@ -10,7 +10,7 @@ import {
   installChromeMock,
   uninstallChromeMock,
 } from '../support/chrome-api.mock.js';
-import { AGENT_TOOLS } from '../../chrome-extension/shared/agent-tools.js';
+import { AGENT_TOOLS } from '../../chrome-extension/shared/agent/agent-tools.js';
 
 describe('AgentTools: Given several tabs in the window', () => {
   let executeScript;
@@ -85,8 +85,14 @@ describe('AgentTools: Given a page fetched where there is no DOMParser', () => {
     );
   };
 
+  beforeEach(() => {
+    installChromeMock();
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    uninstallChromeMock();
   });
 
   describe('AgentTools: When its HTML is turned into text', () => {
@@ -110,6 +116,95 @@ describe('AgentTools: Given a page fetched where there is no DOMParser', () => {
       await fetchPage('<script'.repeat(20000) + '<'.repeat(20000));
 
       expect(performance.now() - started).toBeLessThan(500);
+    });
+  });
+});
+
+describe('AgentTools: Given a page fetched over the network', () => {
+  const fetchMock = (response) => {
+    const mock = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal('fetch', mock);
+    return mock;
+  };
+  const fetchUrl = (url) =>
+    AGENT_TOOLS.fetch_url.run(
+      { url },
+      { fetchScope: { allows: () => true, show() {} } }
+    );
+
+  beforeEach(() => {
+    installChromeMock();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    uninstallChromeMock();
+  });
+
+  describe('AgentTools: When the address redirects', () => {
+    it('AgentTools: Then the redirect is not followed and the model is told so', async () => {
+      const mock = fetchMock({ type: 'opaqueredirect', ok: false, status: 0 });
+
+      await expect(fetchUrl('https://example.com/moved')).rejects.toThrow(
+        'redirects are not followed'
+      );
+      expect(mock.mock.calls[0][1].redirect).toBe('manual');
+    });
+  });
+
+  describe('AgentTools: When the address is plain http', () => {
+    it('AgentTools: Then it is fetched over https', async () => {
+      const mock = fetchMock({
+        type: 'basic',
+        ok: true,
+        headers: { get: () => 'text/plain' },
+        text: async () => 'hi',
+      });
+
+      await fetchUrl('http://example.com/page');
+
+      expect(mock.mock.calls[0][0]).toBe('https://example.com/page');
+    });
+  });
+});
+
+describe('AgentTools: Given websites the user has not allowed', () => {
+  let fetchMock;
+
+  beforeEach(() => {
+    installChromeMock();
+    vi.spyOn(chromeMock.permissions, 'contains').mockResolvedValue(false);
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    uninstallChromeMock();
+  });
+
+  describe('AgentTools: When a page is fetched without access', () => {
+    it('AgentTools: Then nothing is requested and the model is told how to allow it', async () => {
+      await expect(
+        AGENT_TOOLS.fetch_url.run(
+          { url: 'https://example.com/' },
+          { fetchScope: { allows: () => true, show() {} } }
+        )
+      ).rejects.toThrow('choose Allow when Chrome asks');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('AgentTools: When the current page is read without access', () => {
+    it('AgentTools: Then no script is run in it', async () => {
+      const executeScript = vi.spyOn(chromeMock.scripting, 'executeScript');
+
+      await expect(
+        AGENT_TOOLS.read_page.run({}, { fetchScope: { pageRead() {} } })
+      ).rejects.toThrow('not allowed to open websites');
+      expect(executeScript).not.toHaveBeenCalled();
     });
   });
 });

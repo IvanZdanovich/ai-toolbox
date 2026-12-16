@@ -1,4 +1,4 @@
-import { AI_PROVIDERS, PROVIDERS, PROVIDER_IDS } from './providers.js';
+import { AI_PROVIDERS, PROVIDERS, PROVIDER_IDS } from './ai/providers.js';
 import {
   MAX_TEMPLATES,
   MAX_TEMPLATE_NAME_LENGTH,

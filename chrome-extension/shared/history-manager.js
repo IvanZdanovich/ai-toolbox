@@ -1,10 +1,10 @@
-import storage from './storage.js';
+import storage from './storage/storage.js';
 import { EventEmitter } from './event-emitter.js';
 import { generateId } from './helpers.js';
 import { EVENTS, HISTORY_STATUS } from './constants.js';
 
 // The said part of a chat, as text: tool calls and their results are left out.
-export function chatTranscript(messages) {
+function chatTranscript(messages) {
   return messages
     .filter(
       ({ role, content }) =>

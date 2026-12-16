@@ -4,27 +4,40 @@ paths:
   - 'reqs/unit-examples/*.examples.js'
 ---
 
-# Unit specs
+# Intent
+
+Produce unit specs that run one source item with every collaborator doubled, so a failure points at one module.
+When entries conflict, choose the reading that keeps the spec faster and narrower.
 
 # Reasoning Principles
 
-UNIT_SUBJECT: exercises exactly one source item — one module, class or function — with every collaborator replaced by a double from `reqs/support/` or a local stub, and sends a case needing two real modules to agree to `reqs/integration/` — otherwise the two levels converge, the unit suite slows to integration speed, and a failure stops narrowing to one module.
-UNIT_PRIVATE_THROUGH_PUBLIC: reaches a private helper through the public entry point that uses it over importing the internal file, unless the helper is itself the item the spec is named after — otherwise the suite pins an internal shape and every refactor breaks specs no consumer would have noticed.
-UNIT_COVERS_BRANCHES: covers every conditional, guard, default and throw of its item here over leaving them to a higher level — otherwise they go unreached, because no higher level gets to them all without setup that multiplies.
-UNIT_INJECTS_THE_WORLD: takes clock, randomness, network and filesystem from what the spec passes in, and sends a case needing the real ones to integration or e2e — otherwise the suite flakes and its failures stop being about the module.
-UNIT_DOUBLE_FROM_SUPPORT: moves a collaborator's double to `reqs/support/` once a second spec needs it and leaves a single-consumer stub inline — otherwise shared doubles pile up for consumers that never arrive.
+DOUBLE_EVERY_COLLABORATOR — Double every collaborator of the source item, and send a case that needs two real modules to `reqs/integration/`.
+The unit level stays fast, and its failures name one module. If you let a second real module in, the two levels converge, the suite slows to integration speed, and a failure stops pointing anywhere. The cost is a double for each collaborator.
 
-# Output Shape
+REACH_PRIVATE_THROUGH_PUBLIC — Reach a private helper through the public entry that uses it, not by importing the helper's file.
+Consumers see only the public entry. If you import an internal file, the suite pins an internal shape, and every refactor breaks specs that no consumer would notice. The cost is setting up the public call. A helper that is itself the spec's named subject is imported directly.
 
-UNIT_IS_FLAT: puts every spec directly under `reqs/unit/`, named for the source item and nothing else — `chrome-extension/shared/storage.js` → `reqs/unit/storage.spec.js`, `content/content.js` → `reqs/unit/content.spec.js`, a directory module taking its directory's name over `index.spec.js` (`shared/components/editor-tab/index.js` → `reqs/unit/editor-tab.spec.js`) — over a sub-tree mirroring `chrome-extension/`, so `ls reqs/unit` is the list of what is covered and moving a module between directories leaves its spec where it was — otherwise the tree is maintained twice and a source move shows up as a spec move that says nothing.
-UNIT_NAME_IS_THE_MODULE: takes the source file's base name as the whole file name, and when two sources would collide qualifies with the parent directory — `shared/components/toast.js` and a later `content/toast.js` become `toast.spec.js` and `content-toast.spec.js` — over reintroducing a directory for the one pair that clashes; the title's subject follows the same name — otherwise a flat directory silently loses one of the two specs.
-UNIT_EXAMPLE_SCOPE: describes one source item's inputs and expected shapes per `<subject>.examples.js`, filing an instance built from two modules' shapes under `reqs/integration-examples/` — otherwise the example tree turns into a shared fixture pile.
-UNIT_EXAMPLE_SPLIT_PENDING: gives a new subject its own `<subject>.examples.js` with named exports over a fifth key in `reqs/unit-examples/test-data.examples.js`, which already serves four (templates, history, settings, AI responses) behind one `fixtures` namespace and is the single standing exception to `EXAMPLE_IS_A_NAMED_VARIABLE`, blocked on the call sites already reaching through that namespace — otherwise the file it is already too late to split cheaply grows further.
+COVER_BRANCHES_HERE — Cover every conditional, guard, default, and throw of the item at the unit level.
+Only the unit level reaches every branch cheaply. If you leave a branch to integration or e2e, it goes untested, because reaching it there needs setup that multiplies. The cost is more cases in the unit file.
+
+PASS_CLOCK_AND_NETWORK_IN — Pass the clock, randomness, network, and file system in from the spec, through doubles or `vi.useFakeTimers()`.
+A real clock or network makes the case depend on the machine. If you use the real ones, the suite flakes, and its failures stop being about the module. The cost is a fake for each one. A case that needs the real ones belongs at integration or e2e.
+
+NAME_DIRECTORY_MODULE_BY_FOLDER — Name the spec for a directory module after its folder, not `index`.
+`shared/components/editor-tab/index.js` is covered by `reqs/unit/editor-tab.spec.js`. If you name it `index.spec.js`, a second directory module cannot get a spec of its own. Following this costs nothing.
+
+QUALIFY_CLASHING_NAMES — Qualify a spec's name with its parent folder when two source files share a base name.
+`shared/components/toast.js` and a later `content/toast.js` become `toast.spec.js` and `content-toast.spec.js`. If you reuse the name, the flat folder holds only one of the two specs. The cost is a longer name for the second file. The title's subject follows the file name.
+
+PUT_SHARED_DOUBLE_IN_SUPPORT — Put a collaborator's double in `reqs/support/` when a second spec needs it, and keep a single-use stub inline.
+The support rule owns where a shared double lives and how it is named. If you copy a double into a second spec, the two copies drift. Following this costs nothing until the second consumer arrives.
+
+SPLIT_TEST_DATA_BY_SUBJECT — Split test data by subject, giving a new subject its own `<subject>.examples.js` with named exports, rather than a new key in `test-data.examples.js`.
+`test-data.examples.js` already serves four subjects behind one `fixtures` object, the one exception to named examples. If you add a fifth key, a file that is already too costly to split grows further. The cost is a new file per subject.
 
 # Validation
 
-UNIT_FLAT_CHECK: every spec sits directly under `reqs/unit/`, with no sub-directory, and its name is its source item's base name plus `.spec.js` — never `.integration.spec.js`, `.e2e.spec.js` or `.cross.spec.js`.
-UNIT_NAME_COLLISION_CHECK: no two source items covered here share a spec file name; a pair that would is qualified by its parent directory.
-UNIT_ISOLATION_CHECK: the only real app import is the item the spec is named after; every other app module it reaches is doubled.
-UNIT_BRANCH_CHECK: the suite reaches every conditional branch of its item, not only the happy path.
-UNIT_EXAMPLE_FLAT_CHECK: each `reqs/unit-examples` entry sits directly under that directory, is named `<subject>.examples.js` for the spec consuming it, and holds data only.
+DOUBLE_EVERY_COLLABORATOR_CHECK — Confirm the only real app import is the item the spec is named after.
+COVER_BRANCHES_HERE_CHECK — Run `npx vitest run --coverage <spec>` and confirm the item's branch coverage reaches every conditional.
+QUALIFY_CLASHING_NAMES_CHECK — Confirm no two source items covered here would share a spec file name.
+SPLIT_TEST_DATA_BY_SUBJECT_CHECK — Confirm no new top-level key was added to `fixtures` in `test-data.examples.js`.

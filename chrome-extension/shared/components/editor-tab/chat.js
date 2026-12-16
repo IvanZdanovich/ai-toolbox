@@ -1,10 +1,10 @@
-import templateManager from '../../template-manager.js';
+import templateManager from '../../library/template-manager.js';
 import historyManager from '../../history-manager.js';
-import { replyUsingTemplates } from '../../chat-templates.js';
+import { replyUsingTemplates } from '../../agent/chat-templates.js';
 import { generateId, sanitizeText, truncateText } from '../../helpers.js';
 import Toast from '../toast.js';
 import { markdownHTML } from '../markdown.js';
-import { signalBusy } from '../assistant-signals.js';
+import { signalBusy } from '../assistant/assistant-signals.js';
 import IconHelper from '../../icon-helper.js';
 
 // The tallest the message box grows while typing, in pixels.

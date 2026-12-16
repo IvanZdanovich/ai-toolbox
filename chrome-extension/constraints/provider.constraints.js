@@ -17,3 +17,11 @@ export const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 // Requests to paid providers: at most this many per window, then they queue.
 export const MAX_REQUESTS_PER_WINDOW = 20;
 export const REQUEST_WINDOW_MS = 60 * 1000;
+
+// A provider that answers "busy" (429, 503, 529) is asked again, at most this
+// many times in all, after a wait that doubles from the base with random
+// jitter. A wait it asks for that is longer than the cap is not sat out: the
+// error is shown instead, for the user to decide.
+export const RETRY_ATTEMPTS = 3;
+export const RETRY_BASE_DELAY_MS = 1000;
+export const RETRY_MAX_DELAY_MS = 20 * 1000;

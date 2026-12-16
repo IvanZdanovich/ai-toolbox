@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { Scenes } from '../../chrome-extension/shared/components/assistant-scenes.js';
+import { Scenes } from '../../chrome-extension/shared/components/assistant/assistant-scenes.js';
 
 // A doubled figure: its states, and the one-off moves it was asked for.
 function doubledFigure() {

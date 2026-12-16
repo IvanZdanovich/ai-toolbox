@@ -13,11 +13,12 @@ import {
   Toast,
   createSearchBox,
   enableTextEditing,
+  rehomeAssistant,
   startAssistant,
 } from '../shared/components/index.js';
 import { offerBrowserAi } from './browser-ai-hint.js';
 import { EditorTabs } from './editor-tabs.js';
-import { panelHints } from './assistant-hints.js';
+import { panelHints, panelHome, panelSeat } from './assistant-hints.js';
 import { clearHistory, copyResult, deleteEntry } from './entry-actions.js';
 import { ListView } from './list-view.js';
 import { LISTS } from './lists.js';
@@ -58,11 +59,9 @@ class SidePanelApp {
     try {
       // First, so that Settings can be opened even if nothing else loads.
       this.setupEventListeners();
-      const bar = () => document.querySelector('.sidepanel-footer');
       void startAssistant({
-        // It stands above the bottom bar, clear of its buttons; it sits on it.
-        home: () => ({ right: 12, bottom: bar().offsetHeight + 8 }),
-        seat: () => bar().offsetHeight - 16,
+        home: panelHome,
+        seat: panelSeat,
         onActivate: () => this.editorTabs.add('chat', null),
         label: 'Toolbox assistant: open a chat',
         hints: () =>
@@ -89,7 +88,10 @@ class SidePanelApp {
       void offerBrowserAi();
     } catch (error) {
       console.error('Failed to initialize SidePanelApp:', error);
-      Toast.show('Failed to initialize application', 'error');
+      Toast.show(
+        'AI Toolbox could not load your data. Close the panel and open it again.',
+        'error'
+      );
     }
   }
 
@@ -269,6 +271,7 @@ class SidePanelApp {
     document.querySelectorAll('.section').forEach((sec) => {
       sec.classList.toggle('active', sec.id === section);
     });
+    void rehomeAssistant();
 
     if (Object.hasOwn(LISTS, section)) {
       this.lastList = section;

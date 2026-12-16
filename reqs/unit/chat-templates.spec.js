@@ -6,12 +6,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 // Loaded with the module, and touching chrome.storage when it is; filling in
 // a template uses none of it.
-vi.mock('../../chrome-extension/shared/storage.js', () => ({
+vi.mock('../../chrome-extension/shared/storage/storage.js', () => ({
   default: { onChanged: vi.fn() },
 }));
 
 const { fillTemplate } =
-  await import('../../chrome-extension/shared/chat-templates.js');
+  await import('../../chrome-extension/shared/agent/chat-templates.js');
 
 const template = {
   name: 'Reply',

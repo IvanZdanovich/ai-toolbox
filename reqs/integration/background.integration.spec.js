@@ -2,7 +2,7 @@
  * Background service worker — integration.
  *
  * Primary module: chrome-extension/background/background.js, whose contract is
- * with the Chrome extension APIs and with shared/storage.js — both kept real
+ * with the Chrome extension APIs and with shared/storage/storage.js — both kept real
  * except for the platform edge, which the chrome mock supplies. The module
  * constructs itself on import, so each case re-imports it against a fresh mock
  * and then drives it through the listeners it actually registered.

@@ -3,14 +3,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  browserIs,
-  installChromeModel,
-} from '../support/chrome-model.double.js';
+import { browserIs, installChromeModel } from '../support/chrome-model.mock.js';
 
 // Whether to use the model is kept in chrome.storage; it is doubled here.
 const browserAi = { useFirst: true, hintHidden: false };
-vi.mock('../../chrome-extension/shared/storage.js', () => ({
+vi.mock('../../chrome-extension/shared/storage/storage.js', () => ({
   default: { getBrowserAi: async () => browserAi },
 }));
 
@@ -20,7 +17,7 @@ const {
   chromeModelStatus,
   downloadChromeModel,
   promptChromeModel,
-} = await import('../../chrome-extension/shared/chrome-ai.js');
+} = await import('../../chrome-extension/shared/ai/chrome-ai.js');
 
 const ask = (messages, options = {}) =>
   promptChromeModel({ messages, ...options });

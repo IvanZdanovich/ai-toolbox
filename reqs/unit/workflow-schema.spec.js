@@ -11,7 +11,7 @@ import {
   extractWorkflowVariables,
   normalizeStep,
   validateWorkflow,
-} from '../../chrome-extension/shared/workflow-schema.js';
+} from '../../chrome-extension/shared/library/workflow-schema.js';
 
 describe('WorkflowSchema: Given a workflow about to be run', () => {
   describe('WorkflowSchema: When its prompts refer to inputs', () => {
