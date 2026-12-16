@@ -25,10 +25,7 @@
     "chrome-devtools-cli-scripting": "^3.0.1",
     "chrome-devtools-connection-debugging": "^2.1.1"
   },
-  "rules": {
-    "guidance-files": "^4.0.0",
-    "lint-rule-files": "^3.0.0"
-  },
+  "rules": {},
   "agents": {},
   "hooks": {},
   "templates": {}

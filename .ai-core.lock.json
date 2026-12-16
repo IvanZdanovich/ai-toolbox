@@ -127,14 +127,6 @@
         "SKILL.md": "49965703067af480cea516d59f13bf497249e3302da6d6e7239c0c3cc21d62a9"
       }
     },
-    "rules/guidance-files": {
-      "version": "4.0.0",
-      "ref": "rules/guidance-files@4.0.0",
-      "dest": ".claude/rules",
-      "files": {
-        "guidance-files.md": "9ebc2a38594faffa8f84a7761ff4504d361878ebb5b01cc22b23be66f64705b1"
-      }
-    },
     "skills/claude-skill-writing": {
       "version": "4.0.1",
       "ref": "skills/claude-skill-writing@4.0.1",
@@ -149,14 +141,6 @@
       "dest": ".claude/skills/claude-rule-writing",
       "files": {
         "SKILL.md": "d0901619beef721dd175a1c303e450c5dac3f49908041092c1f89bb48155f3d7"
-      }
-    },
-    "rules/lint-rule-files": {
-      "version": "3.0.0",
-      "ref": "rules/lint-rule-files@3.0.0",
-      "dest": ".claude/rules",
-      "files": {
-        "lint-rule-files.md": "11faf452fe809e5861909428c9c5450b0d1412abafdf7b26f8847baff3665075"
       }
     },
     "skills/web-accessibility-debugging": {

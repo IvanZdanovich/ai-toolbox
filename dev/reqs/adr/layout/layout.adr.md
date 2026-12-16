@@ -24,7 +24,7 @@
   approach through `dev/reqs/support/playwright.driver.js`. Rejected: putting the cases in a folder Vitest collects, where they cannot run; relying on loading the extension by hand.
 - **consequences:** install failures that jsdom cannot see now fail a check. The smoke run needs a local Chrome and the `chrome-devtools` CLI, so it is not in CI; the e2e suite is. The level is kept to a few load-bearing flows so it stays fast.
 - **constraints:** none
-- **rules:** `.claude/rules/browser-specs.md`
+- **rules:** none
 - **spec_changes:** architecture
 - **specs_affected:** browser · e2e
 - **links:** none
@@ -51,8 +51,7 @@
 - **decision:** `chrome-extension/` holds only what Chrome loads. `dev/` holds `reqs/` (specs, support, lint rules, decisions), `tools/`, `constraints/` for lint-only boundaries, `sonar/`, and the Vitest and Playwright configs, run through
   `--config`. Files that tools or the editor find only at the root stay there: `package.json`, `eslint.config.js`, and the Prettier, Stylelint, HTMLHint and editor settings. `npm run package` zips `chrome-extension/` into `dist/` for the store.
   Rejected: moving the extension to `src/`, which renames every path for no gain; moving every config into `dev/`, which stops the editor finding them.
-- **consequences:** what ships and what does not is one folder apart, and the package holds only shipped files. The ai-core rule `lint-rule-files.md` is edited here to point at `dev/reqs/rules/`, so it differs from ai-core's copy and must be fixed
-  again after an ai-core update.
+- **consequences:** what ships and what does not is one folder apart, and the package holds only shipped files.
 - **constraints:** `MAX_FILE_LINES`, `MAX_FILE_LINES_SCOPE`, `SHARED_PUBLIC_ENTRIES`, `SHARED_CONSUMERS` (now in `dev/constraints/`)
 - **rules:** `dev/reqs/rules/complexity.rules.js`, `dev/reqs/rules/shared.boundary.js` (import path only)
 - **spec_changes:** architecture

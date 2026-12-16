@@ -135,7 +135,7 @@
 - **decision:** group the files into `storage/`, `ai/`, `library/` and `agent/`, and the assistant into `components/assistant/`, keeping `shared/index.js` and `shared/components/index.js` the only entries from outside, as `SHARED_PUBLIC_ENTRIES`
   already enforces. The folders get no `index.js` of their own and files import each other directly. Rejected: an entry per folder, because `library/workflow-schema.js` uses `agent/agent-tools.js` and `agent/agent-runtime.js` uses
   `library/template-manager.js`, so imports through folder entries would be a cycle; and a flat `shared/`, which no longer fits on one screen.
-- **consequences:** every path into `shared/` moved once; specs keep their flat names, as `KEEP_LEVELS_FLAT` asks. A folder boundary is a convention, not a lint rule, until the library and the agent stop depending on each other.
+- **consequences:** every path into `shared/` moved once; specs keep their flat names. A folder boundary is a convention, not a lint rule, until the library and the agent stop depending on each other.
 - **constraints:** `SHARED_PUBLIC_ENTRIES`, `SHARED_CONSUMERS` (`chrome-extension/constraints/shared.constraints.js`), unchanged
 - **rules:** none
 - **spec_changes:** architecture

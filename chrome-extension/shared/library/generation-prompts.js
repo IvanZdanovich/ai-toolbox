@@ -7,13 +7,13 @@ import { extractVariables } from '../helpers.js';
  * Whatever the user has typed is a draft: the model first settles the intent
  * behind the template, then keeps the draft's meaning and variables, and
  * completes and develops what is vague or missing. The requests are written
- * the way this repo's guidance is (.claude/rules/guidance-files.md): ordered
- * steps that each say when they are done, principles that carry their reason
- * and the failure they prevent ("If you…"), and checks. A generated prompt
- * carries its own rules the same way, and keeps the shape every starter
- * template has (default-templates.js). The description is what the chat
- * picks a template by (agent/chat-templates.js), so it is asked for as
- * "Use when…", naming a neighbour where one of the user's templates is close.
+ * as guidance files are: ordered steps that each say when they are done,
+ * principles that carry their reason and the failure they prevent ("If you…"),
+ * and checks. A generated prompt carries its own rules the same way, and keeps
+ * the shape every starter template has (default-templates.js). The description
+ * is what the chat picks a template by (agent/chat-templates.js), so it is
+ * asked for as "Use when…", naming a neighbour where one of the user's
+ * templates is close.
  */
 
 // How many of the user's other templates are listed as possible neighbours.

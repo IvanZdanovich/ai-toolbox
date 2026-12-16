@@ -25,8 +25,8 @@
     "package": "node dev/tools/package.js",
     "sonar:stop": "docker compose -f dev/sonar/compose.sonar.yaml stop",
     "sonar:reset": "docker compose -f dev/sonar/compose.sonar.yaml down --volumes && rm -rf .sonar .scannerwork",
-    "format:md": "uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.1.2 --with markdown-it-py==4.2.0 --with mdit-py-plugins==0.6.1 mdformat README.md dev .claude",
-    "format:md:check": "uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.1.2 --with markdown-it-py==4.2.0 --with mdit-py-plugins==0.6.1 mdformat --check README.md dev .claude"
+    "format:md": "uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.1.2 --with markdown-it-py==4.2.0 --with mdit-py-plugins==0.6.1 mdformat README.md dev .claude/skills",
+    "format:md:check": "uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.1.2 --with markdown-it-py==4.2.0 --with mdit-py-plugins==0.6.1 mdformat --check README.md dev .claude/skills"
   },
   "private": true,
   "repository": {

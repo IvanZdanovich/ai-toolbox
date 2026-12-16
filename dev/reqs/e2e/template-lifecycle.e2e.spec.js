@@ -6,7 +6,7 @@
  * their history after reopening the panel. It is driven entirely through the
  * shipped UI in a real Chrome — no module is imported, no storage is written
  * directly — so what it proves is that the assembled extension does what it
- * claims (DRIVE_ONLY_USER_SURFACES).
+ * claims.
  *
  * The steps run in order against one open panel, the way a person works: each
  * `When` acts in its `beforeAll` and each `Then` only asserts on what the

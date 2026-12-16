@@ -3,7 +3,7 @@
 // The manifest cannot import providers.js, so it carries a copy of each
 // address; this check is what keeps the copy whole when a provider is added.
 //
-// Origin: extension.adr-9 (TRACE_ORIGIN_IN_HEADER).
+// Origin: extension.adr-9.
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';

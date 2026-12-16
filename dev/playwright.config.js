@@ -1,7 +1,7 @@
 // Playwright owns `dev/reqs/e2e/` only. Every other level runs under Vitest in
 // jsdom (see dev/vitest.config.js); this is the level that needs a real Chrome
 // with the unpacked extension installed, because that is the only place the
-// shipped UI exists (DRIVE_ONLY_USER_SURFACES).
+// shipped UI exists.
 
 import { defineConfig } from '@playwright/test';
 

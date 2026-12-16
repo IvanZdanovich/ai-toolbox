@@ -4,7 +4,7 @@
  * Anything that exists because of a boundary is composed from
  * `chrome-extension/constraints/` rather than written out, so a changed cap
  * moves the example with it and the case keeps asserting the rule it was
- * written for (KEEP_EXAMPLES_TO_DATA). Descriptive copy — a template's name,
+ * written for. Descriptive copy — a template's name,
  * the sentence a user types into it — stays a literal.
  */
 
