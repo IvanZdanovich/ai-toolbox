@@ -5,9 +5,9 @@
  *
  * A case calls these and asserts on what the user then sees, so the sequence
  * of clicks lives in one place and a case stays a statement about the flow
- * (E2E_SEEDS_THROUGH_SUPPORT). Nothing here asserts a requirement; a command
+ * (GO_THROUGH_SUPPORT_LAYERS). Nothing here asserts a requirement; a command
  * waits for the UI to settle and returns what the case needs to assert on
- * (SUPPORT_NOT_SPEC).
+ * (KEEP_ASSERTIONS_OUT_OF_SUPPORT).
  */
 
 import { MOCK_FAILURE_RATE } from '../../chrome-extension/constraints/provider.constraints.js';

@@ -8,7 +8,7 @@
  * strings are not repeated at this level.
  *
  * It states no requirement: a selector is how the UI is addressed, not what it
- * must do (SUPPORT_NOT_SPEC).
+ * must do (KEEP_ASSERTIONS_OUT_OF_SUPPORT).
  */
 
 export const sidePanel = {

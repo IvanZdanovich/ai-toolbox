@@ -27,7 +27,7 @@ import {
   browserIs,
   installChromeModel,
   noChromeModel,
-} from '../support/chrome-model.double.js';
+} from '../support/chrome-model.mock.js';
 import { fixtures } from '../unit-examples/test-data.examples.js';
 import { STORAGE_KEYS } from '../../chrome-extension/constraints/storage.constraints.js';
 

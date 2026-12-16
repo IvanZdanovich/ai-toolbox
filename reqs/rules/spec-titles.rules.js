@@ -10,7 +10,7 @@
 // the vocabulary stays derivable from the tree rather than from a hand-kept
 // catalogue (SELF_DESCRIBING). The patterns live here rather than in
 // `chrome-extension/constraints/`: they govern `reqs/` only, and nothing the
-// extension ships has to agree with them (NOT_EVERY_LITERAL).
+// extension ships has to agree with them (PROMOTE_SHARED_VALUES_ONLY).
 //
 // Origin: layout.adr-7.
 

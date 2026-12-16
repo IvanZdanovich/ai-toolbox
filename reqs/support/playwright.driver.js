@@ -9,7 +9,7 @@
  * Each case file gets its own browser profile directory, so nothing a flow
  * stores leaks into the next file.
  *
- * It states no requirement of its own — the cases assert (DRIVER_STATES_NOTHING).
+ * It states no requirement of its own — the cases assert (KEEP_ASSERTIONS_OUT_OF_SUPPORT).
  *
  * Origin: layout.adr-5.
  */

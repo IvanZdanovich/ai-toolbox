@@ -3,14 +3,14 @@
  *
  * chrome-extension/content/content.js imports no other app module — it talks
  * only to the page it is injected into and to the background worker over
- * chrome.runtime — so by LEVEL_BY_WHAT_STAYS_REAL this is a unit spec even
+ * chrome.runtime — so by the PICK step in specs.md this is a unit spec even
  * though it drives a real DOM: exactly one real app module, with the platform
  * edge doubled from reqs/support/.
  *
  * The module constructs itself on import and exposes nothing, so every case
  * drives it the way the page does: DOM events, and messages from the worker.
  *
- * Origin: layout.adr-4 (COVERAGE_GAPS — content.js had no spec).
+ * Origin: layout.adr-4 (COVER, extension-source-files — content.js had no spec).
  */
 
 import {
