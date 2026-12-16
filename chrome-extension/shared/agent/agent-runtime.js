@@ -6,6 +6,7 @@ import { resolveTools } from './agent-tools.js';
 import { FetchScope } from './url-policy.js';
 import { BROWSER_TOOL } from './browser-tool.js';
 import { BrowserTab } from '../browser/browser-tab.js';
+import { ShowcasePath } from '../browser/showcase-path.js';
 
 /**
  * Executes workflows step by step against a shared context.
@@ -109,12 +110,15 @@ export class AgentRuntime {
       const stepStart = Date.now();
       onEvent({ type: 'step-start', step, status: RUN_STATUS.RUNNING });
 
+      // What a step leaves besides its output, such as its showcase.
+      const extras = {};
       try {
         const output = await this.runStep(step, context, {
           onEvent,
           confirm,
           signal,
           fetchScope,
+          extras,
         });
 
         previous = output;
@@ -129,6 +133,7 @@ export class AgentRuntime {
           status: RUN_STATUS.COMPLETED,
           output,
           duration: Date.now() - stepStart,
+          ...extras,
         };
         stepResults.push(record);
         onEvent({ type: 'step-complete', step, result: record });
@@ -207,20 +212,33 @@ export class AgentRuntime {
     return result.result;
   }
 
-  async runAgentStep(step, context, { onEvent, confirm, signal, fetchScope }) {
+  async runAgentStep(
+    step,
+    context,
+    { onEvent, confirm, signal, fetchScope, extras = {} }
+  ) {
     const tools = resolveTools(step.tools);
     // Its own tab for the step, detached when the step ends however it ends.
     const browser = tools.some(({ name }) => name === BROWSER_TOOL.name)
       ? new BrowserTab({ signedIn: step.browserSignedIn === true })
       : null;
+    // The showcase plays in a tab of the user's profile, so only a step
+    // that browsed there may make one: signed out, a page could have led
+    // the agent anywhere.
+    const showcase = browser?.signedIn ? new ShowcasePath() : null;
     try {
-      return await this.runAgentLoop(step, context, tools, {
+      const output = await this.runAgentLoop(step, context, tools, {
         onEvent,
         confirm,
         signal,
         fetchScope,
         browser,
+        showcase,
       });
+      if (showcase?.stops.length) {
+        extras.showcase = showcase.stops;
+      }
+      return output;
     } finally {
       await browser?.close();
     }
@@ -230,7 +248,7 @@ export class AgentRuntime {
     step,
     context,
     tools,
-    { onEvent, confirm, signal, fetchScope, browser }
+    { onEvent, confirm, signal, fetchScope, browser, showcase }
   ) {
     const request = {
       tools: tools.map(({ name, description, parameters }) => ({
@@ -279,6 +297,7 @@ export class AgentRuntime {
           signal,
           fetchScope,
           browser,
+          showcase,
         });
         messages.push({
           role: 'tool',
@@ -311,7 +330,7 @@ export class AgentRuntime {
   async invokeTool(
     call,
     tools,
-    { onEvent, confirm, step, signal, fetchScope, browser }
+    { onEvent, confirm, step, signal, fetchScope, browser, showcase }
   ) {
     const tool = tools.find((candidate) => candidate.name === call.name);
     onEvent({ type: 'tool-call', step, tool: call.name, args: call.args });
@@ -326,6 +345,7 @@ export class AgentRuntime {
         templateManager: this.templateManager,
         fetchScope,
         browser,
+        showcase,
         signal,
         confirm: (question) => confirm({ step, question }),
       });

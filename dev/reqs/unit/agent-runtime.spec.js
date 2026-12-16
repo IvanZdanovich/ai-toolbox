@@ -357,6 +357,48 @@ describe('AgentRuntime: Given the agent runtime over a doubled AI service', () =
       expect(answers).toEqual([false]);
     });
 
+    it('AgentRuntime: Then the places a signed-in step shows are kept with its result', async () => {
+      vi.spyOn(AGENT_TOOLS.browser, 'run').mockImplementation(
+        async (args, context) => {
+          context.showcase.stops.push({ note: 'Open Settings.' });
+          return 'shown';
+        }
+      );
+      aiService.chat
+        .mockResolvedValueOnce(callBrowser)
+        .mockResolvedValueOnce({ content: 'done', toolCalls: [] });
+
+      const run = await runtime.runWorkflow(
+        workflow([{ ...browsingStep, browserSignedIn: true }])
+      );
+
+      expect(run.steps[0].showcase).toEqual([{ note: 'Open Settings.' }]);
+    });
+
+    it.each([
+      ['signed out, as a page may have led it anywhere', {}],
+      ['signed in but showing nothing', { browserSignedIn: true }],
+    ])(
+      'AgentRuntime: Then a step that browses %s keeps no showcase',
+      async (_, fields) => {
+        const run = vi
+          .spyOn(AGENT_TOOLS.browser, 'run')
+          .mockResolvedValue('outline');
+        aiService.chat
+          .mockResolvedValueOnce(callBrowser)
+          .mockResolvedValueOnce({ content: 'done', toolCalls: [] });
+
+        const result = await runtime.runWorkflow(
+          workflow([{ ...browsingStep, ...fields }])
+        );
+
+        expect(Boolean(run.mock.calls[0][1].showcase)).toBe(
+          fields.browserSignedIn === true
+        );
+        expect(result.steps[0]).not.toHaveProperty('showcase');
+      }
+    );
+
     it('AgentRuntime: Then a step without the tool opens no tab', async () => {
       aiService.chat.mockResolvedValue({ content: 'done', toolCalls: [] });
 

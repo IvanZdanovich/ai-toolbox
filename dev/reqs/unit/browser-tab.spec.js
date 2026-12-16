@@ -100,6 +100,19 @@ describe('BrowserTab: Given a signed-in tab that loads pages', () => {
       expect(sent('Page.navigate')[0][2]).toEqual({ url: 'https://a.test/' });
     });
 
+    it('BrowserTab: Then a tab made for the showcase is brought to the front, signed in', async () => {
+      await tab.close();
+      tab = new BrowserTab({ visible: true });
+
+      await tab.open('https://a.test/');
+
+      expect(tab.signedIn).toBe(true);
+      expect(create).toHaveBeenCalledWith({
+        url: 'about:blank',
+        active: true,
+      });
+    });
+
     it('BrowserTab: Then every page load, in any frame, is paused before it is sent and when it is answered', async () => {
       await tab.open('https://a.test/');
 

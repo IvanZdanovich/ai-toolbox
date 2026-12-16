@@ -29,7 +29,8 @@ Data leaves only when you run something, and only to the place you chose:
   and the window is closed when the step ends. If you tick "Browse signed in" on a step, it uses a background tab of your browser profile instead, so a site you are signed in to sees you as signed in; for that reason it then goes only to sites whose
   addresses your workflow or its inputs give. Either way it types only on sites you named or the page you ran the workflow on, asks you before any click that may send a form, buy, delete or the like, never saves downloads, and cannot reach your local
   network. What it types comes from your workflow, its inputs and earlier steps, and goes to that site. The extension reads the page's outline and sends it to your AI provider, as above; it does not read your cookies or passwords, and does not type
-  into password fields.
+  into password fields. A step that browses signed in can also mark places on the site for a showcase: when you press "Show me", the extension opens those same pages in a new tab of your profile, outlines each place with Chrome's own highlight and
+  clicks through only the links and menus the agent used, never anything it would have asked you about. Nothing is sent to your AI provider while it plays.
 
 With no provider set up, a demo provider answers with placeholder text, and nothing leaves your device.
 

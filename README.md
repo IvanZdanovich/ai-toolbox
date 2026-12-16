@@ -41,7 +41,9 @@ Tools an agent step can be given:
 - **Use a browser tab** — opens public pages in a browser tab of its own, reads them as an outline of headings, text and numbered controls, and can click, type and choose options there to fill in forms. By default it browses signed out, in a
   minimised incognito window that closes when the step ends; this needs "Allow in Incognito" turned on for AI Toolbox at `chrome://extensions`. Tick **Browse signed in** on a step to reach pages behind your sign-in instead: it then uses a background
   tab of your profile and goes only to sites whose addresses the workflow or its inputs give. It types only on those sites, or the page you ran the workflow on, and before a click that may send a form, buy, delete or the like, the run asks you to
-  allow it, listing what was entered. Chrome asks once to let AI Toolbox control a tab, and shows a bar while a step does
+  allow it, listing what was entered. Chrome asks once to let AI Toolbox control a tab, and shows a bar while a step does. Browsing signed in, the agent can also **show** places on the site, each with a note, in the order you would use them: **Show
+  me** on the finished step then plays them in a tab in front of you, outlining each place and clicking through the links and menus the agent used, slowly enough to read, with Pause, Continue, Back, Next and Stop in the side panel. The **Show Me How
+  on This Site** starter finds something on the site you have open and shows you the way to it
 - **Run a saved template** — reuses one of your existing prompts
 
 Tools are opt-in per step, agent loops are bounded by a per-step number of rounds, and a run can be stopped mid-flight.

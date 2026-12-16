@@ -555,6 +555,152 @@ describe('EditorTab: Given the editor tab against the real managers behind it', 
       });
     });
 
+    describe('EditorTab: When a finished step marked places to show', () => {
+      const SHOWCASE = '../../../chrome-extension/shared/browser/showcase.js';
+      const stops = [
+        { url: 'https://a.test/', note: 'Open Settings.' },
+        { url: 'https://a.test/s', note: 'Privacy is here.' },
+      ];
+      let showcase;
+      let end;
+
+      async function shown() {
+        const { Showcase, SHOWCASE_STATE, SHOWCASE_PHASE } = await import(
+          SHOWCASE
+        );
+        vi.spyOn(Showcase.prototype, 'play').mockImplementation(function () {
+          showcase = this;
+          return new Promise((resolve) => {
+            end = resolve;
+          });
+        });
+        for (const action of ['pause', 'resume', 'next', 'back', 'stop']) {
+          vi.spyOn(Showcase.prototype, action).mockImplementation(() => {});
+        }
+        const { workflow, tab } = await openWorkflowRun([
+          promptStep({ name: 'Find it' }),
+          promptStep({ name: 'Sum up', outputKey: 'sum' }),
+        ]);
+        tab.resetRunUi(workflow);
+        tab.showStepDone({
+          stepId: workflow.steps[0].id,
+          output: 'The way',
+          duration: 1000,
+          showcase: stops,
+        });
+        const view = (fields) =>
+          showcase.onChange({
+            state: SHOWCASE_STATE.PLAYING,
+            phase: SHOWCASE_PHASE.SHOWING,
+            index: 0,
+            total: 2,
+            note: 'Open Settings.',
+            leftToUser: false,
+            error: null,
+            ...fields,
+          });
+        return { tab, view, SHOWCASE_STATE };
+      }
+      const control = (tab, name) => tab.q(`[data-showcase="${name}"]`);
+
+      beforeEach(() => {
+        showcase = null;
+        end = null;
+      });
+
+      afterEach(() => {
+        end?.();
+      });
+
+      it('EditorTab: Then its row offers “Show me” with how many places there are', async () => {
+        const { tab } = await shown();
+
+        expect(control(tab, 'start').textContent).toBe('Show me (2 places)');
+        expect(tab.q('.run-showcase-player').classList).toContain('hidden');
+      });
+
+      it('EditorTab: Then “Show me” plays them, showing the place, its note and Pause', async () => {
+        const { tab, view } = await shown();
+
+        control(tab, 'start').click();
+        await vi.waitFor(() => expect(showcase).toBeTruthy());
+        view();
+
+        expect(control(tab, 'start').classList).toContain('hidden');
+        expect(tab.q('.run-showcase-progress').textContent).toBe(
+          'Place 1 of 2'
+        );
+        expect(tab.q('.run-showcase-note').textContent).toBe('Open Settings.');
+        expect(control(tab, 'toggle').textContent).toBe('Pause');
+        expect(document.activeElement).toBe(control(tab, 'toggle'));
+      });
+
+      it.each([
+        ['toggle', 'pause', {}],
+        ['toggle', 'resume', { state: 'paused' }],
+        ['next', 'next', {}],
+        ['back', 'back', { index: 1 }],
+        ['stop', 'stop', {}],
+      ])(
+        'EditorTab: Then the %s button asks the showcase to %s',
+        async (button, action, fields) => {
+          const { tab, view } = await shown();
+          control(tab, 'start').click();
+          await vi.waitFor(() => expect(showcase).toBeTruthy());
+          showcase.state = fields.state ?? showcase.state;
+          view(fields);
+
+          control(tab, button).click();
+
+          expect(showcase[action]).toHaveBeenCalledTimes(1);
+        }
+      );
+
+      it('EditorTab: Then paused, it says so and offers Continue', async () => {
+        const { tab, view, SHOWCASE_STATE } = await shown();
+        control(tab, 'start').click();
+        await vi.waitFor(() => expect(showcase).toBeTruthy());
+
+        view({ state: SHOWCASE_STATE.PAUSED });
+
+        expect(control(tab, 'toggle').textContent).toBe('Continue');
+        expect(tab.q('.run-showcase-status').textContent).toBe('Paused.');
+      });
+
+      it('EditorTab: Then a place left for the user to do says so', async () => {
+        const { tab, view } = await shown();
+        control(tab, 'start').click();
+        await vi.waitFor(() => expect(showcase).toBeTruthy());
+
+        view({ leftToUser: true });
+
+        expect(tab.q('.run-showcase-status').textContent).toContain(
+          'Do this one yourself'
+        );
+      });
+
+      it('EditorTab: Then once it has ended, “Show me” comes back in the player’s place', async () => {
+        const { tab, view, SHOWCASE_STATE } = await shown();
+        control(tab, 'start').click();
+        await vi.waitFor(() => expect(showcase).toBeTruthy());
+
+        view({ state: SHOWCASE_STATE.ENDED });
+
+        expect(control(tab, 'start').classList).not.toContain('hidden');
+        expect(tab.q('.run-showcase-player').classList).toContain('hidden');
+      });
+
+      it('EditorTab: Then closing the tab stops it', async () => {
+        const { tab } = await shown();
+        control(tab, 'start').click();
+        await vi.waitFor(() => expect(showcase).toBeTruthy());
+
+        tab.destroy();
+
+        expect(showcase.stop).toHaveBeenCalled();
+      });
+    });
+
     it('EditorTab: Then it offers one field per input its steps reference', async () => {
       const { tab } = await openWorkflowRun([
         promptStep(),

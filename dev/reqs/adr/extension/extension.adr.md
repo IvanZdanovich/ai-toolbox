@@ -226,3 +226,29 @@
 - **specs_affected:** unit (`cdp-session.spec.js`, `page-outline.spec.js`, `browser-tab.spec.js`, `browser-tool.spec.js`, `url-policy.spec.js`, `site-access.spec.js`, `workflow-schema.spec.js`, `agent-runtime.spec.js`, `agent-tools.spec.js`,
   `default-library.spec.js`) · integration (`editor-tab.integration.spec.js`)
 - **links:** extension.adr-9
+
+## extension.adr-13 — A signed-in browser step can mark places on a site, and "Show me" plays them back, paced and pausable
+
+- **status:** accepted
+- **date:** 2026-12-16
+- **context:** users ask where something is on a site ("where do I export my data?"). A browser step could find it, but could only answer in words, and its tab was out of sight. People wanted to be shown the way: each control highlighted and
+  explained, in order, across pages, slowly enough to follow, with the chance to stop and look.
+- **decision:** the browser tool gets a `show` action: `ref` and a `note` mark a control as the next place of the step's showcase (`shared/browser/showcase-path.js`). A place keeps its page's address and its control as role, name and which of that
+  kind it is, since outline numbers hold for one outline only. `show` reads nothing again, so the numbers still hold, and a `click` on the control just shown marks the place to be clicked through. The runtime gives a `ShowcasePath` only to a step
+  that browses signed in, and keeps its places with the step's result as `showcase`. A finished step with places offers "Show me" in its row (`run-showcase.js`). That starts a `Showcase` (`shared/browser/showcase.js`) in a `BrowserTab` made
+  `visible`: a new tab of the user's profile, brought to the front of their window, still screened as in extension.adr-12. For each place, the showcase opens its page unless the tab is on it, finds the control on a fresh outline and outlines it with
+  Chrome's own highlight (`Overlay.highlightNode`, `shared/browser/page-highlight.js`), stays `stopDuration(note)` (`SHOWCASE_MS_PER_WORD`, within `SHOWCASE_MIN_STOP_MS` and `SHOWCASE_MAX_STOP_MS`), then says it is clicking and clicks after
+  `SHOWCASE_CLICK_NOTICE_MS` where the agent clicked. The side panel shows "Place n of m", the note and the status, with Pause and Continue, Back, Next and Stop. Paused, time on a place does not count, and Next goes one place on and stays paused.
+  Back opens the place before and clicks nothing. At the end, the last place stays outlined until the user replays, goes back or stops. Stopping takes the highlight away and lets the tab go, but leaves it open. It never clicks a control that
+  `clickNeedsAllowing` (the browser tool's own rule), or a link to a host none of the places is on: those it outlines, saying the user does that part. A new "Show Me How on This Site" starter uses it. Rejected: drawing the highlight and note in the
+  page with an injected script, which ADR-12 keeps out of the page and which would be a second player to keep in step; slowing the agent's own exploration down for the user to watch, which shows its dead ends and waits on the model; replaying a
+  signed-out step in the user's profile, where a page could have led the agent anywhere; replaying every click, which would repeat a send or a delete.
+- **consequences:** the showcase needs no AI request and can be played again for as long as the run is open. A place whose control is no longer on its page shows its note with nothing outlined, and the showcase goes on. Showing uses tool calls from
+  the step's budget, so a long way may not fit in `MAX_AGENT_ITERATIONS`, which is capped at `MAX_SHOWCASE_STOPS` places. Chrome's "is debugging" bar shows on the tab while it plays. Closing the side panel mid-showcase closes its tab, as for any tab
+  the panel drives.
+- **constraints:** `MAX_SHOWCASE_STOPS`, `MAX_SHOWCASE_NOTE_CHARS`, `SHOWCASE_MS_PER_WORD`, `SHOWCASE_MIN_STOP_MS`, `SHOWCASE_MAX_STOP_MS`, `SHOWCASE_CLICK_NOTICE_MS`, and `DOM.enable` and `Overlay.*` added to `BROWSER_COMMANDS`
+  (`chrome-extension/constraints/agent.constraints.js`)
+- **rules:** none
+- **spec_changes:** functional · architecture
+- **specs_affected:** unit (`showcase-path.spec.js`, `showcase.spec.js`, `page-highlight.spec.js`, `browser-tool.spec.js`, `browser-tab.spec.js`, `agent-runtime.spec.js`, `default-library.spec.js`) · integration (`editor-tab.integration.spec.js`)
+- **links:** extension.adr-12

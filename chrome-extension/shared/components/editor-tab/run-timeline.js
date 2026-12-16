@@ -15,6 +15,7 @@ function toolLabel(name) {
 export const runTimelineMethods = {
   // `results` are those of steps that are not going to run again.
   resetRunUi(workflow, results = []) {
+    void this.stopShowcase();
     const timeline = this.q('[data-role="run-timeline"]');
     timeline.classList.remove('hidden');
     timeline.innerHTML = workflow.steps
@@ -69,6 +70,7 @@ export const runTimelineMethods = {
       `done in ${formatSeconds(result.duration)}`
     );
     this.showStepOutput(result);
+    this.showStepShowcase(result);
   },
 
   // What a finished step made, to be opened when wanted. The last step's is the

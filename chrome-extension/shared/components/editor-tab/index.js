@@ -10,6 +10,7 @@ import { workflowEditHTML, workflowEditMethods } from './workflow-edit.js';
 import { workflowGenerateMethods } from './workflow-generate.js';
 import { workflowStepsMethods } from './workflow-steps-edit.js';
 import { runTimelineMethods } from './run-timeline.js';
+import { runShowcaseMethods } from './run-showcase.js';
 import { workflowRunHTML, workflowRunMethods } from './workflow-run.js';
 import { chatSectionHTML, chatMethods } from './chat.js';
 import { runConversationMethods } from './run-conversation.js';
@@ -60,6 +61,9 @@ class EditorTab {
     // What can be undone in each step's fields, which are often redrawn.
     this.stepHistories = new WeakMap();
     this.runController = null;
+    // The showcase playing from a finished step, and its end.
+    this.showcase = null;
+    this.showcasePlaying = null;
     // Set while an interrupted workflow run can be continued.
     this.resume = null;
     this.root = null;
@@ -83,6 +87,7 @@ class EditorTab {
   // the code resuming afterwards know not to touch the removed DOM.
   destroy() {
     this.runController?.abort();
+    this.showcase?.stop();
     this.chatController?.abort();
     this.stopFollowing?.();
     this.root = null;
@@ -325,6 +330,7 @@ Object.assign(
   workflowStepsMethods,
   workflowRunMethods,
   runTimelineMethods,
+  runShowcaseMethods,
   chatMethods,
   runConversationMethods
 );

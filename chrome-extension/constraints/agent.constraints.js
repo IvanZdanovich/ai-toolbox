@@ -17,9 +17,11 @@ export const MAX_TEMPLATE_USES_PER_REPLY = 3;
 // download of unknown size.
 export const MAX_FETCH_BYTES = 2 * 1024 * 1024;
 
-// The browser tool drives its own tab through chrome.debugger. These are the
-// only Chrome DevTools Protocol commands it may send; everything else the
-// protocol offers, such as running script or reading cookies, is refused.
+// The browser tool and the showcase drive their own tab through
+// chrome.debugger. These are the only Chrome DevTools Protocol commands they
+// may send; everything else the protocol offers, such as running script or
+// reading cookies, is refused. DOM.enable and Overlay.* only draw Chrome's
+// own highlight over a control in the showcase.
 export const BROWSER_COMMANDS = [
   'Page.enable',
   'Page.getFrameTree',
@@ -31,6 +33,10 @@ export const BROWSER_COMMANDS = [
   'DOM.focus',
   'DOM.scrollIntoViewIfNeeded',
   'DOM.getBoxModel',
+  'DOM.enable',
+  'Overlay.enable',
+  'Overlay.highlightNode',
+  'Overlay.hideHighlight',
   'Input.dispatchMouseEvent',
   'Input.dispatchKeyEvent',
   'Input.insertText',
@@ -54,3 +60,17 @@ export const BROWSER_SETTLE_MS = 500;
 
 // How many lines a page outline may hold before it is cut.
 export const MAX_OUTLINE_ITEMS = 400;
+
+// The most places one step's showcase may hold, and the longest note the
+// agent may write for each.
+export const MAX_SHOWCASE_STOPS = 12;
+export const MAX_SHOWCASE_NOTE_CHARS = 300;
+
+// How long the showcase stays on a place: long enough to read its note at a
+// slow pace, within these bounds, before it goes on. Paused, it waits.
+export const SHOWCASE_MS_PER_WORD = 350;
+export const SHOWCASE_MIN_STOP_MS = 3 * 1000;
+export const SHOWCASE_MAX_STOP_MS = 12 * 1000;
+
+// How long the showcase says it is about to click before it clicks.
+export const SHOWCASE_CLICK_NOTICE_MS = 1000;

@@ -1869,3 +1869,46 @@ html {
     max-width: 760px;
   }
 }
+
+.run-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-xs);
+}
+
+.run-showcase > .btn {
+  align-self: flex-start;
+}
+
+.run-showcase-player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-sm);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--border-radius);
+}
+
+.run-showcase-progress,
+.run-showcase-status {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.run-showcase-note {
+  margin: 0;
+}
+
+.run-showcase-progress:empty,
+.run-showcase-note:empty,
+.run-showcase-status:empty {
+  display: none;
+}
+
+.run-showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+}

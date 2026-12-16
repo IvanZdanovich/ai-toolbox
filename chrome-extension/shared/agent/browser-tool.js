@@ -33,6 +33,14 @@ export function quotePage({ title, url, text }) {
 // Controls a click on which may send what was typed.
 const SENDS_A_FORM = new Set(['button', 'menuitem']);
 
+/** Whether a click on `control` waits for the user to allow it. */
+export function clickNeedsAllowing(control) {
+  return (
+    BROWSER_ASK_BEFORE.test(control.name) ||
+    (control.inForm && SENDS_A_FORM.has(control.role))
+  );
+}
+
 // Checks an address the tab is about to go to, as `open` or as a link.
 async function assertMayGo(url, context) {
   if (!context.fetchScope.allows(url)) {
@@ -80,10 +88,7 @@ async function click(args, context) {
     assertPublicUrl(control.url);
     await assertMayGo(control.url, context);
   }
-  const asks =
-    BROWSER_ASK_BEFORE.test(control.name) ||
-    (control.inForm && SENDS_A_FORM.has(control.role));
-  if (asks) {
+  if (clickNeedsAllowing(control)) {
     const where = new URL(await context.browser.currentUrl()).hostname;
     const typed = context.browser
       .typedOnPage()
@@ -121,12 +126,31 @@ async function select(args, context) {
   );
 }
 
+// Marks a control for the showcase the user can watch after the step. The
+// page is not touched, so the outline and its numbers still hold.
+async function show(args, context) {
+  if (!context.showcase) {
+    throw new Error(
+      'Showing works only in a step that browses signed in; describe the place in your answer instead'
+    );
+  }
+  context.browser.control(args.ref);
+  const number = context.showcase.show({
+    url: await context.browser.currentUrl(),
+    refs: context.browser.refs,
+    ref: args.ref,
+    note: args.note,
+  });
+  return `Shown as place ${number} of the showcase. To go on the way a person would, click [${args.ref}] now; otherwise show the next place, or answer.`;
+}
+
 const ACTIONS = {
   open,
   read: async () => {},
   click,
   type,
   select,
+  show,
 };
 
 /**
@@ -139,7 +163,7 @@ export const BROWSER_TOOL = {
   name: 'browser',
   label: 'Use a browser tab',
   description:
-    'Work in a browser tab of your own: open a public page, read an outline of it (headings, text, and numbered links, buttons and fields), and act on its numbered controls. Use it for pages built by script, pages behind the user\'s sign-in, and forms to fill in. Actions: "open" loads a url; "read" outlines the page again; "click" clicks control ref; "type" replaces the text of field ref; "select" chooses an option of drop-down ref. Every action returns the page\'s new outline, whose numbers replace the old ones. Typing and choosing work only on sites whose addresses the workflow or its inputs give, or the page the user ran it on. A click that may send a form, buy, delete or the like waits for the user to allow it. Unless the step browses signed out, the tab opens only sites the workflow or its inputs name, and links within the site it shows. For a plain page to read, fetch_url is faster.',
+    'Work in a browser tab of your own: open a public page, read an outline of it (headings, text, and numbered links, buttons and fields), and act on its numbered controls. Use it for pages built by script, pages behind the user\'s sign-in, and forms to fill in. Actions: "open" loads a url; "read" outlines the page again; "click" clicks control ref; "type" replaces the text of field ref; "select" chooses an option of drop-down ref. Every action returns the page\'s new outline, whose numbers replace the old ones. "show" marks control ref, with a "note" on what it is for and what to do with it, as a place in a showcase the user watches afterwards; show the places in the order a person goes through them, and click a shown control right after to go on through it. Typing and choosing work only on sites whose addresses the workflow or its inputs give, or the page the user ran it on. A click that may send a form, buy, delete or the like waits for the user to allow it. Unless the step browses signed out, the tab opens only sites the workflow or its inputs name, and links within the site it shows. For a plain page to read, fetch_url is faster.',
   parameters: {
     type: 'object',
     properties: {
@@ -147,7 +171,7 @@ export const BROWSER_TOOL = {
         type: 'string',
         enum: Object.keys(ACTIONS),
         description:
-          '"open" a url, "read" the page again, "click" a control, "type" into a field, or "select" an option.',
+          '"open" a url, "read" the page again, "click" a control, "type" into a field, "select" an option, or "show" a control in the showcase.',
       },
       url: {
         type: 'string',
@@ -156,7 +180,7 @@ export const BROWSER_TOOL = {
       ref: {
         type: 'integer',
         description:
-          'The number of a control in the latest outline, for "click", "type" and "select".',
+          'The number of a control in the latest outline, for "click", "type", "select" and "show".',
       },
       text: {
         type: 'string',
@@ -165,6 +189,11 @@ export const BROWSER_TOOL = {
       option: {
         type: 'string',
         description: 'The label of the option to choose, for "select".',
+      },
+      note: {
+        type: 'string',
+        description:
+          'For "show": what the control is for and what the user does with it, in 1 or 2 short sentences addressed to them.',
       },
     },
     required: ['action'],
@@ -181,7 +210,11 @@ export const BROWSER_TOOL = {
           .join(', ')}`
       );
     }
-    await action(args, context);
+    const said = await action(args, context);
+    if (said) {
+      return said;
+    }
+    context.showcase?.acted(args.action, args.ref);
 
     const output = quotePage(await context.browser.outline());
     // The tab carries the user's sign-ins, so reading it limits later

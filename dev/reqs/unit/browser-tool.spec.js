@@ -20,6 +20,7 @@ import {
   MAX_TYPED_CHARS,
 } from '../../../chrome-extension/constraints/agent.constraints.js';
 import { FetchScope } from '../../../chrome-extension/shared/agent/url-policy.js';
+import { ShowcasePath } from '../../../chrome-extension/shared/browser/showcase-path.js';
 
 describe('BrowserTool: Given a step that browses signed in', () => {
   let browser;
@@ -374,6 +375,91 @@ describe('BrowserTool: Given a form open on a site the user named', () => {
         'c.test is neither'
       );
       expect(browser.click).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('BrowserTool: Given a page whose controls the agent shows', () => {
+  let browser;
+  let showcase;
+  let fetchScope;
+
+  const run = (args, extra = {}) =>
+    BROWSER_TOOL.run(args, { browser, fetchScope, showcase, ...extra });
+
+  beforeEach(() => {
+    installChromeMock();
+    browser = {
+      signedIn: true,
+      refs: new Map([[1, { role: 'link', name: 'Settings' }]]),
+      currentUrl: vi.fn().mockResolvedValue('https://a.test/home'),
+      control: vi.fn((ref) => {
+        if (ref !== 1) {
+          throw new Error(`There is no [${ref}]`);
+        }
+        return { role: 'link', name: 'Settings', url: 'https://a.test/s' };
+      }),
+      click: vi.fn().mockResolvedValue(undefined),
+      outline: vi.fn().mockResolvedValue({
+        title: 'Home',
+        url: 'https://a.test/home',
+        text: '[1] link "Settings"',
+      }),
+    };
+    showcase = new ShowcasePath();
+    fetchScope = new FetchScope(['Start at https://a.test/']);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    uninstallChromeMock();
+  });
+
+  describe('BrowserTool: When a control is shown', () => {
+    it('BrowserTool: Then it becomes a place of the showcase, on the page the tab is on', async () => {
+      await run({ action: 'show', ref: 1, note: 'Your account lives here.' });
+
+      expect(showcase.stops).toEqual([
+        {
+          url: 'https://a.test/home',
+          target: { role: 'link', name: 'Settings', nth: 0 },
+          note: 'Your account lives here.',
+          click: false,
+        },
+      ]);
+    });
+
+    it('BrowserTool: Then the page is not read again, so its numbers still hold', async () => {
+      const output = await run({ action: 'show', ref: 1, note: 'Here.' });
+
+      expect(browser.outline).not.toHaveBeenCalled();
+      expect(output).toContain('place 1 of the showcase');
+      expect(output).toContain('click [1]');
+    });
+
+    it('BrowserTool: Then showing a number the outline does not have is refused', async () => {
+      await expect(
+        run({ action: 'show', ref: 7, note: 'Here.' })
+      ).rejects.toThrow('There is no [7]');
+      expect(showcase.stops).toEqual([]);
+    });
+  });
+
+  describe('BrowserTool: When the shown control is clicked next', () => {
+    it('BrowserTool: Then the showcase goes on through it too', async () => {
+      await run({ action: 'show', ref: 1, note: 'Open it.' });
+
+      await run({ action: 'click', ref: 1 });
+
+      expect(showcase.stops[0].click).toBe(true);
+    });
+  });
+
+  describe('BrowserTool: When the step browses signed out, and so has no showcase', () => {
+    it('BrowserTool: Then showing is refused, saying to describe the place instead', async () => {
+      await expect(
+        run({ action: 'show', ref: 1, note: 'Here.' }, { showcase: null })
+      ).rejects.toThrow('browses signed in');
     });
   });
 });

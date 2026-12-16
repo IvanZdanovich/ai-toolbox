@@ -67,7 +67,8 @@ function withDeadline(promise, ms, signal, message) {
  * Signed out, the default, it is the one tab of a minimised incognito window,
  * without the user's sign-ins, and `close` closes the window. Signed in, it is
  * a background tab of the user's profile, and `close` detaches and leaves it
- * where the agent left it.
+ * where the agent left it. `visible`, for the showcase, makes it a signed-in
+ * tab brought to the front of the user's window.
  *
  * It reads a page as a numbered outline and acts on the numbered controls
  * with real clicks and typing (page-input.js).
@@ -79,8 +80,9 @@ function withDeadline(promise, ms, signal, message) {
  * the user's disk through it.
  */
 export class BrowserTab {
-  constructor({ signedIn = false } = {}) {
-    this.signedIn = signedIn;
+  constructor({ signedIn = false, visible = false } = {}) {
+    this.signedIn = signedIn || visible;
+    this.visible = visible;
     this.windowId = null;
     this.tabId = null;
     this.session = null;
@@ -252,7 +254,7 @@ export class BrowserTab {
 
   async start() {
     const tab = this.signedIn
-      ? await chrome.tabs.create({ url: 'about:blank', active: false })
+      ? await chrome.tabs.create({ url: 'about:blank', active: this.visible })
       : await this.openIncognito();
     this.tabId = tab.id;
     this.session = await CdpSession.attach(tab.id);
