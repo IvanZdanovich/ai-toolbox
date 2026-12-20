@@ -5,20 +5,22 @@
 /* These values are kept in sync with ../styles/variables.css */
 
 /* ========================================
-   OVERLAY CONTAINER (with scoped CSS variables)
+   VARIABLES - for everything added to a page
    ======================================== */
 
-.ai-toolbox-overlay-container {
+.ai-toolbox-overlay-container,
+.ai-toolbox-toast {
   /* Colors - synced with main extension */
   --ai-color-primary: #2563eb;
   --ai-color-primary-dark: #1d4ed8;
-  --ai-color-secondary: #6b7280;
-  --ai-color-success: #059669;
-  --ai-color-error: #dc2626;
+  --ai-color-primary-text: #1d4ed8;
+  --ai-color-secondary: #4b5563;
+  --ai-color-secondary-dark: #374151;
+  --ai-color-error: #b91c1c;
   --ai-color-background: #f9fafb;
   --ai-color-surface: #fff;
   --ai-color-text: #111827;
-  --ai-color-text-muted: #6b7280;
+  --ai-color-text-muted: #4b5563;
   --ai-color-border: #e5e7eb;
   --ai-color-border-hover: #d1d5db;
 
@@ -28,6 +30,10 @@
   --ai-color-success-bg: #f0fdf4;
   --ai-color-success-border: #bbf7d0;
   --ai-color-success-text: #166534;
+  --ai-color-error-bg: #fef2f2;
+  --ai-color-error-border: #fecaca;
+  --ai-color-info-bg: #eff6ff;
+  --ai-color-info-border: #bfdbfe;
 
   /* Spacing */
   --ai-spacing-xs: 4px;
@@ -36,19 +42,44 @@
   --ai-spacing-lg: 24px;
 
   /* Typography */
-  --ai-font-size-xxs: 10px;
-  --ai-font-size-xs: 12px;
   --ai-font-size-sm: 14px;
   --ai-font-size-base: 16px;
-  --ai-font-size-lg: 18px;
   --ai-font-size-xl: 20px;
 
   /* Effects */
   --ai-radius: 6px;
   --ai-radius-lg: 8px;
   --ai-transition: 0.2s ease;
+}
 
-  /* Overlay container styles */
+@media (prefers-color-scheme: dark) {
+  .ai-toolbox-overlay-container,
+  .ai-toolbox-toast {
+    --ai-color-primary-text: #93c5fd;
+    --ai-color-error: #fca5a5;
+    --ai-color-background: #111827;
+    --ai-color-surface: #1f2937;
+    --ai-color-text: #f9fafb;
+    --ai-color-text-muted: #9ca3af;
+    --ai-color-border: #374151;
+    --ai-color-border-hover: #4b5563;
+    --ai-color-text-bg: #111827;
+    --ai-color-text-fg: #d1d5db;
+    --ai-color-success-bg: #052e16;
+    --ai-color-success-border: #166534;
+    --ai-color-success-text: #bbf7d0;
+    --ai-color-error-bg: #450a0a;
+    --ai-color-error-border: #991b1b;
+    --ai-color-info-bg: #172554;
+    --ai-color-info-border: #1e40af;
+  }
+}
+
+/* ========================================
+   OVERLAY CONTAINER
+   ======================================== */
+
+.ai-toolbox-overlay-container {
   position: fixed;
   top: 0;
   left: 0;
@@ -75,6 +106,7 @@
 
 .ai-toolbox-overlay {
   background: var(--ai-color-surface);
+  color: var(--ai-color-text);
   border-radius: var(--ai-radius-lg);
   box-shadow: 0 10px 30px rgb(0, 0, 0, 0.2);
   max-width: 500px;
@@ -110,7 +142,7 @@
   margin: 0;
   font-size: var(--ai-font-size-base);
   font-weight: 600;
-  color: var(--ai-color-primary);
+  color: var(--ai-color-primary-text);
 }
 
 .ai-toolbox-close {
@@ -119,6 +151,8 @@
   font-size: var(--ai-font-size-xl);
   cursor: pointer;
   color: var(--ai-color-text-muted);
+  min-width: 24px;
+  min-height: 24px;
   padding: var(--ai-spacing-xs);
   border-radius: var(--ai-spacing-xs);
   transition: background-color var(--ai-transition);
@@ -174,8 +208,8 @@
 
 .ai-toolbox-error .ai-toolbox-text,
 .ai-toolbox-error-message {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  background: var(--ai-color-error-bg);
+  border: 1px solid var(--ai-color-error-border);
   border-radius: var(--ai-radius);
   padding: var(--ai-spacing-sm);
   color: var(--ai-color-error);
@@ -190,9 +224,9 @@
   align-items: center;
   gap: var(--ai-spacing-sm);
   padding: var(--ai-spacing-md);
-  background: #f3f4f6;
+  background: var(--ai-color-text-bg);
   border-radius: var(--ai-radius);
-  color: #4b5563;
+  color: var(--ai-color-text-fg);
 }
 
 .ai-toolbox-spinner {
@@ -225,7 +259,7 @@
 
 .ai-toolbox-btn {
   padding: var(--ai-spacing-sm) var(--ai-spacing-md);
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ai-color-border-hover);
   border-radius: var(--ai-radius);
   background: var(--ai-color-surface);
   color: var(--ai-color-text);
@@ -240,8 +274,8 @@
 }
 
 .ai-toolbox-btn:hover {
-  background: #f3f4f6;
-  border-color: #d1d5db;
+  background: var(--ai-color-text-bg);
+  border-color: var(--ai-color-border-hover);
 }
 
 .ai-toolbox-btn-primary {
@@ -262,8 +296,8 @@
 }
 
 .ai-toolbox-btn-secondary:hover {
-  background: #4b5563;
-  border-color: #4b5563;
+  background: var(--ai-color-secondary-dark);
+  border-color: var(--ai-color-secondary-dark);
 }
 
 /* ========================================
@@ -304,21 +338,21 @@
 }
 
 .ai-toolbox-toast-success {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
-  color: #166534;
+  border-color: var(--ai-color-success-border);
+  background: var(--ai-color-success-bg);
+  color: var(--ai-color-success-text);
 }
 
 .ai-toolbox-toast-error {
-  border-color: #fecaca;
-  background: #fef2f2;
+  border-color: var(--ai-color-error-border);
+  background: var(--ai-color-error-bg);
   color: var(--ai-color-error);
 }
 
 .ai-toolbox-toast-info {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: var(--ai-color-primary-dark);
+  border-color: var(--ai-color-info-border);
+  background: var(--ai-color-info-bg);
+  color: var(--ai-color-primary-text);
 }
 
 /* ========================================

@@ -1,78 +1,10 @@
+import { generateId, sanitizeText } from '../helpers.js';
+
+// Elements that can hold focus inside a dialog. Narrow on purpose: the
+// dialog's own markup is the only thing this runs against.
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]';
+
 class Modal {
-  constructor() {
-    this.activeModal = null;
-    this.init();
-  }
-
-  init() {
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.activeModal) {
-        this.hide();
-      }
-    });
-  }
-
-  show(modalId) {
-    const modal = document.getElementById(modalId + 'Modal');
-    if (!modal) {
-      console.error(`Modal ${modalId} not found`);
-      return false;
-    }
-
-    if (this.activeModal) {
-      this.hide();
-    }
-
-    this.activeModal = modal;
-    modal.classList.remove('hidden');
-
-    setTimeout(() => {
-      modal.classList.add('show');
-    }, 10);
-
-    const firstInput = modal.querySelector('input, textarea, select, button');
-    if (firstInput) {
-      firstInput.focus();
-    }
-
-    document.body.style.overflow = 'hidden';
-    return true;
-  }
-
-  hide(modalId = null) {
-    let modal = this.activeModal;
-
-    if (modalId) {
-      modal = document.getElementById(modalId + 'Modal');
-    }
-
-    if (!modal) return false;
-
-    modal.classList.remove('show');
-
-    setTimeout(() => {
-      modal.classList.add('hidden');
-      if (modal === this.activeModal) {
-        this.activeModal = null;
-        document.body.style.overflow = '';
-      }
-    }, 200);
-
-    return true;
-  }
-
-  isVisible(modalId = null) {
-    if (modalId) {
-      const modal = document.getElementById(modalId + 'Modal');
-      return modal && !modal.classList.contains('hidden');
-    }
-    return this.activeModal !== null;
-  }
-
-  getActive() {
-    return this.activeModal;
-  }
-
   confirm(title, message, options = {}) {
     return new Promise((resolve) => {
       const modal = this.createConfirmModal(title, message, options, resolve);
@@ -82,23 +14,84 @@ class Modal {
         modal.classList.add('show');
       }, 10);
 
+      // Cancel, not confirm: the confirm button is destructive in every
+      // current call site, and focusing it means a stray Enter deletes.
+      const cancelBtn = modal.querySelector('.cancel-btn');
       const confirmBtn = modal.querySelector('.confirm-btn');
-      if (confirmBtn) {
-        confirmBtn.focus();
-      }
+      (cancelBtn || confirmBtn)?.focus();
     });
   }
 
+  // Keeps Tab inside the dialog. Without it, focus walks out into the page
+  // behind, which is still visible through the 50%-opaque overlay and still
+  // clickable.
+  trapFocus(modal, e) {
+    if (e.key !== 'Tab') {
+      return;
+    }
+
+    const items = [...modal.querySelectorAll(FOCUSABLE)];
+    if (items.length === 0) {
+      return;
+    }
+
+    const first = items[0];
+    const last = items[items.length - 1];
+
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  // Removes a detached dialog and wires Escape to dismiss it with cancelValue.
+  dismissable(modal, resolve, cancelValue) {
+    // Restored on close so the keyboard user returns to the control they
+    // opened the dialog from rather than the top of the document.
+    const previouslyFocused = document.activeElement;
+
+    const cleanup = () => {
+      document.removeEventListener('keydown', onKeydown);
+      modal.classList.remove('show');
+      setTimeout(() => {
+        if (modal.parentNode) {
+          modal.parentNode.removeChild(modal);
+        }
+      }, 200);
+      previouslyFocused?.focus?.();
+    };
+
+    const onKeydown = (e) => {
+      if (e.key === 'Escape') {
+        cleanup();
+        resolve(cancelValue);
+        return;
+      }
+      this.trapFocus(modal, e);
+    };
+
+    document.addEventListener('keydown', onKeydown);
+    return cleanup;
+  }
+
   createConfirmModal(title, message, options, resolve) {
+    const id = generateId();
+    const titleId = `modal-title-${id}`;
+    const bodyId = `modal-body-${id}`;
+
     const modal = document.createElement('div');
     modal.className = 'modal-overlay';
     modal.innerHTML = `
-      <div class="modal">
+      <div class="modal" role="alertdialog" aria-modal="true"
+           aria-labelledby="${titleId}" aria-describedby="${bodyId}">
         <div class="modal-header">
-          <h2 class="modal-title">${this.escapeHtml(title)}</h2>
+          <h2 class="modal-title" id="${titleId}">${sanitizeText(title)}</h2>
         </div>
         <div class="modal-body">
-          <p>${this.escapeHtml(message)}</p>
+          <p id="${bodyId}">${sanitizeText(message)}</p>
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary cancel-btn">${options.cancelText || 'Cancel'}</button>
@@ -107,14 +100,7 @@ class Modal {
       </div>
     `;
 
-    const cleanup = () => {
-      modal.classList.remove('show');
-      setTimeout(() => {
-        if (modal.parentNode) {
-          modal.parentNode.removeChild(modal);
-        }
-      }, 200);
-    };
+    const cleanup = this.dismissable(modal, resolve, false);
 
     modal.querySelector('.cancel-btn').addEventListener('click', () => {
       cleanup();
@@ -129,89 +115,6 @@ class Modal {
     // Removed click-outside behavior to prevent auto-closing
 
     return modal;
-  }
-
-  prompt(title, message, defaultValue = '', options = {}) {
-    return new Promise((resolve) => {
-      const modal = this.createPromptModal(
-        title,
-        message,
-        defaultValue,
-        options,
-        resolve
-      );
-      document.body.appendChild(modal);
-
-      setTimeout(() => {
-        modal.classList.add('show');
-      }, 10);
-
-      const input = modal.querySelector('.prompt-input');
-      if (input) {
-        input.focus();
-        input.select();
-      }
-    });
-  }
-
-  createPromptModal(title, message, defaultValue, options, resolve) {
-    const modal = document.createElement('div');
-    modal.className = 'modal-overlay';
-    modal.innerHTML = `
-      <div class="modal">
-        <div class="modal-header">
-          <h2 class="modal-title">${this.escapeHtml(title)}</h2>
-        </div>
-        <div class="modal-body">
-          <p>${this.escapeHtml(message)}</p>
-          <input type="text" class="form-input prompt-input" value="${this.escapeHtml(defaultValue)}" placeholder="${this.escapeHtml(options.placeholder || '')}">
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary cancel-btn">${options.cancelText || 'Cancel'}</button>
-          <button class="btn btn-primary confirm-btn">${options.confirmText || 'OK'}</button>
-        </div>
-      </div>
-    `;
-
-    const input = modal.querySelector('.prompt-input');
-
-    const cleanup = () => {
-      modal.classList.remove('show');
-      setTimeout(() => {
-        if (modal.parentNode) {
-          modal.parentNode.removeChild(modal);
-        }
-      }, 200);
-    };
-
-    const submit = () => {
-      const value = input.value.trim();
-      cleanup();
-      resolve(value || null);
-    };
-
-    modal.querySelector('.cancel-btn').addEventListener('click', () => {
-      cleanup();
-      resolve(null);
-    });
-
-    modal.querySelector('.confirm-btn').addEventListener('click', submit);
-
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        submit();
-      }
-    });
-
-    // Removed click-outside behavior to prevent auto-closing
-
-    return modal;
-  }
-
-  escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
   }
 }
 

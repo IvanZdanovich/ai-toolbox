@@ -1,12 +1,40 @@
-import storage from './storage.js';
-import { generateId, formatRelativeTime } from './helpers.js';
-import { LIMITS, EVENTS, HISTORY_STATUS } from './constants.js';
+import storage from './storage/storage.js';
+import { EventEmitter } from './event-emitter.js';
+import { generateId } from './helpers.js';
+import { EVENTS, HISTORY_STATUS } from './constants.js';
 
-class HistoryManager {
+// The said part of a chat, as text: tool calls and their results are left out.
+function chatTranscript(messages) {
+  return messages
+    .filter(
+      ({ role, content }) =>
+        ['user', 'assistant'].includes(role) &&
+        typeof content === 'string' &&
+        content.trim()
+    )
+    .map(
+      ({ role, content }) =>
+        `${role === 'user' ? 'You' : 'Assistant'}: ${content.trim()}`
+    )
+    .join('\n\n');
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The newest entries, as many and as recent as Settings allows at `now`.
+function withinLimits(entries, { maxEntries, maxAgeDays }, now = Date.now()) {
+  const oldest = maxAgeDays > 0 ? now - maxAgeDays * DAY_MS : 0;
+  return entries
+    .filter(({ timestamp }) => !oldest || Date.parse(timestamp) >= oldest)
+    .slice(0, maxEntries);
+}
+
+class HistoryManager extends EventEmitter {
   constructor() {
+    super();
     this.history = [];
-    this.listeners = new Map();
     this.initialized = false;
+    this.initPromise = null;
   }
 
   async init() {
@@ -14,37 +42,64 @@ class HistoryManager {
       return;
     }
 
-    try {
-      this.history = await storage.getHistory();
-      this.initialized = true;
-    } catch (error) {
-      console.error('Failed to initialize HistoryManager:', error);
+    // Share one in-flight load so concurrent callers can't each overwrite
+    // this.history and drop entries added in between.
+    if (!this.initPromise) {
+      this.initPromise = (async () => {
+        try {
+          this.history = await storage.getHistory();
+          this.initialized = true;
+          // Entries past their time go when History is next opened, even if
+          // nothing new was run since.
+          this.prunedOnLoad = await this.prune().catch((error) => {
+            console.error('Failed to drop expired history:', error);
+            return 0;
+          });
+        } catch (error) {
+          console.error('Failed to initialize HistoryManager:', error);
+        } finally {
+          this.initPromise = null;
+        }
+      })();
     }
+
+    return this.initPromise;
+  }
+
+  // Saving writes the whole list, so it must never start from one that could
+  // not be read.
+  async requireLoaded() {
+    await this.init();
+    if (!this.initialized) {
+      throw new Error(
+        'Your saved history could not be read, so nothing was changed. Reopen AI Toolbox and try again.'
+      );
+    }
+  }
+
+  // Re-reads history from storage into memory, for when another page
+  // (e.g. the editor tab) has changed it.
+  async refresh() {
+    this.history = await storage.getHistory();
   }
 
   async getAllHistory() {
     if (!this.initialized) {
       await this.init();
     }
-    return [...this.history].sort(
+    return this.history.toSorted(
       (a, b) => new Date(b.timestamp) - new Date(a.timestamp)
     );
   }
 
-  async getHistoryByTemplate(templateId) {
-    if (!this.initialized) {
-      await this.init();
+  // The list on screen changes at once and is put back if Chrome refuses it.
+  async save(history) {
+    const previous = this.history;
+    this.history = history;
+    if (!(await storage.setHistory(history))) {
+      this.history = previous;
+      throw new Error('Chrome storage refused the change');
     }
-    return this.history
-      .filter((entry) => entry.templateId === templateId)
-      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  }
-
-  async getHistoryEntry(id) {
-    if (!this.initialized) {
-      await this.init();
-    }
-    return this.history.find((entry) => entry.id === id);
   }
 
   async addHistoryEntry(
@@ -52,11 +107,11 @@ class HistoryManager {
     templateName,
     inputs,
     result,
-    status = HISTORY_STATUS.COMPLETED
+    status = HISTORY_STATUS.COMPLETED,
+    duration = 0,
+    error = ''
   ) {
-    if (!this.initialized) {
-      await this.init();
-    }
+    await this.requireLoaded();
 
     const entry = {
       id: generateId(),
@@ -66,158 +121,115 @@ class HistoryManager {
       result: result || '',
       status,
       timestamp: new Date().toISOString(),
-      duration: 0,
+      duration,
+      // Why a failed run failed, for History to say.
+      ...(error ? { error } : {}),
     };
 
-    this.history.unshift(entry);
-
-    if (this.history.length > LIMITS.MAX_HISTORY_ENTRIES) {
-      this.history = this.history.slice(0, LIMITS.MAX_HISTORY_ENTRIES);
-    }
-
-    await storage.setHistory(this.history);
+    // Read before the list is: anything awaited between the two would let
+    // two runs recorded at once each save a list without the other's entry.
+    const limits = await storage.getHistoryLimits();
+    await this.save(withinLimits([entry, ...this.history], limits));
     this.emit(EVENTS.HISTORY_UPDATED, { type: 'added', entry });
 
     return entry;
   }
 
-  async updateHistoryEntry(id, updates) {
-    if (!this.initialized) {
-      await this.init();
-    }
+  /** Keeps a chat in History, updated as it goes on: `id` is the chat's own,
+   * so the same chat is one entry, moved to the top each time it changes. */
+  async saveChat({ id, title, messages }) {
+    await this.requireLoaded();
 
-    const index = this.history.findIndex((entry) => entry.id === id);
-    if (index === -1) {
-      throw new Error('History entry not found');
-    }
-
-    this.history[index] = {
-      ...this.history[index],
-      ...updates,
+    const updated = this.history.some((entry) => entry.id === id);
+    const entry = {
       id,
+      kind: 'chat',
+      templateId: null,
+      templateName: title,
+      inputs: {},
+      messages,
+      // What History shows, copies and searches.
+      result: chatTranscript(messages),
+      status: HISTORY_STATUS.COMPLETED,
+      timestamp: new Date().toISOString(),
+      duration: 0,
     };
 
-    await storage.setHistory(this.history);
+    const limits = await storage.getHistoryLimits();
+    await this.save(
+      withinLimits(
+        [entry, ...this.history.filter((other) => other.id !== id)],
+        limits
+      )
+    );
     this.emit(EVENTS.HISTORY_UPDATED, {
-      type: 'updated',
-      entry: this.history[index],
+      type: updated ? 'updated' : 'added',
+      entry,
     });
+    return entry;
+  }
 
-    return this.history[index];
+  /** Keeps the conversation about a run with the run's entry, moved to the
+   * top as a chat is. Resolves to null when the entry has gone meanwhile. */
+  async saveConversation(id, messages) {
+    await this.requireLoaded();
+
+    const entry = this.history.find((other) => other.id === id);
+    if (!entry) {
+      return null;
+    }
+    const updated = {
+      ...entry,
+      messages,
+      timestamp: new Date().toISOString(),
+    };
+    await this.save([updated, ...this.history.filter((e) => e !== entry)]);
+    this.emit(EVENTS.HISTORY_UPDATED, { type: 'updated', entry: updated });
+    return updated;
+  }
+
+  /** Drops what is past the limits now, as when they were just tightened.
+   * Returns how many entries went. */
+  async applyLimits() {
+    // Loading applies them too: what it dropped counts as dropped here.
+    const loading = !this.initialized;
+    await this.requireLoaded();
+    return (loading ? this.prunedOnLoad : 0) + (await this.prune());
+  }
+
+  async prune() {
+    const kept = withinLimits(this.history, await storage.getHistoryLimits());
+    const removed = this.history.length - kept.length;
+    if (removed > 0) {
+      await this.save(kept);
+      this.emit(EVENTS.HISTORY_UPDATED, { type: 'pruned', count: removed });
+    }
+    return removed;
   }
 
   async deleteHistoryEntry(id) {
-    if (!this.initialized) {
-      await this.init();
-    }
+    await this.requireLoaded();
 
     const index = this.history.findIndex((entry) => entry.id === id);
     if (index === -1) {
       throw new Error('History entry not found');
     }
 
-    const deletedEntry = this.history.splice(index, 1)[0];
-    await storage.setHistory(this.history);
+    const deletedEntry = this.history[index];
+    await this.save(this.history.filter((entry) => entry !== deletedEntry));
 
     this.emit(EVENTS.HISTORY_UPDATED, { type: 'deleted', entry: deletedEntry });
     return deletedEntry;
   }
 
   async clearHistory() {
-    if (!this.initialized) {
-      await this.init();
-    }
+    await this.requireLoaded();
 
     const clearedCount = this.history.length;
-    this.history = [];
-    await storage.setHistory(this.history);
+    await this.save([]);
 
     this.emit(EVENTS.HISTORY_UPDATED, { type: 'cleared', count: clearedCount });
     return clearedCount;
-  }
-
-  async clearHistoryByTemplate(templateId) {
-    if (!this.initialized) {
-      await this.init();
-    }
-
-    const originalLength = this.history.length;
-    this.history = this.history.filter(
-      (entry) => entry.templateId !== templateId
-    );
-    const clearedCount = originalLength - this.history.length;
-
-    if (clearedCount > 0) {
-      await storage.setHistory(this.history);
-      this.emit(EVENTS.HISTORY_UPDATED, {
-        type: 'template_cleared',
-        templateId,
-        count: clearedCount,
-      });
-    }
-
-    return clearedCount;
-  }
-
-  async getHistoryStats() {
-    if (!this.initialized) {
-      await this.init();
-    }
-
-    const stats = {
-      totalEntries: this.history.length,
-      completedEntries: 0,
-      failedEntries: 0,
-      processingEntries: 0,
-      templatesUsed: new Set(),
-      averageDuration: 0,
-      totalDuration: 0,
-      recentActivity: [],
-    };
-
-    let totalDuration = 0;
-    let durationsCount = 0;
-
-    this.history.forEach((entry) => {
-      switch (entry.status) {
-        case HISTORY_STATUS.COMPLETED:
-          stats.completedEntries++;
-          break;
-        case HISTORY_STATUS.FAILED:
-          stats.failedEntries++;
-          break;
-        case HISTORY_STATUS.PROCESSING:
-          stats.processingEntries++;
-          break;
-      }
-
-      stats.templatesUsed.add(entry.templateId);
-
-      if (entry.duration && entry.duration > 0) {
-        totalDuration += entry.duration;
-        durationsCount++;
-      }
-    });
-
-    stats.templatesUsed = stats.templatesUsed.size;
-    stats.totalDuration = totalDuration;
-    stats.averageDuration =
-      durationsCount > 0 ? totalDuration / durationsCount : 0;
-
-    const now = new Date();
-    const last24Hours = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const lastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-    stats.recentActivity = {
-      last24Hours: this.history.filter(
-        (entry) => new Date(entry.timestamp) > last24Hours
-      ).length,
-      lastWeek: this.history.filter(
-        (entry) => new Date(entry.timestamp) > lastWeek
-      ).length,
-    };
-
-    return stats;
   }
 
   async searchHistory(query) {
@@ -234,109 +246,17 @@ class HistoryManager {
     return this.history
       .filter(
         (entry) =>
-          entry.templateName.toLowerCase().includes(searchTerm) ||
-          entry.result.toLowerCase().includes(searchTerm) ||
-          Object.values(entry.inputs).some((input) =>
+          String(entry.templateName || '')
+            .toLowerCase()
+            .includes(searchTerm) ||
+          String(entry.result || '')
+            .toLowerCase()
+            .includes(searchTerm) ||
+          Object.values(entry.inputs || {}).some((input) =>
             String(input).toLowerCase().includes(searchTerm)
           )
       )
       .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  }
-
-  async exportHistory() {
-    if (!this.initialized) {
-      await this.init();
-    }
-
-    return {
-      history: this.history,
-      exportedAt: new Date().toISOString(),
-      version: '0.9.0',
-    };
-  }
-
-  async getHistoryForTemplate(templateId, limit = 10) {
-    if (!this.initialized) {
-      await this.init();
-    }
-
-    return this.history
-      .filter((entry) => entry.templateId === templateId)
-      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-      .slice(0, limit)
-      .map((entry) => ({
-        id: entry.id,
-        inputs: entry.inputs,
-        result: entry.result,
-        status: entry.status,
-        timestamp: entry.timestamp,
-        formattedTime: formatRelativeTime(entry.timestamp),
-        duration: entry.duration,
-      }));
-  }
-
-  async getFavoriteTemplates(limit = 5) {
-    if (!this.initialized) {
-      await this.init();
-    }
-
-    const templateUsage = {};
-
-    this.history.forEach((entry) => {
-      if (entry.status === HISTORY_STATUS.COMPLETED) {
-        const key = entry.templateId;
-        if (!templateUsage[key]) {
-          templateUsage[key] = {
-            templateId: entry.templateId,
-            templateName: entry.templateName,
-            count: 0,
-            lastUsed: entry.timestamp,
-          };
-        }
-        templateUsage[key].count++;
-        if (new Date(entry.timestamp) > new Date(templateUsage[key].lastUsed)) {
-          templateUsage[key].lastUsed = entry.timestamp;
-        }
-      }
-    });
-
-    return Object.values(templateUsage)
-      .sort((a, b) => b.count - a.count)
-      .slice(0, limit);
-  }
-
-  on(event, callback) {
-    if (!this.listeners.has(event)) {
-      this.listeners.set(event, []);
-    }
-    this.listeners.get(event).push(callback);
-  }
-
-  off(event, callback) {
-    if (!this.listeners.has(event)) {
-      return;
-    }
-
-    const callbacks = this.listeners.get(event);
-    const index = callbacks.indexOf(callback);
-    if (index > -1) {
-      callbacks.splice(index, 1);
-    }
-  }
-
-  emit(event, data) {
-    if (!this.listeners.has(event)) {
-      return;
-    }
-
-    const callbacks = this.listeners.get(event);
-    callbacks.forEach((callback) => {
-      try {
-        callback(data);
-      } catch (error) {
-        console.error(`Error in event listener for ${event}:`, error);
-      }
-    });
   }
 }
 

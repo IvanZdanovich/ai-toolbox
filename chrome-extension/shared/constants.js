@@ -1,24 +1,44 @@
-export const STORAGE_KEYS = {
-  TEMPLATES: 'templates',
-  HISTORY: 'history',
-  SETTINGS: 'settings',
-  TEMPLATES_SEEDED: 'templates_seeded',
-  LAST_ACTIVE_SECTION: 'last_active_section',
-  LAST_ACTIVE_PAGE: 'last_active_page',
+import { AI_PROVIDERS, PROVIDERS, PROVIDER_IDS } from './ai/providers.js';
+import {
+  MAX_TEMPLATES,
+  MAX_TEMPLATE_NAME_LENGTH,
+  MAX_TEMPLATE_DESCRIPTION_LENGTH,
+  MAX_TEMPLATE_PROMPT_LENGTH,
+  MAX_MENU_TEMPLATES,
+} from '../constraints/template.constraints.js';
+import { MAX_MENU_ENTRIES } from '../constraints/quick-access.constraints.js';
+import {
+  MAX_WORKFLOWS,
+  MAX_WORKFLOW_STEPS,
+} from '../constraints/workflow.constraints.js';
+import {
+  MAX_AGENT_ITERATIONS,
+  DEFAULT_AGENT_ITERATIONS,
+  MAX_TOOL_OUTPUT_CHARS,
+} from '../constraints/agent.constraints.js';
+import {
+  MAX_HISTORY_ENTRIES,
+  HISTORY_ENTRY_CHOICES,
+  HISTORY_AGE_CHOICES_DAYS,
+  DEFAULT_HISTORY_AGE_DAYS,
+} from '../constraints/history.constraints.js';
+import {
+  STORAGE_CHUNK_SIZE,
+  STORAGE_KEYS,
+} from '../constraints/storage.constraints.js';
+
+export { EXTENSION_VERSION } from '../constraints/version.constraints.js';
+export { STORAGE_KEYS };
+
+export const WORKFLOW_STEP_TYPES = {
+  PROMPT: 'prompt',
+  AGENT: 'agent',
+  TEMPLATE: 'template',
 };
 
-export const AI_PROVIDERS = {
-  MOCK: 'mock',
-  OPENAI: 'openai',
-  CLAUDE: 'claude',
-  GEMINI: 'gemini',
-  LLAMA: 'llama',
-  GROK: 'grok',
-};
-
-export const TEMPLATE_STATUS = {
+export const RUN_STATUS = {
   PENDING: 'pending',
-  PROCESSING: 'processing',
+  RUNNING: 'running',
   COMPLETED: 'completed',
   FAILED: 'failed',
 };
@@ -26,42 +46,64 @@ export const TEMPLATE_STATUS = {
 export const HISTORY_STATUS = {
   COMPLETED: 'completed',
   FAILED: 'failed',
-  PROCESSING: 'processing',
+  CANCELLED: 'cancelled',
 };
+
+// One empty slot per known provider, so settings.apiKeys always has the full
+// shape regardless of which providers existed when the settings were written.
+export const EMPTY_API_KEYS = Object.fromEntries(
+  PROVIDER_IDS.map((id) => [id, ''])
+);
+
+// Per-provider model / endpoint overrides, seeded from the registry defaults.
+export const DEFAULT_PROVIDER_CONFIG = Object.fromEntries(
+  PROVIDER_IDS.map((id) => [
+    id,
+    { model: PROVIDERS[id].defaultModel || '', baseUrl: '' },
+  ])
+);
 
 export const DEFAULT_SETTINGS = {
-  apiKey: '', // Legacy field, kept for backward compatibility
   provider: AI_PROVIDERS.MOCK,
-  defaultProvider: AI_PROVIDERS.MOCK,
-  theme: 'auto',
-  geminiModel: 'gemini-2.0-flash-exp',
   // API keys stored per provider
-  apiKeys: {
-    openai: '',
-    claude: '',
-    gemini: '',
-    llama: '',
-    grok: '',
-  },
+  apiKeys: { ...EMPTY_API_KEYS },
+  providerConfig: structuredClone(DEFAULT_PROVIDER_CONFIG),
 };
 
+// Aggregated for the app's existing call sites; every value is declared
+// once in constraints/ and only re-exported here.
 export const LIMITS = {
-  MAX_TEMPLATES: 50,
-  MAX_HISTORY_ENTRIES: 100,
-  MAX_TEMPLATE_NAME_LENGTH: 50,
-  MAX_TEMPLATE_DESCRIPTION_LENGTH: 200,
-  MAX_TEMPLATE_PROMPT_LENGTH: 2000,
-  STORAGE_CHUNK_SIZE: 7000, // Chrome storage sync item limit is 8KB
+  MAX_TEMPLATES,
+  MAX_WORKFLOWS,
+  MAX_WORKFLOW_STEPS,
+  MAX_AGENT_ITERATIONS,
+  DEFAULT_AGENT_ITERATIONS,
+  MAX_HISTORY_ENTRIES,
+  HISTORY_ENTRY_CHOICES,
+  HISTORY_AGE_CHOICES_DAYS,
+  DEFAULT_HISTORY_AGE_DAYS,
+  MAX_TEMPLATE_NAME_LENGTH,
+  MAX_TEMPLATE_DESCRIPTION_LENGTH,
+  MAX_TEMPLATE_PROMPT_LENGTH,
+  MAX_TOOL_OUTPUT_CHARS,
+  STORAGE_CHUNK_SIZE,
+  MAX_MENU_TEMPLATES,
+  MAX_MENU_ENTRIES,
 };
 
 export const EVENTS = {
   TEMPLATE_CREATED: 'template-created',
   TEMPLATE_UPDATED: 'template-updated',
   TEMPLATE_DELETED: 'template-deleted',
-  TEMPLATE_EXECUTED: 'template-executed',
   HISTORY_UPDATED: 'history-updated',
-  SETTINGS_UPDATED: 'settings-updated',
+  WORKFLOW_CREATED: 'workflow-created',
+  WORKFLOW_UPDATED: 'workflow-updated',
+  WORKFLOW_DELETED: 'workflow-deleted',
 };
+
+// Under every demo reply, so that it is never taken for a real answer.
+export const MOCK_NOTE =
+  'This is a placeholder from the demo provider, not a real answer. Choose an AI provider in Settings to get real ones.';
 
 export const MOCK_RESPONSES = [
   'This is a mock AI response. The actual AI integration would process your template here.',

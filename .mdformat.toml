@@ -1,0 +1,4 @@
+# Prose is hard-wrapped at 250 columns. catalog/ and .claude/ carry their own file, because
+# the nearest one wins and a unit keeps the line breaks it was written with.
+wrap = 250
+number = true

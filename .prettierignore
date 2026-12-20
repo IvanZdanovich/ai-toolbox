@@ -4,3 +4,11 @@ package-lock.json
 *.min.css
 dist/
 build/
+coverage/
+.sonar/
+.scannerwork/
+# Markdown is formatted by mdformat with ai-core's settings (npm run format:md).
+*.md
+
+# Installed and kept up to date by ai-core; not edited here.
+.claude/skills/

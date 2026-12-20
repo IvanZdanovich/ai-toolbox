@@ -1,0 +1,3 @@
+# A SKILL.md and a rule file hold one rule per line by design, so their line breaks are kept.
+wrap = "keep"
+number = true

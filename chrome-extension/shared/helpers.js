@@ -1,23 +1,13 @@
 import { LIMITS } from './constants.js';
 
 export function generateId() {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2);
+  return crypto.randomUUID();
 }
 
-export function formatDate(date) {
-  if (typeof date === 'string') {
-    date = new Date(date);
-  }
-  return date.toLocaleString();
-}
-
-export function formatRelativeTime(date) {
-  if (typeof date === 'string') {
-    date = new Date(date);
-  }
-
-  const now = new Date();
-  const diffInSeconds = Math.floor((now - date) / 1000);
+/** How long before `now` the date was, in words; a week or more is a date. */
+export function formatRelativeTime(date, now = Date.now()) {
+  const then = new Date(date);
+  const diffInSeconds = Math.floor((now - then) / 1000);
 
   if (diffInSeconds < 60) {
     return 'just now';
@@ -38,43 +28,77 @@ export function formatRelativeTime(date) {
     return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
   }
 
-  return formatDate(date);
+  return then.toLocaleString();
 }
 
+// Appends a suffix, trimming the base name first so the result still fits
+// within MAX_TEMPLATE_NAME_LENGTH and passes validation.
+export function suffixName(name, suffix) {
+  const max = LIMITS.MAX_TEMPLATE_NAME_LENGTH;
+  if (name.length + suffix.length <= max) {
+    return name + suffix;
+  }
+  return name.slice(0, Math.max(0, max - suffix.length)).trim() + suffix;
+}
+
+/**
+ * Everything that keeps a template from being saved, as instructions. `field`
+ * is what to correct.
+ * @returns {Array<{message: string, field: string}>}
+ */
+export function findTemplateProblems({
+  name = '',
+  description = '',
+  prompt = '',
+}) {
+  const problems = [];
+  const limit = (field, what, text, max) => {
+    if (text.length > max) {
+      problems.push({
+        message: `Shorten the ${what} by ${text.length - max} characters, to ${max}`,
+        field,
+      });
+    }
+  };
+
+  if (name.trim().length === 0) {
+    problems.push({ message: 'Give the template a name', field: 'name' });
+  }
+  limit('name', 'name', name, LIMITS.MAX_TEMPLATE_NAME_LENGTH);
+  limit(
+    'description',
+    'description',
+    description,
+    LIMITS.MAX_TEMPLATE_DESCRIPTION_LENGTH
+  );
+  if (prompt.trim().length === 0) {
+    problems.push({ message: 'Write a prompt', field: 'prompt' });
+  }
+  limit('prompt', 'prompt', prompt, LIMITS.MAX_TEMPLATE_PROMPT_LENGTH);
+
+  return problems;
+}
+
+/** The same problems, as text alone. */
 export function validateTemplate(template) {
-  const errors = [];
+  return findTemplateProblems(template).map(({ message }) => message);
+}
 
-  if (!template.name || template.name.trim().length === 0) {
-    errors.push('Template name is required');
-  } else if (template.name.length > LIMITS.MAX_TEMPLATE_NAME_LENGTH) {
-    errors.push(
-      `Template name must be ${LIMITS.MAX_TEMPLATE_NAME_LENGTH} characters or less`
-    );
+export function stripTrailingSlash(url) {
+  if (typeof url !== 'string') {
+    return url;
   }
-
-  if (
-    template.description &&
-    template.description.length > LIMITS.MAX_TEMPLATE_DESCRIPTION_LENGTH
-  ) {
-    errors.push(
-      `Template description must be ${LIMITS.MAX_TEMPLATE_DESCRIPTION_LENGTH} characters or less`
-    );
+  let end = url.length;
+  while (url[end - 1] === '/') {
+    end -= 1;
   }
-
-  if (!template.prompt || template.prompt.trim().length === 0) {
-    errors.push('Template prompt is required');
-  } else if (template.prompt.length > LIMITS.MAX_TEMPLATE_PROMPT_LENGTH) {
-    errors.push(
-      `Template prompt must be ${LIMITS.MAX_TEMPLATE_PROMPT_LENGTH} characters or less`
-    );
-  }
-
-  return errors;
+  return url.slice(0, end);
 }
 
 export function extractVariables(prompt) {
   const variables = [];
-  const regex = /\{([^}]+)\}/g;
+  // [^{}], not [^}]: a run of { with no } would be tried from every one.
+  const regex = /\{([^{}]+)\}/g;
   let match;
 
   while ((match = regex.exec(prompt)) !== null) {
@@ -87,15 +111,30 @@ export function extractVariables(prompt) {
   return variables;
 }
 
+// Sentence case, like every other label in the app: `key_points` → "Key points".
+export function variableLabel(variable) {
+  const words = variable.replace(/_/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function variablePlaceholder(variable) {
+  return `Enter ${variable.replace(/_/g, ' ')}...`;
+}
+
 export function replaceVariables(template, values) {
-  let result = template;
-
-  Object.entries(values).forEach(([key, value]) => {
-    const regex = new RegExp(`\\{\\s*${key}\\s*\\}`, 'g');
-    result = result.replace(regex, value || `{${key}}`);
+  return template.replace(/\{([^{}]+)\}/g, (match, name) => {
+    const key = name.trim();
+    return Object.hasOwn(values, key) ? String(values[key]) : match;
   });
+}
 
-  return result;
+// What a template's variables start out as, for the ones that have a default.
+export function defaultInputs(template) {
+  return Object.fromEntries(
+    (template.inputs || [])
+      .filter((input) => input.defaultValue)
+      .map((input) => [input.name, input.defaultValue])
+  );
 }
 
 export function sanitizeText(text) {
@@ -124,27 +163,41 @@ export function truncateText(text, maxLength = 100) {
 
 export function debounce(func, wait) {
   let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
+  const debounced = (...args) => {
     clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
+    timeout = setTimeout(() => func(...args), wait);
+  };
+  debounced.cancel = () => clearTimeout(timeout);
+  return debounced;
+}
+
+/**
+ * Runs each task once the one before it has settled, so a task that reads
+ * shared state sees what the previous one left there.
+ */
+export function oneAtATime() {
+  let last = Promise.resolve();
+  return (task) => {
+    const run = last.then(task);
+    last = run.catch(() => {});
+    return run;
   };
 }
 
-export function throttle(func, limit) {
-  let inThrottle;
-  return function () {
-    const args = arguments;
-    const context = this;
-    if (!inThrottle) {
-      func.apply(context, args);
-      inThrottle = true;
-      setTimeout(() => (inThrottle = false), limit);
-    }
-  };
+// Waits, or rejects as soon as `signal` is aborted.
+export function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
 }
 
 export function copyToClipboard(text) {

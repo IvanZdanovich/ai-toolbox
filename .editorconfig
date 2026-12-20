@@ -1,0 +1,11 @@
+# Markdown follows ai-core's formatting (see .mdformat.toml): prose is
+# hard-wrapped at 250 columns by mdformat, so editors wrap at the same place.
+# Everything else is prettier's (.prettierrc).
+root = true
+
+[*.md]
+indent_size = 1
+max_line_length = 250
+trim_trailing_whitespace = false
+ij_wrap_on_typing = true
+ij_visual_guides = 250

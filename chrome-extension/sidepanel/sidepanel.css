@@ -48,6 +48,7 @@ html {
 
 .nav-tabs {
   display: flex;
+  height: var(--header-height);
   border-bottom: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
   flex-shrink: 0;
@@ -55,15 +56,20 @@ html {
 
 .nav-tab {
   flex: 1;
-  padding: var(--spacing-sm) var(--spacing-md);
+  min-width: 0;
+  padding: 0 var(--spacing-xxs);
   background: none;
   border: none;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
   border-bottom: 2px solid transparent;
+  position: relative;
+  white-space: nowrap;
 }
 
 .nav-tab:hover {
@@ -72,24 +78,169 @@ html {
 }
 
 .nav-tab.active {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
+  color: var(--color-primary-text);
   background: var(--color-background);
+}
+
+.nav-tab.active::after {
+  content: '';
+  position: absolute;
+  left: var(--spacing-sm);
+  right: var(--spacing-sm);
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--gradient-accent);
+}
+
+/* Second row: open template/workflow editor tabs. Pill-shaped so they read
+   as a distinct, dismissable layer under the main Templates/Workflows/History
+   tabs, and several can stay open — including several for the same item. */
+.browser-ai-hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  background: var(--color-background);
+  border-bottom: var(--border-width) solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
+  flex-shrink: 0;
+}
+
+.browser-ai-hint.hidden {
+  display: none;
+}
+
+.browser-ai-hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.editor-tabs-row {
+  display: flex;
+  align-items: center;
+
+  /* One row, however many are open: wrapped rows pushed the form down.
+     Scrolling sideways clips top and bottom too, so the row keeps room above
+     and below the pills for the selected one's focus ring. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: var(--spacing-xs, 4px);
+  min-height: var(--tabs-row-height);
+  padding: 6px var(--spacing-sm);
+  background: var(--color-background);
+  border-bottom: var(--border-width) solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.nav-tab-editor {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  padding: 4px var(--spacing-sm);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+/* The pill's own border marks the selected one. */
+.nav-tab-editor.active::after {
+  content: none;
+}
+
+.nav-tab-editor:hover {
+  border-color: var(--color-border-hover);
+  color: var(--color-text-primary);
+}
+
+.nav-tab-editor.active {
+  border-color: var(--color-primary);
+  color: var(--color-primary-text);
+  background: color-mix(
+    in srgb,
+    var(--color-primary) 10%,
+    var(--color-surface)
+  );
+}
+
+.nav-tab-order {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-background-hover);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.nav-tab-editor.active .nav-tab-order {
+  background: var(--color-primary-solid);
+  color: #fff;
+}
+
+.nav-tab-editor .nav-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px calc(-1 * var(--spacing-xs)) -2px 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.nav-tab-close:hover {
+  background: var(--color-background-hover);
 }
 
 /* ========================================
    FOOTER - Sidepanel footer
    ======================================== */
 
+/* A row of its own between the content and the footer. */
+.toast-container {
+  position: relative;
+  flex-shrink: 0;
+  max-height: 40vh;
+  overflow: hidden auto;
+  padding-inline: var(--spacing-sm);
+}
+
 .sidepanel-footer {
   flex-shrink: 0;
-  padding: var(--spacing-sm) var(--spacing-md);
+  display: flex;
+  align-items: center;
+  height: var(--header-height);
+  padding: 0 var(--spacing-md);
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
 
 .footer-content {
   display: flex;
+  flex: 1;
   align-items: center;
   justify-content: space-between;
 }
@@ -99,11 +250,16 @@ html {
 }
 
 .footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--bar-button-size);
+  height: var(--bar-button-size);
   background: none;
   border: none;
   font-size: var(--font-size-lg);
   cursor: pointer;
-  padding: var(--spacing-sm);
+  padding: 0 var(--spacing-xs);
   border-radius: var(--border-radius);
   transition: background-color var(--transition-fast);
   color: var(--color-text-secondary);
@@ -114,6 +270,78 @@ html {
   color: var(--color-text-primary);
 }
 
+/* Chat and full screen say what they do when pointed at: the bubble types,
+   the corners open out. Movement only, so it stays on the compositor; with
+   reduced motion the dots fade in turn instead and the corners stay put. */
+.footer-btn .chat-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.footer-btn:is(:hover, :focus-visible) .chat-dot {
+  animation: chat-typing 900ms ease-in-out infinite;
+}
+
+.footer-btn .chat-dot:nth-child(3) {
+  animation-delay: 150ms;
+}
+
+.footer-btn .chat-dot:nth-child(4) {
+  animation-delay: 300ms;
+}
+
+@keyframes chat-typing {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+
+  30% {
+    transform: translateY(-2px);
+  }
+}
+
+.footer-btn .expand-corner {
+  transition: transform 200ms ease-out;
+}
+
+.footer-btn:is(:hover, :focus-visible) .expand-corner {
+  transform: translate(var(--dx), var(--dy));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Over base.css's rule, which would play it once, near instantly. */
+  .footer-btn:is(:hover, :focus-visible) .chat-dot {
+    animation-name: chat-dots-fade;
+    animation-timing-function: linear;
+    animation-duration: 900ms !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .footer-btn:is(:hover, :focus-visible) .expand-corner {
+    transform: none;
+  }
+}
+
+@keyframes chat-dots-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.footer-btn-text {
+  gap: var(--spacing-xs);
+  padding: 0 var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
 .footer-btn-right {
   order: 3;
 }
@@ -122,18 +350,18 @@ html {
    MAIN CONTENT AREA
    ======================================== */
 
+/* Positioned so that what sits absolutely inside it (screen-reader-only text
+   such as a chat's announcer) is placed and clipped here. Otherwise it is
+   placed against the page, stretches it past the panel, and the whole page
+   scrolls, taking the bottom bar with it. */
 .sidepanel-content {
+  position: relative;
   flex: 1;
   overflow-y: auto;
   padding: var(--spacing-sm);
-}
 
-.section {
-  display: none;
-}
-
-.section.active {
-  display: block;
+  /* Keeps a field reached with Tab clear of the buttons at the bottom. */
+  scroll-padding-bottom: 64px;
 }
 
 .section-header {
@@ -160,22 +388,171 @@ html {
 }
 
 /* ========================================
+   EDITOR TABS - Template/workflow edit & run
+   ======================================== */
+
+.editor-tab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-md);
+}
+
+.editor-tab-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-tab-actions {
+  display: flex;
+  gap: var(--spacing-sm);
+  flex-shrink: 0;
+}
+
+.editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
+  padding: var(--spacing-sm) 0;
+  border-top: 1px solid var(--color-border);
+
+  /* In reach however long the form is. The offset cancels the padding of
+     .sidepanel-content, which would leave a gap below. */
+  position: sticky;
+  bottom: calc(-1 * var(--spacing-sm));
+  z-index: 10;
+  background: var(--color-background);
+}
+
+/* ========================================
    SEARCH BOX
    ======================================== */
 
 .search-box {
+  position: relative;
   flex: 1;
   max-width: 300px;
   min-width: 150px;
 }
 
+.search-box-icon {
+  position: absolute;
+  left: var(--spacing-sm);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
 .search-box .form-input {
   height: var(--button-height);
+  padding-left: calc(var(--spacing-sm) * 2 + 1em);
   font-size: var(--font-size-xs);
 }
 
 .search-box .form-input::placeholder {
   font-size: var(--font-size-xs);
+}
+
+/* Live results dropdown under a search box: typing lists matching
+   templates/workflows/history entries to jump straight to; pressing Enter
+   with no item picked instead sends the typed text to the AI as a new
+   chat — so the two actions stay distinct even though they share one input. */
+.search-dropdown {
+  position: absolute;
+  top: calc(100% + var(--spacing-xs));
+  right: 0;
+
+  /* As wide as the panel: the box it hangs from shares its row with a button. */
+  width: max(100%, min(100vw - 2 * var(--spacing-sm), 420px));
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-md);
+  max-height: 320px;
+  overflow-y: auto;
+  z-index: 20;
+}
+
+.search-dropdown.hidden {
+  display: none;
+}
+
+.search-dropdown-item {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  background: none;
+  border: none;
+  border-bottom: var(--border-width) solid var(--color-border);
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+}
+
+.search-dropdown-item:last-child {
+  border-bottom: none;
+}
+
+.search-dropdown-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-dropdown-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm);
+  cursor: pointer;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary-text);
+}
+
+.search-dropdown-ask-text {
+  overflow-wrap: anywhere;
+}
+
+.search-dropdown-ask kbd {
+  flex-shrink: 0;
+  padding: 0 var(--spacing-xs);
+  border: var(--border-width) solid var(--color-border-hover);
+  border-radius: var(--border-radius);
+  font-family: inherit;
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-secondary);
+}
+
+/* .active is the arrow-key position. Focus never leaves the input in a
+   combobox, so the highlight has to be painted, not inherited from :focus. */
+.search-dropdown-item:hover,
+.search-dropdown-item.active,
+.search-dropdown-ask:hover,
+.search-dropdown-ask.active {
+  background: var(--color-background-hover);
+}
+
+.search-dropdown-item.active,
+.search-dropdown-ask.active {
+  box-shadow: inset 2px 0 0 var(--color-primary);
+}
+
+.search-dropdown-item-meta {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xxs, 0.7rem);
 }
 
 /* ========================================
@@ -188,19 +565,22 @@ html {
   gap: var(--spacing-sm);
 }
 
-/* Template card overrides for sidepanel context */
-.template-card-actions {
-  display: flex;
-  gap: var(--spacing-xs);
-  opacity: 0;
-  transition: opacity var(--transition-fast);
-}
-
-.template-card:hover .template-card-actions {
-  opacity: 1;
+/* Says what a click anywhere on the card does. */
+.card-run-hint {
+  float: right;
+  margin-left: var(--spacing-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary-text);
 }
 
 .action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  /* WCAG 2.2 Target Size (Minimum) floor; the icon inside stays 16px. */
+  min-width: 24px;
+  min-height: 24px;
   background: none;
   border: none;
   padding: var(--spacing-xs);
@@ -211,9 +591,17 @@ html {
   color: var(--color-text-secondary);
 }
 
+.step-tool {
+  margin: 0;
+}
+
 .action-btn:hover {
   background: var(--color-background-hover);
   color: var(--color-text-primary);
+}
+
+.action-btn.delete:hover {
+  color: var(--color-error);
 }
 
 /* ========================================
@@ -231,24 +619,8 @@ html {
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--border-radius-lg);
   padding: var(--spacing-sm);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  transform: translateY(0);
   box-shadow: var(--shadow-sm);
-}
-
-.history-entry:hover {
-  border-color: var(--color-primary);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-lg);
-  background: var(--color-background);
-}
-
-.history-entry-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--spacing-sm);
+  animation: chat-message-in 0.22s ease-out;
 }
 
 .history-entry-title {
@@ -256,21 +628,23 @@ html {
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
-.history-entry:hover .history-entry-title {
-  color: var(--color-primary);
-}
-
-.history-entry-time {
+.history-entry-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: var(--spacing-xs) var(--spacing-sm);
+  margin: var(--spacing-xxs) 0 var(--spacing-sm);
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
 }
 
 .status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xxs);
   padding: var(--spacing-xxs) var(--spacing-xs);
   border-radius: var(--border-radius);
   font-size: var(--font-size-xxs);
@@ -278,9 +652,22 @@ html {
   text-transform: uppercase;
 }
 
+.status-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
 .status-badge.completed {
   background: rgb(5, 150, 105, 0.1);
   color: var(--color-success);
+}
+
+.status-badge.chat {
+  background: rgb(37, 99, 235, 0.1);
+  color: var(--color-primary);
 }
 
 .status-badge.failed {
@@ -288,21 +675,56 @@ html {
   color: var(--color-error);
 }
 
+.status-badge.cancelled {
+  background: var(--color-background-hover);
+  color: var(--color-text-secondary);
+}
+
 .history-entry-inputs {
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
-  margin-bottom: var(--spacing-sm);
+  margin: 0 0 var(--spacing-sm);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .history-entry-result {
+  margin: 0 0 var(--spacing-sm);
   font-size: var(--font-size-sm);
   color: var(--color-text-primary);
   background: var(--color-background);
   padding: var(--spacing-sm);
   border-radius: var(--border-radius);
-  margin-bottom: var(--spacing-sm);
   line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.history-entry-result.folded {
+  max-height: calc(4 * 1.4em + 2 * var(--spacing-sm));
+  overflow: hidden;
+  mask-image: linear-gradient(#000 60%, transparent);
+}
+
+.history-entry-result--empty {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.history-entry-error {
+  color: var(--color-error);
+  font-style: normal;
+}
+
+.history-entry-more {
+  display: block;
+  margin: calc(-1 * var(--spacing-xs)) 0 var(--spacing-sm);
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-primary-text);
+  cursor: pointer;
 }
 
 .history-entry-actions {
@@ -318,6 +740,219 @@ html {
   text-align: center;
   padding: var(--spacing-xxl) var(--spacing-md);
   color: var(--color-text-secondary);
+}
+
+.art-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* The picture above an empty list. */
+.empty-art {
+  display: block;
+  width: 160px;
+  height: 120px;
+  margin: 0 auto var(--spacing-md);
+  animation: art-float 5s ease-in-out infinite;
+
+  --art-card: #fff;
+  --art-edge: #dbe3f0;
+  --art-line: #e5e7eb;
+  --art-ink: #94a3b8;
+}
+
+.art-ground {
+  fill: var(--art-line);
+}
+
+.art-card {
+  fill: var(--art-card);
+  stroke: var(--art-edge);
+  stroke-width: 1.5;
+}
+
+.art-card-back {
+  opacity: 0.55;
+}
+
+.art-card-mid {
+  opacity: 0.8;
+}
+
+.art-line {
+  fill: var(--art-line);
+}
+
+.art-line-strong {
+  fill: #c7d2fe;
+}
+
+.art-clock-face {
+  fill: #fff;
+}
+
+.art-clock-hands,
+.art-rewind,
+.art-flow,
+.art-check,
+.art-handle {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.art-clock-hands {
+  stroke: #6366f1;
+  stroke-width: 2.6;
+}
+
+.art-rewind {
+  stroke: #a5b4fc;
+  stroke-width: 2.5;
+  stroke-dasharray: 4 5;
+}
+
+.art-rewind-head {
+  fill: #a5b4fc;
+}
+
+.art-clock {
+  transform-origin: 120px 40px;
+  animation: art-tick 5s ease-in-out infinite;
+}
+
+.art-spark {
+  fill: #fbbf24;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: art-twinkle 2.6s ease-in-out infinite;
+}
+
+.art-spark-late {
+  animation-delay: 1.3s;
+}
+
+.art-dot {
+  fill: #c4b5fd;
+}
+
+.art-braces {
+  fill: #6366f1;
+  font: 700 26px var(--font-family-mono);
+}
+
+.art-pencil-tip {
+  fill: #fcd34d;
+}
+
+.art-flow {
+  stroke: #a5b4fc;
+  stroke-width: 3;
+  stroke-dasharray: 5 6;
+  animation: art-flow 1.6s linear infinite;
+}
+
+.art-check {
+  stroke: #fff;
+  stroke-width: 2.4;
+}
+
+.art-lens {
+  fill: rgb(255, 255, 255, 0.7);
+  stroke: #6366f1;
+  stroke-width: 4;
+}
+
+.art-handle {
+  stroke: #6366f1;
+  stroke-width: 6;
+}
+
+.art-question {
+  fill: #6366f1;
+  font: 700 18px var(--font-family-base);
+}
+
+/* The originals in the sprite are never seen, but would animate forever.
+   Their copies on screen are styled where they are shown, so keep theirs.
+   After the parts' own rules, which it overrides at the same specificity. */
+.art-sprite * {
+  animation: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .empty-art {
+    --art-card: #1f2937;
+    --art-edge: #374151;
+    --art-line: #374151;
+  }
+
+  .art-clock-face {
+    fill: #111827;
+  }
+
+  .art-line-strong {
+    fill: #4338ca;
+  }
+
+  .art-lens {
+    fill: rgb(17, 24, 39, 0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-art,
+  .empty-art * {
+    animation: none;
+  }
+}
+
+@keyframes art-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes art-tick {
+  0%,
+  80%,
+  100% {
+    transform: rotate(0);
+  }
+
+  88% {
+    transform: rotate(-8deg);
+  }
+
+  94% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes art-twinkle {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.7);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes art-flow {
+  to {
+    stroke-dashoffset: -22;
+  }
 }
 
 .empty-state h3 {
@@ -341,6 +976,10 @@ html {
   border-top: var(--border-width) solid var(--color-border);
 }
 
+.template-variables:empty {
+  display: none;
+}
+
 .variables-header h4 {
   margin: 0 0 var(--spacing-xs) 0;
   font-size: var(--font-size-sm);
@@ -355,139 +994,49 @@ html {
   color: var(--color-text-secondary);
 }
 
-.help-details {
-  margin-top: var(--spacing-sm);
-  margin-bottom: var(--spacing-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--border-radius);
-  background: var(--color-surface);
-}
-
-.help-summary {
-  padding: var(--spacing-sm);
-  cursor: pointer;
+.input-mini-label {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
-  color: var(--color-primary);
-  user-select: none;
-  list-style: none;
-}
-
-.help-summary::-webkit-details-marker {
-  display: none;
-}
-
-.help-summary::before {
-  content: '▶';
-  display: inline-block;
-  margin-right: var(--spacing-xs);
-  transition: transform 0.2s;
-}
-
-.help-details[open] .help-summary::before {
-  transform: rotate(90deg);
-}
-
-.help-summary:hover {
-  background: var(--color-background-hover);
-}
-
-.help-content {
-  padding: var(--spacing-sm);
-  padding-top: 0;
-  font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
-  line-height: 1.6;
 }
 
-.help-content p {
-  margin: 0 0 var(--spacing-xs) 0;
-}
-
-.help-content strong {
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-semibold);
-}
-
-.help-content code {
-  background: var(--color-background);
-  padding: var(--spacing-xxs) var(--spacing-xs);
-  border-radius: var(--border-radius);
-  font-family: monospace;
-  font-size: 11px;
-  color: var(--color-primary);
-}
-
-.help-example {
-  margin-top: var(--spacing-sm);
-  padding: var(--spacing-sm);
-  background: var(--color-background);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--border-radius);
-}
-
-.help-example ul {
-  margin: var(--spacing-xs) 0 0 0;
-  padding-left: var(--spacing-md);
-  list-style: disc;
-}
-
-.help-example li {
-  margin-bottom: 2px;
-}
-
-.variables-grid-header {
-  display: grid; /* Always show headers when variables exist */
-  grid-template-columns: 1fr; /* Stack on mobile */
-  gap: var(--spacing-xs);
-  margin-bottom: var(--spacing-md);
-  padding: var(--spacing-xs) var(--spacing-sm);
-  background: var(--color-surface);
-  border-radius: var(--border-radius);
-  border: 1px solid var(--color-border);
-}
-
-.grid-header-label {
-  font-size: var(--font-size-xxs);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: var(--spacing-xs) 0;
-}
-
-/* Show as grid on wider screens */
-@media (min-width: 500px) {
-  .variables-grid-header {
-    grid-template-columns: 2fr 2fr 1fr;
-    padding: var(--spacing-xs) var(--spacing-sm);
-  }
-
-  .grid-header-label {
-    padding: 0;
-  }
+.form-label-group .input-mini-label {
+  flex: 1;
 }
 
 .variable-group {
-  margin-bottom: var(--spacing-md);
+  margin-bottom: var(--spacing-xs);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--border-radius);
+  background: var(--color-surface);
 }
 
-.variable-group .form-label {
-  display: block;
-  margin-bottom: var(--spacing-xs);
+.variable-group summary {
+  min-height: 24px;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.variable-group summary code {
+  margin-right: var(--spacing-xs);
+  font-family: var(--font-family-mono);
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
-  text-transform: none;
-  letter-spacing: 0;
-  font-family: monospace;
-  background: var(--color-surface);
-  padding: var(--spacing-xs);
-  border-radius: var(--border-radius);
-  border-left: 3px solid var(--color-primary);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary-text);
+}
+
+.variable-group summary span {
+  color: var(--color-text-secondary);
+}
+
+.form-help.over-limit {
+  color: var(--color-error);
 }
 
 .variable-inputs {
+  padding: var(--spacing-xs) var(--spacing-sm) var(--spacing-sm);
   display: grid;
   gap: var(--spacing-sm);
   grid-template-columns: 1fr;
@@ -499,59 +1048,867 @@ html {
   gap: var(--spacing-xxs);
 }
 
-.input-mini-label {
-  display: block;
-  font-size: 9px;
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding-left: var(--spacing-xxs);
-}
-
 .variable-inputs .form-input {
   font-size: var(--font-size-sm);
   width: 100%;
 }
 
-.variable-input-wrapper:nth-child(1) .form-input {
-  /* Label field - slightly emphasized */
-  font-weight: var(--font-weight-medium);
-}
-
-.variable-input-wrapper:nth-child(2) .form-input {
-  /* Placeholder field */
-  font-style: italic;
-  color: var(--color-text-secondary);
-}
-
-.variable-input-wrapper:nth-child(3) .form-input {
-  /* Default value field */
-  background: var(--color-background);
-  border-style: dashed;
-}
-
 /* Responsive layout for wider panels */
 @media (min-width: 500px) {
   .variable-inputs {
-    grid-template-columns: 2fr 2fr 1fr;
-    gap: var(--spacing-xs);
-  }
-
-  .input-mini-label {
-    display: none; /* Hide mini labels when column headers are visible */
-  }
-
-  .variable-input-wrapper {
-    gap: 0;
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
 /* ========================================
-   SCROLLBAR STYLING
+   WORKFLOWS
    ======================================== */
 
-/* Scrollbar styling inherited from global styles in base.css */
+.workflows-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
 
-/* All scrollable elements use consistent theme-aware scrollbars */
+.workflow-card-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-xxs);
+  margin: var(--spacing-xs) 0;
+}
 
+.step-chip {
+  max-width: 100%;
+  padding: 1px var(--spacing-xs);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-xxs);
+  font-weight: var(--font-weight-medium);
+  background: var(--color-background-hover);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-chip-agent {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-primary-text);
+}
+
+.step-arrow {
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-secondary);
+}
+
+/* Step editor */
+
+.workflow-steps-header {
+  margin: var(--spacing-md) 0 var(--spacing-sm);
+}
+
+.workflow-steps-header h4 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.add-step-btn {
+  width: 100%;
+  margin-top: var(--spacing-sm);
+  border-style: dashed;
+  border-color: var(--color-border-hover);
+}
+
+.workflow-inputs-summary {
+  margin: var(--spacing-md) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.workflow-step-removed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border: var(--border-width) dashed var(--color-border-hover);
+  border-radius: var(--border-radius-lg);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+/* What a prompt can refer to, inserted by clicking */
+
+/* What a chat reply used: see .chat-note further down */
+.chat-note summary {
+  min-height: 24px;
+  cursor: pointer;
+}
+
+/* Undo, redo, copy and clear, under a large text field */
+.text-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-xs);
+}
+
+.text-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--border-radius);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.text-tool:hover {
+  background: var(--color-background-hover);
+  color: var(--color-text-primary);
+}
+
+.text-tool[aria-disabled='true'] {
+  background: none;
+  color: var(--color-text-secondary);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.reference-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.reference-chips-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.reference-chip {
+  max-width: 100%;
+  min-height: 24px;
+  padding: 0 var(--spacing-sm);
+  border: var(--border-width) solid var(--color-border-hover);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-primary-text);
+  font-size: var(--font-size-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.reference-chip:hover {
+  border-color: var(--color-primary);
+  background: var(--color-background-hover);
+}
+
+.field-warning {
+  margin: var(--spacing-xs) 0 0;
+  padding-left: var(--spacing-sm);
+  border-left: 3px solid var(--color-warning);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+}
+
+.step-options summary,
+.run-step-output summary {
+  width: fit-content;
+  padding: var(--spacing-xs) 0;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-primary-text);
+  cursor: pointer;
+}
+
+.step-options[open] summary {
+  margin-bottom: var(--spacing-xs);
+}
+
+.form-errors {
+  margin-top: var(--spacing-md);
+  padding: var(--spacing-sm);
+  border: var(--border-width) solid var(--color-error);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-sm);
+}
+
+.form-errors p {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.form-errors ul {
+  margin: var(--spacing-xs) 0 0;
+  padding-left: var(--spacing-md);
+}
+
+.link-btn {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-error);
+  font-size: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.workflow-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.workflow-step {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  padding: var(--spacing-sm);
+  background: var(--color-background);
+}
+
+.workflow-step-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  margin-bottom: var(--spacing-sm);
+}
+
+.workflow-step-index {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-primary-solid);
+  color: #fff;
+  font-size: var(--font-size-xxs);
+  font-weight: var(--font-weight-bold);
+}
+
+.workflow-step-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.workflow-step-actions .action-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.workflow-step-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.workflow-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+.workflow-field .form-help {
+  margin: 0;
+}
+
+.step-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+/* Asked only of a step that may use the browser tab. */
+.workflow-step:not(:has(.step-tool[data-tool='browser']:checked))
+  .step-browse-signed-in {
+  display: none;
+}
+
+.step-tool-label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-height: 24px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+/* Run timeline */
+
+.run-step-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-xs);
+  padding: var(--spacing-sm);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--border-radius);
+}
+
+.run-step-question {
+  margin: 0;
+  white-space: pre-line;
+  color: var(--color-text-primary);
+}
+
+.run-step-ask-actions {
+  display: flex;
+  gap: var(--spacing-xs);
+}
+
+.run-description {
+  margin: 0 0 var(--spacing-md);
+}
+
+.run-description:empty {
+  display: none;
+}
+
+.run-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
+  padding: var(--spacing-sm);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  background: var(--color-surface);
+}
+
+.run-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+}
+
+.run-step-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  height: 20px;
+  border: 2px solid var(--color-border-hover);
+  border-radius: 50%;
+  font-size: var(--font-size-xxs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-secondary);
+}
+
+.run-step-status[data-status='running'] {
+  border-color: var(--color-border-hover);
+  border-top-color: var(--color-primary);
+  color: transparent;
+  animation: run-step-spin 0.8s linear infinite;
+}
+
+.run-step-status[data-status='completed'] {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.run-step-status[data-status='failed'] {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+@keyframes run-step-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.run-step-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.run-step-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.run-step-detail {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* What a template or workflow run came to */
+
+.execute-result,
+.execute-error {
+  margin-top: var(--spacing-md);
+}
+
+.result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-xs);
+}
+
+.result-header h3 {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Plain text from a model: its line breaks are the only formatting it has. */
+.result-content {
+  padding: var(--spacing-sm);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--border-radius);
+  background: var(--color-surface);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-xs);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.execute-error .error-message {
+  margin: 0;
+  padding: var(--spacing-sm);
+  border: var(--border-width) solid var(--color-error);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Follow-up chat thread under a completed template/workflow run */
+
+.chat-section {
+  margin-top: var(--spacing-lg);
+  padding-top: var(--spacing-md);
+  border-top: 1px solid var(--color-border);
+}
+
+.chat-section-title {
+  margin: 0 0 var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  background: var(--color-background);
+}
+
+.chat-thread:empty {
+  display: none;
+}
+
+/* Yours on the right, replies on the left, as in any messenger. */
+.chat-message {
+  position: relative;
+  max-width: 88%;
+  animation: chat-message-in 0.22s ease-out;
+}
+
+.chat-message-content {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-message--user {
+  align-self: flex-end;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-radius: 14px 14px 4px;
+  background: var(--color-primary-solid);
+}
+
+.chat-message--user .chat-message-content {
+  color: #fff;
+}
+
+.chat-message--assistant {
+  align-self: flex-start;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--color-surface);
+}
+
+.chat-message-content.markdown {
+  white-space: normal;
+}
+
+.markdown > * {
+  margin: 0 0 var(--spacing-xs);
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-left: 1.3em;
+}
+
+.chat-message .markdown code {
+  font-family: var(--font-family-mono);
+  font-size: 0.92em;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--color-background);
+}
+
+.markdown pre {
+  overflow-x: auto;
+  padding: var(--spacing-sm);
+  border-radius: var(--border-radius);
+  background: var(--color-background);
+}
+
+.chat-message .markdown pre code {
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+
+.markdown blockquote {
+  padding-left: var(--spacing-sm);
+  border-left: 3px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.markdown .md-heading {
+  font-weight: var(--font-weight-semibold);
+}
+
+.markdown a {
+  color: var(--color-primary-text);
+}
+
+.chat-message-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--spacing-xxs);
+}
+
+.chat-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xxs);
+  min-height: 24px;
+  padding: 0 var(--spacing-xs);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--border-radius);
+  background: none;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.chat-copy-btn:hover,
+.chat-copy-btn:focus-visible {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+}
+
+.chat-copy-btn.copied {
+  color: var(--color-success);
+}
+
+.chat-code-block {
+  position: relative;
+}
+
+/* Room above the code for its button, so it covers none of it. */
+.chat-message .chat-code-block pre {
+  padding-top: 32px;
+}
+
+.chat-code-copy-btn {
+  position: absolute;
+  top: var(--spacing-xxs);
+  right: var(--spacing-xxs);
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.chat-typing {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  animation: chat-message-in 0.22s ease-out;
+}
+
+.chat-typing.hidden,
+.chat-error.hidden {
+  display: none;
+}
+
+.chat-typing-dots {
+  display: inline-flex;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+}
+
+.chat-typing .chat-typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-text-secondary);
+  animation: chat-dot 1.2s ease-in-out infinite;
+}
+
+.chat-typing .chat-typing-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.chat-typing .chat-typing-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.chat-error {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
+  padding: var(--spacing-sm);
+  border: var(--border-width) solid var(--color-error);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-sm);
+  color: var(--color-error);
+}
+
+.chat-error p {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@keyframes chat-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes chat-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.chat-intro {
+  margin-bottom: var(--spacing-sm);
+}
+
+.chat-note {
+  align-self: stretch;
+  max-width: none;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.chat-note-values {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--spacing-xxs) var(--spacing-sm);
+  margin: var(--spacing-xs) 0 0;
+}
+
+.chat-note-values dt {
+  font-family: var(--font-family-mono);
+}
+
+.chat-note-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The thread grows with the page rather than scrolling in a box of its own,
+   and the message box stays pinned at the foot of the panel while it does.
+   The negative offset covers the content's bottom padding, which would
+   otherwise leave a strip where the thread shows through under the box. */
+.chat-form {
+  position: sticky;
+  bottom: calc(-1 * var(--spacing-sm));
+  margin-top: var(--spacing-sm);
+  padding-block: var(--spacing-sm) calc(var(--spacing-xs) + var(--spacing-sm));
+  background: var(--color-background);
+}
+
+.chat-message,
+.chat-typing {
+  /* Clear of the pinned message box when scrolled into view. */
+  scroll-margin-bottom: 120px;
+}
+
+.chat-input {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  resize: none;
+}
+
+/* Under the box: what the keys do, and Send at the right, where the thumb
+   and the eye end up after typing. */
+.chat-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
+}
+
+.chat-keys-hint {
+  margin: 0;
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-secondary);
+}
+
+/* The chat tab is all conversation: the thread takes the panel, the message
+   box stays at its foot. */
+.chat-tab .chat-section {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.chat-tab .chat-thread {
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+/* ========================================
+   FULL SCREEN
+   ======================================== */
+
+/* Wider than a side panel gets: lists become columns, and forms stop growing
+   where lines are still comfortable to read. The bars stay full width with
+   their contents in line with the page below. */
+@media (min-width: 900px) {
+  .nav-tabs,
+  .editor-tabs-row,
+  .sidepanel-content,
+  .toast-container,
+  .sidepanel-footer {
+    padding-inline: max(var(--spacing-md), (100% - 1080px) / 2);
+  }
+
+  .nav-tab {
+    flex: 0 0 160px;
+  }
+
+  .nav-tab-editor {
+    flex: 0 0 auto;
+  }
+
+  .templates-list,
+  .workflows-list,
+  .history-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--spacing-md);
+  }
+
+  .editor-tab-section {
+    max-width: 760px;
+  }
+}
+
+.run-showcase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-xs);
+}
+
+.run-showcase > .btn {
+  align-self: flex-start;
+}
+
+.run-showcase-player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-sm);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--border-radius);
+}
+
+.run-showcase-progress,
+.run-showcase-status {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.run-showcase-note {
+  margin: 0;
+}
+
+.run-showcase-progress:empty,
+.run-showcase-note:empty,
+.run-showcase-status:empty {
+  display: none;
+}
+
+.run-showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+}

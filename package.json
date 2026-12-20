@@ -1,21 +1,33 @@
 {
   "name": "ai-toolbox",
-  "version": "0.9.0",
+  "version": "1.1.0",
   "description": "",
-  "main": "index.js",
   "scripts": {
-    "test": "vitest run --config chrome-extension/vitest.config.js",
-    "test:watch": "vitest --config chrome-extension/vitest.config.js",
-    "test:coverage": "vitest run --config chrome-extension/vitest.config.js --coverage",
-    "test:ui": "vitest --config chrome-extension/vitest.config.js --ui",
-    "test:integration": "vitest run --config chrome-extension/vitest.config.js tests/integration",
+    "test": "vitest run --config dev/vitest.config.js",
+    "icons": "node dev/tools/build-icons.js",
+    "store-images": "node dev/tools/build-store-images.js",
+    "test:watch": "vitest --config dev/vitest.config.js",
+    "test:coverage": "vitest run --config dev/vitest.config.js --coverage",
+    "test:integration": "vitest run --config dev/vitest.config.js dev/reqs/integration",
+    "test:e2e": "playwright test --config dev/playwright.config.js",
+    "test:e2e:headed": "playwright test --config dev/playwright.config.js --headed",
+    "test:e2e:ui": "playwright test --config dev/playwright.config.js --ui",
+    "test:cross": "vitest run --config dev/vitest.config.js dev/reqs/cross",
+    "examples": "node dev/tools/run-examples.js",
+    "test:smoke": "node --test --test-concurrency=1 dev/reqs/browser/*.smoke.js",
     "lint": "npm run lint:js && npm run lint:css && npm run lint:html",
-    "lint:js": "eslint chrome-extension/**/*.js",
-    "lint:css": "stylelint chrome-extension/**/*.css",
+    "lint:js": "eslint \"chrome-extension/**/*.js\" \"dev/**/*.js\" eslint.config.js",
+    "lint:css": "stylelint \"chrome-extension/**/*.css\"",
     "lint:html": "htmlhint chrome-extension/sidepanel/*.html chrome-extension/settings/*.html",
     "lint:fix": "npm run lint:js -- --fix && npm run lint:css -- --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format": "prettier --write . && npm run format:md",
+    "format:check": "prettier --check . && npm run format:md:check",
+    "sonar": "node dev/tools/sonar.js",
+    "package": "node dev/tools/package.js",
+    "sonar:stop": "docker compose -f dev/sonar/compose.sonar.yaml stop",
+    "sonar:reset": "docker compose -f dev/sonar/compose.sonar.yaml down --volumes && rm -rf .sonar .scannerwork",
+    "format:md": "uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.1.2 --with markdown-it-py==4.2.0 --with mdit-py-plugins==0.6.1 mdformat README.md PRIVACY.md docs dev .claude/skills",
+    "format:md:check": "uvx --from mdformat==1.0.0 --with mdformat-gfm==1.0.0 --with mdformat-frontmatter==2.1.2 --with markdown-it-py==4.2.0 --with mdit-py-plugins==0.6.1 mdformat --check README.md PRIVACY.md docs dev .claude/skills"
   },
   "private": true,
   "repository": {
@@ -24,22 +36,31 @@
   },
   "keywords": [],
   "author": "Ivan Zdanovich",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "bugs": {
     "url": "https://github.com/IvanZdanovich/ai-toolbox/issues"
   },
   "homepage": "https://github.com/IvanZdanovich/ai-toolbox#readme",
   "devDependencies": {
-    "@eslint/js": "^9.34.0",
-    "@vitest/coverage-v8": "^2.1.0",
-    "@vitest/ui": "^2.1.0",
-    "eslint": "^9.34.0",
-    "htmlhint": "^1.6.3",
-    "jsdom": "^25.0.0",
-    "prettier": "^3.6.2",
-    "stylelint": "^16.23.1",
-    "stylelint-config-standard": "^39.0.0",
-    "vitest": "^2.1.0"
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "chrome-devtools-mcp": "^1.16.0",
+    "eslint": "^10.17.0",
+    "htmlhint": "^1.9.2",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.2",
+    "stylelint": "^18.2.0",
+    "stylelint-config-standard": "^41.1.0",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "htmlhint": {
+      "glob": "^14.0.9"
+    }
   }
 }

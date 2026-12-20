@@ -7,33 +7,321 @@
     <link rel="stylesheet" href="../styles/variables.css" />
     <link rel="stylesheet" href="../styles/base.css" />
     <link rel="stylesheet" href="../styles/components.css" />
+    <link rel="stylesheet" href="../styles/icons.css" />
     <link rel="stylesheet" href="sidepanel.css" />
   </head>
   <body>
+    <!-- SVG Icon Sprite -->
+    <!-- Pictures for the empty lists. Not display:none, which would keep
+         Chrome from painting their gradients. -->
+    <svg
+      class="art-sprite"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <defs>
+        <linearGradient id="art-accent" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#3b82f6" />
+          <stop offset="1" stop-color="#8b5cf6" />
+        </linearGradient>
+        <radialGradient id="art-glow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.22" />
+          <stop offset="1" stop-color="#3b82f6" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <symbol id="art-history" viewBox="0 0 160 120">
+        <ellipse cx="80" cy="62" rx="70" ry="54" fill="url(#art-glow)" />
+        <ellipse class="art-ground" cx="80" cy="108" rx="44" ry="4" />
+        <rect
+          class="art-card art-card-back"
+          x="34"
+          y="30"
+          width="72"
+          height="52"
+          rx="8"
+          transform="rotate(-8 70 56)"
+        />
+        <rect
+          class="art-card art-card-mid"
+          x="40"
+          y="36"
+          width="72"
+          height="52"
+          rx="8"
+          transform="rotate(-3 76 62)"
+        />
+        <g class="art-card-front">
+          <rect class="art-card" x="46" y="44" width="72" height="54" rx="8" />
+          <circle cx="58" cy="57" r="4" fill="url(#art-accent)" />
+          <rect
+            class="art-line art-line-strong"
+            x="66"
+            y="54"
+            width="34"
+            height="5"
+            rx="2.5"
+          />
+          <rect class="art-line" x="56" y="68" width="52" height="4" rx="2" />
+          <rect class="art-line" x="56" y="77" width="44" height="4" rx="2" />
+          <rect class="art-line" x="56" y="86" width="30" height="4" rx="2" />
+        </g>
+        <g class="art-clock">
+          <path class="art-rewind" d="M101 22a26 26 0 1 1-5 6" />
+          <path class="art-rewind-head" d="M92 21l4 8 7-6z" />
+          <circle cx="120" cy="40" r="19" fill="url(#art-accent)" />
+          <circle class="art-clock-face" cx="120" cy="40" r="14" />
+          <path class="art-clock-hands" d="M120 31v9l6 4" />
+          <circle cx="120" cy="40" r="1.8" fill="url(#art-accent)" />
+        </g>
+        <path class="art-spark" d="M28 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
+        <path
+          class="art-spark art-spark-late"
+          d="M146 78l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z"
+        />
+        <circle class="art-dot" cx="20" cy="70" r="2.5" />
+        <circle class="art-dot" cx="138" cy="102" r="2" />
+      </symbol>
+      <symbol id="art-templates" viewBox="0 0 160 120">
+        <ellipse cx="80" cy="62" rx="70" ry="54" fill="url(#art-glow)" />
+        <ellipse class="art-ground" cx="80" cy="108" rx="40" ry="4" />
+        <rect class="art-card" x="48" y="20" width="64" height="82" rx="9" />
+        <text class="art-braces" x="80" y="56" text-anchor="middle">{ }</text>
+        <rect
+          class="art-line art-line-strong"
+          x="60"
+          y="68"
+          width="40"
+          height="5"
+          rx="2.5"
+        />
+        <rect class="art-line" x="60" y="79" width="32" height="4" rx="2" />
+        <rect class="art-line" x="60" y="88" width="24" height="4" rx="2" />
+        <g class="art-pencil" transform="rotate(35 120 70)">
+          <rect
+            x="114"
+            y="44"
+            width="10"
+            height="40"
+            rx="2"
+            fill="url(#art-accent)"
+          />
+          <path class="art-pencil-tip" d="M114 84h10l-5 10z" />
+        </g>
+        <path class="art-spark" d="M30 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
+        <circle class="art-dot" cx="138" cy="30" r="2.5" />
+      </symbol>
+      <symbol id="art-workflows" viewBox="0 0 160 120">
+        <ellipse cx="80" cy="62" rx="70" ry="54" fill="url(#art-glow)" />
+        <ellipse class="art-ground" cx="80" cy="108" rx="46" ry="4" />
+        <path class="art-flow" d="M40 40c30 0 20 40 40 40s20-40 40-40" />
+        <rect class="art-card" x="22" y="26" width="36" height="28" rx="8" />
+        <rect class="art-card" x="62" y="66" width="36" height="28" rx="8" />
+        <rect class="art-card" x="102" y="26" width="36" height="28" rx="8" />
+        <circle cx="40" cy="40" r="6" fill="url(#art-accent)" />
+        <circle cx="80" cy="80" r="6" fill="url(#art-accent)" />
+        <circle cx="120" cy="40" r="9" fill="url(#art-accent)" />
+        <path class="art-check" d="M115.5 40l3 3 6-6" />
+        <path class="art-spark" d="M80 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
+      </symbol>
+      <symbol id="art-search" viewBox="0 0 160 120">
+        <ellipse cx="80" cy="62" rx="70" ry="54" fill="url(#art-glow)" />
+        <ellipse class="art-ground" cx="80" cy="108" rx="40" ry="4" />
+        <rect class="art-card" x="42" y="28" width="62" height="70" rx="8" />
+        <rect class="art-line" x="52" y="42" width="40" height="4" rx="2" />
+        <rect class="art-line" x="52" y="52" width="32" height="4" rx="2" />
+        <rect class="art-line" x="52" y="62" width="38" height="4" rx="2" />
+        <circle class="art-lens" cx="102" cy="64" r="18" />
+        <path class="art-handle" d="M115 77l14 14" />
+        <text class="art-question" x="102" y="71" text-anchor="middle">?</text>
+      </symbol>
+    </svg>
+    <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+      <symbol id="icon-settings" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M12 15.5A3.5 3.5 0 0 1 8.5 12A3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5a3.5 3.5 0 0 1-3.5 3.5m7.43-2.53c.04-.32.07-.64.07-.97c0-.33-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.31-.61-.22l-2.49 1c-.52-.39-1.06-.73-1.69-.98l-.37-2.65A.506.506 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.37 2.65c-.63.25-1.17.59-1.69.98l-2.49-1c-.22-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1c0 .33.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.06.74 1.69.99l.37 2.65c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.37-2.65c.63-.26 1.17-.59 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66Z"
+        />
+      </symbol>
+      <symbol id="icon-magic" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="m19 9 1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9m-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5M19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15Z"
+        />
+      </symbol>
+      <symbol id="icon-add" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M19 13H13V19H11V13H5V11H11V5H13V11H19V13Z"
+        />
+      </symbol>
+      <symbol id="icon-close" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"
+        />
+      </symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 5L20.49 19l-5-5m-6 0A4.5 4.5 0 1 1 14 9.5A4.5 4.5 0 0 1 9.5 14Z"
+        />
+      </symbol>
+      <symbol id="icon-edit" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25Z"
+        />
+      </symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1m3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m0 16H8V7h11v14Z"
+        />
+      </symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17Z"
+        />
+      </symbol>
+      <symbol id="icon-undo" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62A8 8 0 0 1 20.1 16l2.37-.78A10.5 10.5 0 0 0 12.5 8Z"
+        />
+      </symbol>
+      <symbol id="icon-redo" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M18.4 10.6A10.5 10.5 0 0 0 1.53 15.22L3.9 16a8 8 0 0 1 12.72-3.62L13 16h9V7l-3.6 3.6Z"
+        />
+      </symbol>
+      <symbol id="icon-export" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z"
+        />
+      </symbol>
+      <symbol id="icon-delete" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12M19 4h-3.5l-1-1h-5l-1 1H5v2h14V4Z"
+        />
+      </symbol>
+    </svg>
+
     <div class="sidepanel-container">
+      <h1 class="sr-only">AI Toolbox</h1>
+
       <!-- Navigation -->
-      <nav class="nav-tabs">
-        <button class="nav-tab active" data-section="templates">
+      <nav class="nav-tabs" role="tablist" aria-label="Sections">
+        <button
+          class="nav-tab active"
+          role="tab"
+          id="tab-templates"
+          data-section="templates"
+          aria-selected="true"
+          aria-controls="templates"
+          tabindex="0"
+        >
           Templates
         </button>
-        <button class="nav-tab" data-section="history">History</button>
+        <button
+          class="nav-tab"
+          role="tab"
+          id="tab-workflows"
+          data-section="workflows"
+          aria-selected="false"
+          aria-controls="workflows"
+          tabindex="-1"
+        >
+          Workflows
+        </button>
+        <button
+          class="nav-tab"
+          role="tab"
+          id="tab-history"
+          data-section="history"
+          aria-selected="false"
+          aria-controls="history"
+          tabindex="-1"
+        >
+          History
+        </button>
       </nav>
+
+      <!-- Open template/workflow editor tabs, one row below the main nav -->
+      <nav
+        class="editor-tabs-row hidden"
+        id="editorTabsRow"
+        role="tablist"
+        aria-label="Open editors"
+      ></nav>
+
+      <!-- Offers Chrome's built-in AI while it could be used and isn't -->
+      <div
+        id="browserAiHint"
+        data-assistant-says
+        class="browser-ai-hint hidden"
+        role="region"
+        aria-label="Chrome built-in AI"
+      >
+        <p class="browser-ai-hint-text"></p>
+        <div class="browser-ai-hint-actions">
+          <button
+            type="button"
+            class="btn btn-small btn-primary"
+            data-hint-action
+          ></button>
+          <button
+            type="button"
+            class="btn btn-small btn-secondary"
+            data-hint-hide
+          >
+            No thanks
+          </button>
+        </div>
+      </div>
 
       <!-- Main Content -->
       <main class="sidepanel-content">
         <!-- Templates Section -->
-        <section id="templates" class="section active">
+        <section
+          id="templates"
+          class="section active"
+          role="tabpanel"
+          aria-labelledby="tab-templates"
+          tabindex="0"
+        >
+          <h2 class="sr-only">Templates</h2>
           <div class="section-header">
             <button class="btn btn-primary btn-small" id="createTemplateBtn">
-              <span class="btn-icon">+</span>New Template
+              <svg class="icon icon--sm" aria-hidden="true">
+                <use href="#icon-add"></use></svg
+              >New Template
             </button>
             <div class="search-box">
+              <svg class="icon icon--sm search-box-icon" aria-hidden="true">
+                <use href="#icon-search"></use>
+              </svg>
               <input
                 type="text"
                 id="templateSearch"
                 class="form-input"
-                placeholder="Search templates..."
+                placeholder="Ask or search templates…"
+                role="combobox"
+                aria-label="Search templates, or press Enter to ask the AI"
+                aria-expanded="false"
+                aria-controls="templateSearchDropdown"
+                autocomplete="off"
               />
+              <div
+                class="search-dropdown hidden"
+                id="templateSearchDropdown"
+                role="listbox"
+                aria-label="Matching templates"
+              ></div>
             </div>
           </div>
 
@@ -42,24 +330,116 @@
           </div>
 
           <div id="templatesEmpty" class="empty-state hidden">
-            <h3>No templates found</h3>
+            <svg class="empty-art" aria-hidden="true" focusable="false">
+              <use href="#art-templates"></use>
+            </svg>
+            <h3>No templates yet</h3>
             <p>Create your first template to get started</p>
+          </div>
+
+          <div id="templatesNoMatches" class="empty-state hidden">
+            <svg class="empty-art" aria-hidden="true" focusable="false">
+              <use href="#art-search"></use>
+            </svg>
+            <h3>No matches for “<span class="no-matches-query"></span>”</h3>
+            <p>Press Enter in the search box to ask the AI instead</p>
+          </div>
+        </section>
+
+        <!-- Workflows Section -->
+        <section
+          id="workflows"
+          class="section"
+          role="tabpanel"
+          aria-labelledby="tab-workflows"
+          tabindex="0"
+        >
+          <h2 class="sr-only">Workflows</h2>
+          <div class="section-header">
+            <button class="btn btn-primary btn-small" id="createWorkflowBtn">
+              <svg class="icon icon--sm" aria-hidden="true">
+                <use href="#icon-add"></use></svg
+              >New Workflow
+            </button>
+            <div class="search-box">
+              <svg class="icon icon--sm search-box-icon" aria-hidden="true">
+                <use href="#icon-search"></use>
+              </svg>
+              <input
+                type="text"
+                id="workflowSearch"
+                class="form-input"
+                placeholder="Ask or search workflows…"
+                role="combobox"
+                aria-label="Search workflows, or press Enter to ask the AI"
+                aria-expanded="false"
+                aria-controls="workflowSearchDropdown"
+                autocomplete="off"
+              />
+              <div
+                class="search-dropdown hidden"
+                id="workflowSearchDropdown"
+                role="listbox"
+                aria-label="Matching workflows"
+              ></div>
+            </div>
+          </div>
+
+          <div id="workflowsList" class="workflows-list">
+            <!-- Workflow cards will be rendered here -->
+          </div>
+
+          <div id="workflowsEmpty" class="empty-state hidden">
+            <svg class="empty-art" aria-hidden="true" focusable="false">
+              <use href="#art-workflows"></use>
+            </svg>
+            <h3>No workflows yet</h3>
+            <p>Chain prompts and tool-using agents into one repeatable run</p>
+          </div>
+
+          <div id="workflowsNoMatches" class="empty-state hidden">
+            <svg class="empty-art" aria-hidden="true" focusable="false">
+              <use href="#art-search"></use>
+            </svg>
+            <h3>No matches for “<span class="no-matches-query"></span>”</h3>
+            <p>Press Enter in the search box to ask the AI instead</p>
           </div>
         </section>
 
         <!-- History Section -->
-        <section id="history" class="section">
+        <section
+          id="history"
+          class="section"
+          role="tabpanel"
+          aria-labelledby="tab-history"
+          tabindex="0"
+        >
+          <h2 class="sr-only">History</h2>
           <div class="section-header">
             <button class="btn btn-secondary btn-small" id="clearHistoryBtn">
               Clear All
             </button>
             <div class="search-box">
+              <svg class="icon icon--sm search-box-icon" aria-hidden="true">
+                <use href="#icon-search"></use>
+              </svg>
               <input
                 type="text"
                 id="historySearch"
                 class="form-input"
-                placeholder="Search history..."
+                placeholder="Ask or search history…"
+                role="combobox"
+                aria-label="Search history, or press Enter to ask the AI"
+                aria-expanded="false"
+                aria-controls="historySearchDropdown"
+                autocomplete="off"
               />
+              <div
+                class="search-dropdown hidden"
+                id="historySearchDropdown"
+                role="listbox"
+                aria-label="Matching history entries"
+              ></div>
             </div>
           </div>
 
@@ -68,177 +448,99 @@
           </div>
 
           <div id="historyEmpty" class="empty-state hidden">
-            <h3>No history found</h3>
-            <p>Execute templates to see your history here</p>
+            <svg class="empty-art" aria-hidden="true" focusable="false">
+              <use href="#art-history"></use>
+            </svg>
+            <h3>Nothing run yet</h3>
+            <p>
+              Every template and workflow you run shows up here, with what it
+              ran on and what came back, so you can copy it or run it again.
+            </p>
+          </div>
+
+          <div id="historyNoMatches" class="empty-state hidden">
+            <svg class="empty-art" aria-hidden="true" focusable="false">
+              <use href="#art-search"></use>
+            </svg>
+            <h3>No matches for “<span class="no-matches-query"></span>”</h3>
+            <p>Press Enter in the search box to ask the AI instead</p>
           </div>
         </section>
       </main>
 
+      <!-- Toast Container. The live region has to exist in the document before
+         any toast is inserted into it, so it is declared here rather than
+         created on first use. -->
+      <div
+        id="toastContainer"
+        data-assistant-says
+        class="toast-container"
+        role="status"
+        aria-live="polite"
+      ></div>
       <!-- Footer -->
       <footer class="sidepanel-footer">
         <div class="footer-content">
+          <button
+            type="button"
+            class="footer-btn footer-btn-text"
+            id="newChatBtn"
+            title="Chat with the AI; your templates are used when they fit"
+          >
+            <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2m0 2v12.2L7.3 15H20V5H4Z"
+              />
+              <circle class="chat-dot" cx="8" cy="10" r="1.25" />
+              <circle class="chat-dot" cx="12" cy="10" r="1.25" />
+              <circle class="chat-dot" cx="16" cy="10" r="1.25" /></svg
+            >Chat
+          </button>
           <div class="footer-spacer"></div>
+          <button
+            class="footer-btn footer-btn-right"
+            id="expandBtn"
+            title="Open in full screen"
+            aria-label="Open in full screen"
+          >
+            <svg class="icon icon--md" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                class="expand-corner"
+                style="--dx: -1.5px; --dy: -1.5px"
+                d="M5 10h2V7h3V5H5v5Z"
+              />
+              <path
+                class="expand-corner"
+                style="--dx: 1.5px; --dy: -1.5px"
+                d="M14 5v2h3v3h2V5h-5Z"
+              />
+              <path
+                class="expand-corner"
+                style="--dx: -1.5px; --dy: 1.5px"
+                d="M7 14H5v5h5v-2H7v-3Z"
+              />
+              <path
+                class="expand-corner"
+                style="--dx: 1.5px; --dy: 1.5px"
+                d="M17 17h-3v2h5v-5h-2v3Z"
+              />
+            </svg>
+          </button>
           <button
             class="footer-btn footer-btn-right"
             id="settingsBtn"
             title="Settings"
+            aria-label="Settings"
           >
-            ⚙️
+            <svg class="icon icon--md icon-settings" aria-hidden="true">
+              <use href="#icon-settings"></use>
+            </svg>
           </button>
         </div>
       </footer>
     </div>
 
-    <!-- Template Modal -->
-    <div id="templateModal" class="modal-overlay hidden">
-      <div class="modal">
-        <div class="modal-header">
-          <h2 class="modal-title" id="templateModalTitle">Create Template</h2>
-          <button class="modal-close" id="templateModalClose">×</button>
-        </div>
-        <div class="modal-body">
-          <form id="templateForm">
-            <div class="form-group">
-              <label class="form-label" for="templateName">Template Name</label>
-              <input
-                type="text"
-                id="templateName"
-                class="form-input"
-                required
-                maxlength="50"
-              />
-            </div>
-
-            <div class="form-group">
-              <div class="form-label-group">
-                <label class="form-label" for="templateDescription"
-                  >Description (optional)</label
-                >
-                <button
-                  type="button"
-                  class="btn btn-small btn-secondary generate-btn"
-                  id="generateDescriptionBtn"
-                  title="Generate description from template name"
-                >
-                  <span class="btn-icon">✨</span>Generate
-                </button>
-              </div>
-              <input
-                type="text"
-                id="templateDescription"
-                class="form-input"
-                maxlength="200"
-              />
-            </div>
-
-            <div class="form-group">
-              <div class="form-label-group">
-                <label class="form-label" for="templatePrompt">Prompt</label>
-                <button
-                  type="button"
-                  class="btn btn-small btn-secondary generate-btn"
-                  id="generatePromptBtn"
-                  title="Generate prompt from template name and description"
-                >
-                  <span class="btn-icon">✨</span>Generate
-                </button>
-              </div>
-              <p class="form-help">Use {variable_name} for dynamic inputs</p>
-              <textarea
-                id="templatePrompt"
-                class="form-textarea"
-                required
-                maxlength="2000"
-                rows="4"
-              ></textarea>
-            </div>
-
-            <div id="templateVariables" class="template-variables">
-              <!-- Variable inputs will be generated here -->
-            </div>
-          </form>
-        </div>
-        <div class="modal-footer">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            id="templateModalCancel"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            class="btn btn-primary"
-            id="templateModalSave"
-            form="templateForm"
-          >
-            Save Template
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Execute Template Modal -->
-    <div id="executeModal" class="modal-overlay hidden">
-      <div class="modal">
-        <div class="modal-header">
-          <h2 class="modal-title" id="executeModalTitle">Execute Template</h2>
-          <button class="modal-close" id="executeModalClose">×</button>
-        </div>
-        <div class="modal-body">
-          <form id="executeForm">
-            <div id="executeInputs" class="execute-inputs">
-              <!-- Template input fields will be generated here -->
-            </div>
-          </form>
-
-          <div id="executeResult" class="execute-result hidden">
-            <div class="result-header">
-              <h3>Result</h3>
-              <button class="btn btn-small btn-secondary" id="copyResultBtn">
-                Copy
-              </button>
-            </div>
-            <div id="resultContent" class="result-content"></div>
-            <div id="resultMeta" class="result-meta"></div>
-          </div>
-
-          <div id="executeLoading" class="execute-loading hidden">
-            <div class="loading"></div>
-            <p>Processing template...</p>
-          </div>
-
-          <div id="executeError" class="execute-error hidden">
-            <p class="error-message"></p>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            id="executeModalCancel"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            class="btn btn-primary"
-            id="executeModalRun"
-            form="executeForm"
-          >
-            Run Template
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Toast Container -->
-    <div id="toastContainer" class="toast-container"></div>
-
     <!-- Scripts -->
-    <script type="module" src="../shared/components/toast.js"></script>
-    <script type="module" src="../shared/components/modal.js"></script>
-    <script type="module" src="../shared/components/template-card.js"></script>
     <script type="module" src="sidepanel.js"></script>
   </body>
 </html>

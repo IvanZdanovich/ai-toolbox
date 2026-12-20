@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "webstorm": {
+      "url": "http://127.0.0.1:64542/stream",
+      "type": "http"
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["--no", "chrome-devtools-mcp", "--categoryExtensions"],
+      "type": "stdio"
+    }
+  }
+}
