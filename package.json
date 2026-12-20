@@ -13,6 +13,7 @@
     "test:e2e:headed": "playwright test --config dev/playwright.config.js --headed",
     "test:e2e:ui": "playwright test --config dev/playwright.config.js --ui",
     "test:cross": "vitest run --config dev/vitest.config.js dev/reqs/cross",
+    "examples": "node dev/tools/run-examples.js",
     "test:smoke": "node --test --test-concurrency=1 dev/reqs/browser/*.smoke.js",
     "lint": "npm run lint:js && npm run lint:css && npm run lint:html",
     "lint:js": "eslint \"chrome-extension/**/*.js\" \"dev/**/*.js\" eslint.config.js",

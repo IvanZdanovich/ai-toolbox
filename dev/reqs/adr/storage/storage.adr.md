@@ -22,8 +22,8 @@
   their library on every device.
 - **decision:** templates, workflows and their seeded flags live in `chrome.storage.local`, with the `unlimitedStorage` permission. After each save, `shared/library-sync.js` writes one copy of both lists to sync (`library`, chunked, with an
   `updatedAt`) if it fits in what sync has free; a device takes a copy newer than the version it holds (`library_sync`, local), at start and whenever the copy changes. A copy that no longer fits is removed, so no device takes an old one, and Settings
-  says syncing has paused and why. Starter templates and workflows are written without a copy, so a new device that seeds before its sync arrives replaces nobody's library. Rejected: local only, which drops the cross-device library users rely on;
-  compressing and spreading the library over more sync items, which only moves the limit.
+  says syncing has paused and why. While paused, that device takes no copy either, however new: another device's smaller library would replace one that exists nowhere else. Starter templates and workflows are written without a copy, so a new device
+  that seeds before its sync arrives replaces nobody's library. Rejected: local only, which drops the cross-device library users rely on; compressing and spreading the library over more sync items, which only moves the limit.
 - **consequences:** the last device to save wins, as before. A library over the limit stays on each device until it fits again; Export Data and Import Data move it meanwhile. Data an earlier version kept in sync moves here on first read, and leaves
   sync only once saved; if sync cannot be read, the library is not read as empty, and the move is tried again. `settings-migration.js` was split out of `storage.js` to keep it under the line limit.
 - **constraints:** `STORAGE_KEYS.LIBRARY_COPY`, `STORAGE_KEYS.LIBRARY_STATE`, `STORAGE_CHUNK_SIZE` (`chrome-extension/constraints/storage.constraints.js`)

@@ -32,7 +32,8 @@ Write it this way:
 2. Body: within the length limit of {platform}, with hashtags placed and counted the way that platform expects.
 3. Call to action: only if the topic asks the reader to do something.
 
-Before you answer, check that the post fits the length limit and that no sentence repeats the first line.
+The topic holds all the facts there are. Add no other detail, reason, result or promise, even a likely one: readers take it as mine. A short post is fine.
+Before you answer, check that the post fits the length limit, and that every fact in it is in the topic.
 Output only the post, with no title, options, or notes.`,
     inputs: [
       {
@@ -111,7 +112,7 @@ Situation: {context}
 Goal: a reader knows within 2 sentences what they must do. When clarity and the draft's wording conflict, choose clarity, but never change a fact.
 
 Give these parts, in order:
-1. Priority: Urgent, High, Medium, or Low, and 1 sentence naming what sets it, such as a deadline or someone blocked. If nothing does, choose Medium and say so.
+1. Priority: Urgent, High, Medium, or Low, and 1 sentence naming what sets it, such as a deadline or someone blocked. If nothing does, choose Medium and say so, or Low if it only informs.
 2. The ask: 1 line saying what the reader must do. If the draft never says, write "The draft has no clear ask" and propose one.
 3. Rewrite: the ask in the first 2 sentences, filler and hedging cut, tone fitted to the situation.
 4. Subject line: only if the draft has none or a vague one.
@@ -298,7 +299,7 @@ Before you answer, check that every milestone has a date before the deadline and
     name: 'Template Builder',
     description:
       'Use when you want a new template for this toolbox, with its prompt and fields built to the toolbox rules. Not for doing a task once; ask in the chat instead.',
-    prompt: `Design a new template for this toolbox. Treat this as a draft of what it should do: {task_description}
+    prompt: `Design a new template for this toolbox. What it should do, as a draft: {task_description}
 
 Design it around this example: {example_scenario}
 
@@ -312,7 +313,7 @@ STATE_GOAL_AND_TIE_BREAK — Open with a Goal line stating the intent and how to
 LIST_PARTS_IN_ORDER — List the output's parts in order. If you do not, the shape changes on every run.
 WRITE_AMOUNTS_AS_TESTS — Write counts and limits as numbers. If you write "short", each run reads it differently.
 STATE_WHEN_TO_SKIP — Give each optional part its condition for leaving it out. If you do not, it gets filled anyway.
-MARK_GUESSES — Ask for a guess marked "(assumed)" where a detail is missing. If you allow a blank, the output stalls.
+HANDLE_GAPS — For a missing detail, ask for a guess marked "(assumed)". If the result is sent as is or judges a person, ask for a note after it instead.
 GIVE_RULES_REASONS — Follow each rule in the prompt with "If you…" and what the user would see. If you give bare orders, the model applies them where they do not fit.
 END_WITH_A_CHECK — End with "Before you answer, check that…" and 1 or 2 tests. If you do not, errors ship.
 

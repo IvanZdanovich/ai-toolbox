@@ -216,6 +216,21 @@ describe('Showcase: Given a step’s places to play back', () => {
     });
   });
 
+  describe('Showcase: When the user had to allow the click during the run', () => {
+    it('Showcase: Then it is left to the user, though its name does not say so', async () => {
+      play([
+        {
+          ...place(SETTINGS, 'tab', 'Privacy', { click: true }),
+          asked: true,
+        },
+      ]);
+      await vi.advanceTimersByTimeAsync(STAY + SHOWCASE_CLICK_NOTICE_MS);
+
+      expect(highlighted()).toEqual([201]);
+      expect(tab.click).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Showcase: When the agent clicked something the user has to allow', () => {
     it('Showcase: Then it is only shown, and left to the user', async () => {
       play([place(SETTINGS, 'button', 'Delete account', { click: true })]);

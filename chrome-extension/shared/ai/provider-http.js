@@ -119,9 +119,6 @@ function describeFailure(error, { provider, baseUrl, stop, timeout }) {
 
 function buildHttpError(provider, response, body, baseUrl) {
   const fallback = `${provider.name} API error: ${response.status} ${response.statusText}`;
-  if (!body) {
-    return fallback;
-  }
   const message = extractErrorMessage(body, fallback);
 
   if (provider.local && (response.status === 404 || response.status === 0)) {
@@ -132,7 +129,11 @@ function buildHttpError(provider, response, body, baseUrl) {
     return `${message}\n\nWait a moment, check your plan's quota, or switch to a smaller model in settings.`;
   }
 
-  if (/api key|unauthorized|authentication/i.test(message)) {
+  // By status first: providers word it differently ("invalid x-api-key").
+  if (
+    response.status === 401 ||
+    /api key|unauthorized|authentication/i.test(message)
+  ) {
     return `${message}\n\nVerify your ${provider.name} API key in settings${provider.apiKeyUrl ? ` (${provider.apiKeyUrl})` : ''}.`;
   }
 

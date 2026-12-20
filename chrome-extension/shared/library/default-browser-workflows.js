@@ -81,8 +81,8 @@ Goal: I see, in order, every control I would use to get there, each with what it
 First read the page with read_page: it gives the site's URL.
 Then open that URL with the browser tool, and look through the site's menus, links and pages for the way, opening up to 5 pages.
 Only what you show is in the showcase, so a page you looked at and left is not, and the showcase opens each shown place's page itself:
-1. When you are sure a control is on the way, call "show" on it with a note of 1 or 2 short sentences addressed to me: what it is and what to do with it.
-2. Right after showing a control that leads on, such as a link, a menu or a tab, click it, so the showcase goes on through it.
+1. A control is on the way when its name, or the text by it, names what I want. When you only expect it behind a control, open that page and look first; come back to show the control once you have seen it there. To show a control, call "show" on it with a note of 1 or 2 short sentences addressed to me: what it is and what to do with it.
+2. Right after showing a control that leads on, such as a link, a menu or a tab, click it, in the same reply, so the showcase goes on through it.
 3. End by showing the thing itself, with a note on what it does.
 Show the places in the order I would use them.
 Do not type into fields, and do not click anything that sends, buys, deletes or changes a setting: show it, and say in its note that I do that part.

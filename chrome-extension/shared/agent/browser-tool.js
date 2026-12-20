@@ -33,11 +33,19 @@ export function quotePage({ title, url, text }) {
 // Controls a click on which may send what was typed.
 const SENDS_A_FORM = new Set(['button', 'menuitem']);
 
-/** Whether a click on `control` waits for the user to allow it. */
-export function clickNeedsAllowing(control) {
+// A link with no address runs the page's script, as a button does.
+const mayBeSend = ({ role, url }) =>
+  SENDS_A_FORM.has(role) || (role === 'link' && !url);
+
+/**
+ * Whether a click on `control` waits for the user to allow it. Once something
+ * was entered on the page (`hasTyped`), any button may send it: pages send
+ * without a form, from outside it, and under names in any language.
+ */
+export function clickNeedsAllowing(control, hasTyped = false) {
   return (
     BROWSER_ASK_BEFORE.test(control.name) ||
-    (control.inForm && SENDS_A_FORM.has(control.role))
+    ((control.inForm || hasTyped) && mayBeSend(control))
   );
 }
 
@@ -88,11 +96,11 @@ async function click(args, context) {
     assertPublicUrl(control.url);
     await assertMayGo(control.url, context);
   }
-  if (clickNeedsAllowing(control)) {
+  const typed = context.browser
+    .typedOnPage()
+    .map(([field, value]) => `${field}: ${value}`);
+  if (clickNeedsAllowing(control, typed.length > 0)) {
     const where = new URL(await context.browser.currentUrl()).hostname;
-    const typed = context.browser
-      .typedOnPage()
-      .map(([field, value]) => `${field}: ${value}`);
     const question = [
       `Click “${control.name || `the unnamed ${control.role}`}” on ${where}?`,
       ...(typed.length ? ['It may send what was entered:', ...typed] : []),
@@ -102,6 +110,7 @@ async function click(args, context) {
         `The user did not allow clicking "${control.name}". Do not try it again; finish with what you have, and say what is left for the user to do`
       );
     }
+    context.showcase?.asked(args.ref);
   }
   await context.browser.click(args.ref, context.signal);
 }

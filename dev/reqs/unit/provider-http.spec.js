@@ -10,6 +10,8 @@ import {
 } from '../../../chrome-extension/constraints/provider.constraints.js';
 import {
   answer,
+  badKeyReply,
+  badKeyReplyWithoutBody,
   badRequestReply,
   busyReply,
   busyReplyAskingToWait,
@@ -121,6 +123,22 @@ describe('ProviderHttp: Given a remote provider', () => {
       await expect(send()).rejects.toThrow(/Invalid model/);
       expect(fetch).toHaveBeenCalledTimes(1);
     });
+  });
+
+  describe('ProviderHttp: When it refuses the API key', () => {
+    it.each([
+      ['in its own words', badKeyReply],
+      ['without saying why', badKeyReplyWithoutBody],
+    ])(
+      'ProviderHttp: Then the user is told to check the key in settings, when it does so %s',
+      async (_, reply) => {
+        respondWith(reply);
+
+        await expect(send()).rejects.toThrow(
+          'Verify your OpenAI API key in settings'
+        );
+      }
+    );
   });
 
   describe('ProviderHttp: When the run is stopped during a wait', () => {

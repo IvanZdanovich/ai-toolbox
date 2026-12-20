@@ -172,7 +172,7 @@ export class Showcase {
     this.set(SHOWCASE_PHASE.OPENING);
     const ref = await this.reach(stop);
     const clicks = stop.click && ref !== null;
-    this.leftToUser = clicks && !this.mayClick(ref);
+    this.leftToUser = clicks && (stop.asked || !this.mayClick(ref));
     this.set(ref === null ? SHOWCASE_PHASE.MISSING : SHOWCASE_PHASE.SHOWING);
     await this.wait(stopDuration(stop.note));
     if (clicks && !this.leftToUser && this.jump === null) {

@@ -119,6 +119,24 @@ describe('LibrarySync: Given the library sync against the real storage module', 
       expect(testUtils.getStorageState('local')[TEMPLATES]).toEqual(mine);
     });
 
+    it('LibrarySync: Then a library here too large to sync is kept, also after a restart', async () => {
+      const storage = await openStorage();
+      const mine = [{ id: 'mine', prompt: 'y'.repeat(150000) }];
+      await storage.setTemplates(mine);
+
+      await copyArrives({
+        updatedAt: Date.now() + 1000,
+        templates: [{ id: 'old', name: 'Small, edited on the laptop' }],
+        workflows: [],
+      });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(testUtils.getStorageState('local')[TEMPLATES]).toEqual(mine);
+      const reopened = await openStorage();
+      expect(await reopened.getTemplates()).toEqual(mine);
+      expect(await reopened.getLibrarySync()).toMatchObject({ shared: false });
+    });
+
     it('LibrarySync: Then a new device takes the copy before anything is read', async () => {
       const copy = {
         updatedAt: 5,

@@ -23,6 +23,8 @@ import {
   MAX_TEMPLATES,
   MAX_MENU_TEMPLATES,
 } from '../../../chrome-extension/constraints/template.constraints.js';
+import { TEMPLATE_EXAMPLES } from '../../evals/template-usage.examples.js';
+import { WORKFLOW_EXAMPLES } from '../../evals/workflow-usage.examples.js';
 import { MAX_WORKFLOWS } from '../../../chrome-extension/constraints/workflow.constraints.js';
 
 const templateCases = DEFAULT_TEMPLATES.map((template) => [
@@ -203,6 +205,62 @@ describe('DefaultLibrary: Given the starter workflows a fresh install seeds', ()
           expect(refs.filter((key) => !seen.includes(key))).toEqual([]);
           seen.push(step.outputKey);
         }
+      }
+    );
+  });
+});
+
+describe('DefaultLibrary: Given the usage examples that show what each starter is for', () => {
+  const examples = [...TEMPLATE_EXAMPLES, ...WORKFLOW_EXAMPLES];
+  const starters = [...DEFAULT_TEMPLATES, ...DEFAULT_WORKFLOWS];
+  const exampleCases = examples.map((example) => [
+    `${example.for}: ${example.title}`,
+    example,
+  ]);
+
+  // What the user fills in to run a starter, required fields only.
+  const fieldsOf = ({ inputs, steps }) =>
+    inputs
+      ? inputs.map(({ name, defaultValue }) => ({ name, defaultValue }))
+      : [...new Set(steps.flatMap(({ prompt }) => extractVariables(prompt)))]
+          .filter((name) => name !== 'previous' && !name.startsWith('steps.'))
+          .map((name) => ({ name }));
+
+  describe('DefaultLibrary: When the examples are counted', () => {
+    it.each(starters.map(({ name }) => [name]))(
+      'DefaultLibrary: Then "%s" has 2 or 3 of them',
+      (name) => {
+        const count = examples.filter((example) => example.for === name).length;
+        expect(count).toBeGreaterThanOrEqual(2);
+        expect(count).toBeLessThanOrEqual(3);
+      }
+    );
+  });
+
+  describe('DefaultLibrary: When an example is read', () => {
+    it.each(exampleCases)(
+      'DefaultLibrary: Then "%s" fills the starter’s fields and no others',
+      (_name, example) => {
+        const starter = starters.find(({ name }) => name === example.for);
+        const fields = fieldsOf(starter);
+        const given = Object.keys(example.inputs);
+        const needed = fields.filter(({ defaultValue }) => !defaultValue);
+
+        expect(given).toEqual(
+          expect.arrayContaining(needed.map(({ name }) => name))
+        );
+        expect(fields.map(({ name }) => name)).toEqual(
+          expect.arrayContaining(given)
+        );
+      }
+    );
+
+    it.each(exampleCases)(
+      'DefaultLibrary: Then "%s" says who it is for, what a right answer means and what would be wrong',
+      (_name, { audience, means, wrong }) => {
+        expect(audience.trim()).not.toBe('');
+        expect(means.length).toBeGreaterThan(0);
+        expect(wrong.length).toBeGreaterThan(0);
       }
     );
   });

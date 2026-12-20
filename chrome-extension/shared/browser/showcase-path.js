@@ -68,6 +68,14 @@ export class ShowcasePath {
     return this.stops.length;
   }
 
+  /** Called when the user had to allow a click on `ref`: if it was just
+   * shown, the showcase leaves that click to them. */
+  asked(ref) {
+    if (Number(ref) === this.lastShown) {
+      this.stops.at(-1).asked = true;
+    }
+  }
+
   /**
    * Called after every other action: a click on the control just shown means
    * the showcase clicks it too, to go on as the agent did.

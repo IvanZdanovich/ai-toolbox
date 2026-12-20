@@ -1,4 +1,5 @@
 import { WORKFLOW_STEP_TYPES } from '../constants.js';
+import { FIND_SOURCES } from './find-sources.js';
 
 // The starter workflows that work on what is open in the browser, or on pages
 // the user names: the reading half of default-workflows.js, in the same shape.
@@ -89,7 +90,7 @@ Goal: a reply that answers every open question and makes all my points. When the
 
 Write it this way:
 1. Greeting: match the thread's style.
-2. Body: answer the open questions in the order they were asked, and place my points where they fit.
+2. Body: answer the open questions in the order they were asked, and place my points where they fit. When my points do not answer a question, say that I do not know yet and will come back to it. Never answer it for me, and leave no blank to fill in.
 3. Sign-off: match the greeting, or none if the thread uses none.
 
 If the thread says the page held no conversation, say so in 1 line instead of a reply.
@@ -198,7 +199,7 @@ Before you answer, check that every fact comes with the URL it was read from.`,
 
 What matters to me: {what_matters}
 
-Goal: a choice I can make now. When the facts leave a tie, say what would break it instead of picking at random.
+Goal: a choice I can make now. When the facts leave a tie, say what would break it instead of picking at random. When an option's page could not be read, there is no pick yet: say so in part 2, with what is known of the others.
 
 Give these parts, in order:
 1. A markdown table: 1 row per thing that matters, 1 column per option, "not stated" where the facts say so.
@@ -220,13 +221,16 @@ Before you answer, check that every cell of the table comes from the facts.`,
         type: WORKFLOW_STEP_TYPES.AGENT,
         outputKey: 'evidence',
         tools: ['fetch_url', 'read_page'],
-        maxIterations: 6,
+        maxIterations: 10,
         prompt: `Find evidence for and against this claim: {claim}
 
 Goal: what reliable sources say about the claim, each from a page you fetched. When sources disagree, report both, and do not settle it from memory.
 
-Start with any source the claim itself names. Then try primary sources: official statistics, the original study or statement, and reference works.
-Stop when 3 independent sources agree, or after 5 fetches.
+Start with any source the claim itself names. Then search for reference works and for the original study, statistics or statement.
+${FIND_SOURCES}
+Fetch only addresses that the claim, a search result or a fetched page gives you, or that follow the patterns above. Never guess one: a guess nearly always fails and uses up a fetch.
+When a search lists a study of the very thing the claim is about, read its abstract, even if its title is about another effect.
+Stop when 3 independent sources agree, or after 8 fetches, counting the failed ones.
 Reply with a list: each source's URL, who published it, and 1 line quoting what it says about the claim.
 If no page could be fetched, say so in 1 line.
 Before you answer, check that every quote comes from a page you actually fetched.`,
@@ -284,7 +288,7 @@ Before you answer, check that every number and quote is written as the page writ
 Platforms: {platforms}
 Tone: {tone}
 
-Goal: 1 post per platform that makes people open the link. When a platform's rules and the tone conflict, follow the platform.
+Goal: 1 post per platform that makes people open the link. When a platform's rules and the tone conflict, follow the platform. When the article is about people being hurt or losing something, such as their jobs, do not joke: write it plainly, whatever the tone, and say so in 1 line after the posts.
 
 For each platform, give its name as a heading, then the post:
 1. First line: the most striking fact or a question it answers. No greeting.

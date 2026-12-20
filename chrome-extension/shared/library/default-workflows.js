@@ -1,4 +1,5 @@
 import { WORKFLOW_STEP_TYPES } from '../constants.js';
+import { FIND_SOURCES } from './find-sources.js';
 import { PAGE_WORKFLOWS } from './default-page-workflows.js';
 import { BROWSER_WORKFLOWS } from './default-browser-workflows.js';
 
@@ -21,7 +22,7 @@ export const DEFAULT_WORKFLOWS = [
         type: WORKFLOW_STEP_TYPES.AGENT,
         outputKey: 'findings',
         tools: ['fetch_url', 'read_page'],
-        maxIterations: 5,
+        maxIterations: 10,
         prompt: `Find sources on this topic and report what they say: {topic}
 
 Focus on: {focus}
@@ -29,7 +30,8 @@ Focus on: {focus}
 Goal: 3 to 5 findings, each backed by a page you fetched. When memory and a source disagree, report the source.
 
 Fetch real pages with your tools instead of answering from memory.
-Stop when you have 5 findings from different sources, or when 2 fetches in a row give nothing new.
+${FIND_SOURCES}
+Stop when you have 5 findings from different sources, or after 8 fetches.
 
 Reply with a list. Give each finding as 1 claim, then the URL that supports it.
 If 2 sources contradict each other, list both and say so.
@@ -71,7 +73,7 @@ Before you answer, check that every fact in the brief appears in the findings.`,
 
 What to look for: {what_to_look_for}
 
-Goal: every decision, commitment, deadline, and owner on the page, and nothing else. When the page is unclear about one, quote it rather than interpret it.
+Goal: every decision, commitment, deadline, and owner on the page, and nothing else. When the page is unclear about one, quote it rather than interpret it. You do not know today's date, so do not say what is past or overdue.
 
 Read the page once. Read it again only if the first result was cut short.
 Quote names and dates exactly as the page writes them.
@@ -129,7 +131,7 @@ Goal: a list of fixes the writer can apply one by one. When a problem is a matte
 Give these parts, in order:
 1. Weakest parts: up to 3, each with a short quote and the reason it fails this audience.
 2. Vague or unsupported claims: each quoted.
-3. Missing: what this audience needs that the draft does not give.
+3. Missing: up to 3 things this audience needs that the draft does not give, most important first.
 
 Before you answer, check that every item quotes the draft or names what is missing.
 Do not rewrite the draft.`,
@@ -138,7 +140,7 @@ Do not rewrite the draft.`,
         name: 'Rewrite to fix them',
         type: WORKFLOW_STEP_TYPES.PROMPT,
         outputKey: 'final',
-        prompt: `Rewrite the draft so it fixes every point in the critique.
+        prompt: `Rewrite the draft so it fixes the points in the critique.
 
 DRAFT:
 {steps.draft}
@@ -146,10 +148,15 @@ DRAFT:
 CRITIQUE:
 {steps.critique}
 
-Goal: the draft with each critique point fixed. When the critique did not question a passage, keep that passage.
+The facts I gave: {key_points}
 
-Before you answer, check each critique point against your rewrite.
-Output only the finished text, with no notes about what changed.`,
+Goal: a text I can send, with each point fixed that these facts can fix. When a fix needs a fact I did not give, leave it out of the text: invent nothing, and put no blank to fill in. When the critique did not question a passage, keep that passage, and keep the length I asked for: {what_to_write}
+
+Give these parts, in order:
+1. The finished text, with no notes about what changed.
+2. Worth adding, if you know it: up to 3 facts the critique asks for that I did not give, 1 line each. Leave this part out if there are none.
+
+Before you answer, check that every fact in the text is in the facts I gave or follows from them.`,
       },
     ],
   },

@@ -245,6 +245,9 @@ describe('BrowserTool: Given a form open on a site the user named', () => {
       4: { role: 'link', name: 'Delete my account', url: 'https://a.test/x' },
       5: { role: 'link', name: 'Elsewhere', url: 'https://c.test/' },
       6: { role: 'combobox', name: 'Country', options: ['Austria'] },
+      7: { role: 'button', name: 'Absenden', inForm: false },
+      8: { role: 'link', name: 'Weiter', inForm: false },
+      9: { role: 'link', name: 'Help', url: 'https://a.test/help' },
     };
     browser = {
       signedIn: true,
@@ -322,12 +325,39 @@ describe('BrowserTool: Given a form open on a site the user named', () => {
     });
   });
 
-  describe('BrowserTool: When a control that sends nothing is clicked', () => {
+  describe('BrowserTool: When a button outside a form is clicked with nothing entered', () => {
     it('BrowserTool: Then it is clicked without asking', async () => {
+      browser.typedOnPage.mockReturnValue([]);
+
       await run({ action: 'click', ref: 2 });
 
       expect(confirm).not.toHaveBeenCalled();
       expect(browser.click).toHaveBeenCalledWith(2, undefined);
+    });
+  });
+
+  describe('BrowserTool: When something was entered on the page', () => {
+    it.each([
+      ['a button outside any form, in any language', 7],
+      ['a link that leads nowhere, and so acts as a button', 8],
+    ])(
+      'BrowserTool: Then the user is asked before it may be sent, for %s',
+      async (_, ref) => {
+        confirm.mockResolvedValue(false);
+
+        await expect(run({ action: 'click', ref })).rejects.toThrow(
+          'did not allow'
+        );
+        expect(confirm.mock.calls[0][0]).toContain('Name: Ada');
+        expect(browser.click).not.toHaveBeenCalled();
+      }
+    );
+
+    it('BrowserTool: Then a link to another page is still clicked without asking', async () => {
+      await run({ action: 'click', ref: 9 });
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(browser.click).toHaveBeenCalledWith(9, undefined);
     });
   });
 
@@ -400,6 +430,7 @@ describe('BrowserTool: Given a page whose controls the agent shows', () => {
         return { role: 'link', name: 'Settings', url: 'https://a.test/s' };
       }),
       click: vi.fn().mockResolvedValue(undefined),
+      typedOnPage: vi.fn().mockReturnValue([]),
       outline: vi.fn().mockResolvedValue({
         title: 'Home',
         url: 'https://a.test/home',
@@ -452,6 +483,16 @@ describe('BrowserTool: Given a page whose controls the agent shows', () => {
       await run({ action: 'click', ref: 1 });
 
       expect(showcase.stops[0].click).toBe(true);
+    });
+
+    it('BrowserTool: Then a click the user had to allow is marked as theirs to do', async () => {
+      browser.control.mockReturnValue({ role: 'button', name: 'Weiter' });
+      browser.typedOnPage.mockReturnValue([['Name', 'Ada']]);
+      await run({ action: 'show', ref: 1, note: 'Go on.' });
+
+      await run({ action: 'click', ref: 1 }, { confirm: async () => true });
+
+      expect(showcase.stops[0].asked).toBe(true);
     });
   });
 

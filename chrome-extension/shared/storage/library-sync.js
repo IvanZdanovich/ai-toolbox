@@ -6,6 +6,8 @@ import { STORAGE_KEYS } from '../constants.js';
  * of the library goes there only while it fits; other devices take that copy
  * when it is newer than what they have. Once it no longer fits, the copy is
  * removed, so no device takes an old one, and Settings says syncing is paused.
+ * While it is, this computer takes no copy either: one saved by a device that
+ * never had this library would replace it.
  *
  * The library state kept on this computer: `updatedAt`, the version it holds;
  * `shared`, whether that version is the synced copy; `bytes`, its size.
@@ -109,7 +111,12 @@ export class LibrarySync {
   async adopt() {
     const copy = await this.store.read(LIBRARY_COPY, chrome.storage.sync);
     const state = (await this.local(LIBRARY_STATE)) ?? {};
-    if (!copy || copy.updatedAt <= (state.updatedAt ?? 0)) {
+    // `shared: false` is a library that exists nowhere but here.
+    if (
+      !copy ||
+      state.shared === false ||
+      copy.updatedAt <= (state.updatedAt ?? 0)
+    ) {
       return false;
     }
     await this.store.set(TEMPLATES, copy.templates ?? []);

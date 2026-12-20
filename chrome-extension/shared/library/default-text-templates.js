@@ -92,7 +92,7 @@ Goal: the reader can tell what the code does and whether to trust it. When the c
 Give these parts, in order:
 1. Language and purpose: 1 line.
 2. Step by step: what each part does, in the order it runs, quoting short pieces of the code.
-3. Problems: bugs, unhandled inputs, security or performance risks, each with the line it is on. Write "None found" if there are none.
+3. Problems: what goes wrong when the code is used as intended, such as bugs, unhandled inputs, security or performance risks, worst first, each with the line it is on. Write "None found" if there are none. A feature it lacks is a limit, not a problem: name up to 3 limits in 1 line.
 4. Answer: to what I want to know, if it is not answered above.
 
 Before you answer, check that every problem you list points to code that is actually in the snippet.`,

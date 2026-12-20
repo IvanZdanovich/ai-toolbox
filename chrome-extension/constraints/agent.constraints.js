@@ -43,7 +43,8 @@ export const BROWSER_COMMANDS = [
 ];
 
 // Clicks the browser tool asks the user about first: a control with one of
-// these words in its name, or any button inside a form, which may send it.
+// these words in its name, any button inside a form, which may send it, or any
+// button at all once something was entered on the page.
 export const BROWSER_ASK_BEFORE =
   /\b(submit|send|post|publish|buy|order|pay|purchase|check ?out|confirm|delete|remove|cancel|unsubscribe|sign ?up|register|book|reserve|transfer|donate|subscribe|apply|save|share|invite|accept|approve|merge|deploy)\b/i;
 

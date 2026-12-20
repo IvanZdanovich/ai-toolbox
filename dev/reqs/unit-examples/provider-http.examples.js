@@ -27,4 +27,14 @@ export const badRequestReply = {
   body: { error: { message: 'Invalid model' } },
 };
 
+// As Anthropic words it.
+export const badKeyReply = {
+  status: 401,
+  body: {
+    error: { type: 'authentication_error', message: 'invalid x-api-key' },
+  },
+};
+
+export const badKeyReplyWithoutBody = { status: 401, body: null };
+
 export const answer = { status: 200, body: { choices: [] } };

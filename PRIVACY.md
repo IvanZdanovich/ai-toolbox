@@ -24,13 +24,15 @@ Data leaves only when you run something, and only to the place you chose:
 - **Your AI provider.** When you run a template, a workflow or a chat, the extension sends the prompt, with the text you typed, selected, or let an agent read, to the provider you set up in Settings, with your API key. Providers: OpenAI, Anthropic,
   Google Gemini, xAI, Mistral, DeepSeek, Groq, OpenRouter, or an endpoint you enter yourself. What happens to it there is governed by that provider's own privacy policy and terms.
 - **Local models.** Ollama, llama.cpp, LM Studio and Chrome's built-in model run on your computer; nothing is sent over the internet.
-- **Web pages an agent fetches.** An agent step given the "Fetch a URL" tool requests the addresses it decides to read. Chrome asks you before the extension may reach a new site.
+- **Web pages an agent fetches.** An agent step given the "Fetch a URL" tool requests the addresses it decides to read. The starter workflows Research Brief and Fact-Check a Claim also search Wikipedia and Europe PMC this way, so a few words about
+  your topic or claim go to them. Chrome asks you before the extension may reach a new site.
 - **Web pages an agent opens in a browser tab.** An agent step given the "Use a browser tab" tool opens public pages in a tab of its own, and can fill in forms there. By default that tab is in an incognito window, without your sign-ins or cookies,
   and the window is closed when the step ends. If you tick "Browse signed in" on a step, it uses a background tab of your browser profile instead, so a site you are signed in to sees you as signed in; for that reason it then goes only to sites whose
-  addresses your workflow or its inputs give. Either way it types only on sites you named or the page you ran the workflow on, asks you before any click that may send a form, buy, delete or the like, never saves downloads, and cannot reach your local
-  network. What it types comes from your workflow, its inputs and earlier steps, and goes to that site. The extension reads the page's outline and sends it to your AI provider, as above; it does not read your cookies or passwords, and does not type
-  into password fields. A step that browses signed in can also mark places on the site for a showcase: when you press "Show me", the extension opens those same pages in a new tab of your profile, outlines each place with Chrome's own highlight and
-  clicks through only the links and menus the agent used, never anything it would have asked you about. Nothing is sent to your AI provider while it plays.
+  addresses your workflow or its inputs give. Either way it types only on sites you named or the page you ran the workflow on, asks you before it clicks a button in a form, any button once it has entered something on the page, or a control named in
+  English for an action such as send, buy or delete, never saves downloads, and cannot reach your local network. What it types comes from your workflow, its inputs and earlier steps, and goes to that site. The extension reads the page's outline and
+  sends it to your AI provider, as above; it does not read your cookies or passwords, and does not type into password fields. A step that browses signed in can also mark places on the site for a showcase: when you press "Show me", the extension opens
+  those same pages in a new tab of your profile, outlines each place with Chrome's own highlight and clicks through only the links and menus the agent used, never anything it would have asked you about. Nothing is sent to your AI provider while it
+  plays.
 
 With no provider set up, a demo provider answers with placeholder text, and nothing leaves your device.
 
