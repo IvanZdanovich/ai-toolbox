@@ -186,6 +186,8 @@ npm run lint       # Check code quality
 npm run test:e2e   # Drive the shipped UI in a real Chrome (Playwright)
 npm run test:smoke # Check the install in a real Chrome (chrome-devtools CLI)
 npm run package    # Zip chrome-extension/ into dist/ for the Chrome Web Store
+npm run icons      # Scale dev/tools/icons/icon.png into the extension's icons
+npm run screenshots # Retake the README screenshots in docs/screenshots/ from the extension
 npm run store-images # Build the store screenshots and promo tile into docs/store/
 ```
 

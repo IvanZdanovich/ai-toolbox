@@ -241,6 +241,79 @@
   opacity: 1;
 }
 
+/* ---- Vectors over the pictures ---- */
+
+.tb-vec {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.tb-vec .tb-ink {
+  fill: none;
+  stroke: #22345e;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+
+/* Eyelids, folded away above the eye, come down for a blink. */
+.tb-eyelid {
+  transform: scaleY(0);
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: tb-eyelid 4.8s ease-in-out infinite;
+}
+
+/* The open mouth shows only while it talks. */
+.tb-talk {
+  opacity: 0;
+}
+
+.tb-talk path {
+  transform-box: view-box;
+  transform-origin: 32px 47.6px;
+}
+
+.tb-mouth-hole {
+  fill: #3b1530;
+  stroke: #22345e;
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+.tb-tongue {
+  fill: #f472b6;
+}
+
+.tb-dot {
+  fill: #334155;
+  opacity: 0;
+  animation: tb-dot 1.2s ease-in-out infinite;
+}
+
+.tb-dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.tb-dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.tb-balls {
+  transform-box: view-box;
+  transform-origin: 32px 38px;
+  animation: tb-orbit 2s linear infinite;
+}
+
+.tb-ball {
+  stroke: rgb(15, 23, 42, 0.25);
+  stroke-width: 0.4;
+}
+
+/* The "zZ" drifts up and fades back. */
+.tb-zz .tb-image {
+  animation: tb-drift 2.4s ease-in-out infinite;
+}
+
 /* ---- Lasting states ---- */
 
 /* Walking: a step every 0.25 s (STEP_MS in toolbox-figure.js), arms swinging
@@ -316,7 +389,16 @@
 
 /* ---- Reactions ---- */
 
-/* Talking: a small bounce on each phrase, the lid chattering with it. */
+/* Talking: the mouth opens and shuts, a small bounce on each phrase, the lid
+   chattering with it. */
+.toolbox.do-talk .tb-talk {
+  opacity: 1;
+}
+
+.toolbox.do-talk .tb-talk path {
+  animation: tb-chat 0.4s ease-in-out 4 alternate;
+}
+
 .toolbox.do-talk .tb-body {
   animation: tb-talk 1.6s ease-in-out;
 }
@@ -1066,5 +1148,59 @@
 
   60% {
     transform: translateY(0) scale(1.03, 0.97);
+  }
+}
+
+@keyframes tb-eyelid {
+  0%,
+  91%,
+  97%,
+  100% {
+    transform: scaleY(0);
+  }
+
+  94% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes tb-chat {
+  0% {
+    transform: scaleY(0.3);
+  }
+
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes tb-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0;
+  }
+
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes tb-orbit {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tb-drift {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: translate(0, 0);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translate(0.6px, -1.4px);
   }
 }

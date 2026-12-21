@@ -5,6 +5,7 @@
   "scripts": {
     "test": "vitest run --config dev/vitest.config.js",
     "icons": "node dev/tools/build-icons.js",
+    "screenshots": "node dev/tools/build-screenshots.js",
     "store-images": "node dev/tools/build-store-images.js",
     "test:watch": "vitest --config dev/vitest.config.js",
     "test:coverage": "vitest run --config dev/vitest.config.js --coverage",
