@@ -19,8 +19,8 @@ Use `@media (prefers-reduced-motion: reduce)` in CSS, and keep feedback such as 
 CHECK_REDUCED_MOTION_IN_JS — Check reduced motion in JavaScript and native animation code too, not only in CSS.
 Use `useReducedMotion` in Motion, `matchMedia`, or `AccessibilityInfo.isReduceMotionEnabled()`. Reanimated has its own `ReduceMotion` setting per animation. If you rely on a CSS media query, it does not reach JavaScript or React Native animations. Libraries that skip the check animate for everyone. The cost is one hook per animated component.
 
-ANIMATE_TRANSFORM_AND_OPACITY — Animate only `transform` and `opacity` on the web.
-Transforms and opacity run on the compositor. If you change `top`, `left`, `width`, or `height`, the browser lays out the page on every frame, and web.dev counts such movement as layout shift. Following this costs nothing.
+ANIMATE_TRANSFORM_AND_OPACITY — Animate `transform` and `opacity` on the web, and a layout property only where no transform gives the effect.
+The browser can run transforms and opacity on the compositor, without new layout. If you change `top`, `left`, `width`, or `height`, the browser lays out the page again on every frame. The cost is that neighbours do not move along, which an expanding panel needs.
 
 RUN_NATIVE_ANIMATIONS_OFF_JS — Run React Native animations on the UI thread with Reanimated worklets or `useNativeDriver: true`.
 UI-thread animations keep running while JavaScript is busy. If you animate on the JavaScript thread, animations freeze while it is busy, such as during a fetch. The cost is the property limits of the native driver.
@@ -68,6 +68,6 @@ The default plays the slide, and the media query swaps it for a fade. The cost i
 
 GIVE_AUTOPLAY_A_PAUSE_CONTROL_CHECK — Confirm every auto-playing animation longer than five seconds has a pause control.
 REPLACE_MOTION_WHEN_REDUCED_CHECK — Confirm each changed animation has a reduced-motion version in CSS, JavaScript, or native code.
-ANIMATE_TRANSFORM_AND_OPACITY_CHECK — Confirm no web animation targets layout properties.
+ANIMATE_TRANSFORM_AND_OPACITY_CHECK — Confirm no web animation targets a layout property where `transform` gives the same effect.
 GIVE_UNIQUE_TRANSITION_NAMES_CHECK — Confirm no `view-transition-name` value is shared by two elements rendered at the same time.
 NAME_TRANSITION_PROPERTIES_CHECK — Confirm no stylesheet uses `transition: all`.
