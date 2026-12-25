@@ -13,7 +13,7 @@ When entries conflict or none applies, choose less code unless that removes a sa
 FLOW: TRACE → QUESTION → REUSE → SHRINK → RESTORE → [PROVE] → VALIDATE
 
 TRACE — Trace every caller and the real end-to-end flow before deciding where the change belongs.
-Done when the shared function every caller routes through is known. If you skip this, the diff comes out short, lands in the wrong function, and creates a second bug next to the first.
+Done when the shared function every caller routes through is known, from `git grep -nw <name>` on each name you change. If you skip this, the diff comes out short, lands in the wrong function, and creates a second bug next to the first.
 
 QUESTION — Question whether the request needs code at all, using `JUDGE_ELEMENT_BY_FOUR_QUESTIONS`, and say so plainly when it does not.
 Done when the need is confirmed, or the work stops with the reason no code is needed. If you leave it until after REUSE, the search is spent on something nobody had to build.
@@ -42,7 +42,7 @@ FIX_THE_SHARED_FUNCTION — Fix the shared function all callers route through, n
 If you patch at the call site, sibling callers stay broken and the same fix is repeated across the codebase one ticket at a time. The cost is a wider change that touches callers the request never named.
 
 BUILD_ONLY_WHAT_IS_ASKED — Build only what the current request needs.
-A feature built ahead of need is wrong about two times in three. If you build it anyway, you still pay for its build, its upkeep, and its later repair. The cost is rework when the later need turns out to be real.
+Microsoft's published experiments found that only about a third of tested ideas improved what they were built to improve. If you build it anyway, you still pay for its build, its upkeep, and its later repair. The cost is rework when the later need turns out to be real.
 
 JUDGE_ELEMENT_BY_FOUR_QUESTIONS — Judge each new element by four questions: who uses it today, what breaks without it, what adding it later costs, and who owns it.
 Keep what has a user today, remove what breaks nothing, and delay what costs about the same to add later. If you skip the questions, an element stays because it looks useful. The cost is a minute of checking per element.

@@ -43,11 +43,11 @@
       }
     },
     "skills/simple-code-design": {
-      "version": "2.0.1",
-      "ref": "skills/simple-code-design@2.0.1",
+      "version": "2.0.3",
+      "ref": "skills/simple-code-design@2.0.3",
       "dest": ".claude/skills/simple-code-design",
       "files": {
-        "SKILL.md": "fbee24e9851315a583437d83bc12472480632f0fcfc2be0054457f125b9cc23e"
+        "SKILL.md": "9fffd89072f13270e845c881ab811df364e92622cf44f1b35a270a7a25a5bac7"
       }
     },
     "skills/screen-usability-review": {
@@ -104,19 +104,21 @@
       }
     },
     "skills/ux-writing": {
-      "version": "1.2.1",
-      "ref": "skills/ux-writing@1.2.1",
+      "version": "1.2.2",
+      "ref": "skills/ux-writing@1.2.2",
       "dest": ".claude/skills/ux-writing",
       "files": {
-        "SKILL.md": "f927f26e1194b220b681d2da98ca35f633b7ace6e1d2ac32bd56cb2dbad2913b"
+        "SKILL.md": "a1ebe624cdc5d341664694836fef4c9003aff0ff93443281a32004bb09388585",
+        "references/basics.json": "3a8ed67890fe9eda1dfbbfa8f16d83d0f69948263a62d972bae728605536abf8",
+        "references/check_basics.py": "a17eb88c20654c6c3462a77082d22fe5ad370ffa4815a0fdddce12b4c3d87cfe"
       }
     },
     "skills/ui-animation-motion": {
-      "version": "1.2.1",
-      "ref": "skills/ui-animation-motion@1.2.1",
+      "version": "1.2.2",
+      "ref": "skills/ui-animation-motion@1.2.2",
       "dest": ".claude/skills/ui-animation-motion",
       "files": {
-        "SKILL.md": "c6b1a978a1aff44e9a7d76d2a0377262f04524b628b305793f5583238a23c005"
+        "SKILL.md": "f203394d94362d7974b1df0485c876c761c625dee097b52c991508b9896487e3"
       }
     },
     "skills/responsive-layout-development": {
@@ -128,28 +130,28 @@
       }
     },
     "skills/claude-skill-writing": {
-      "version": "4.0.1",
-      "ref": "skills/claude-skill-writing@4.0.1",
+      "version": "4.1.0",
+      "ref": "skills/claude-skill-writing@4.1.0",
       "dest": ".claude/skills/claude-skill-writing",
       "files": {
-        "SKILL.md": "5157aa4efb392dadcf63cd6dc11b90a4e48cf510e16186c1670b46722b0d4cd6"
+        "SKILL.md": "6f590238df25a45832c248ffaa8894022f353a2ed4ee216b5e9efbd700116520"
       }
     },
     "skills/claude-rule-writing": {
-      "version": "5.0.1",
-      "ref": "skills/claude-rule-writing@5.0.1",
+      "version": "5.1.0",
+      "ref": "skills/claude-rule-writing@5.1.0",
       "dest": ".claude/skills/claude-rule-writing",
       "files": {
-        "SKILL.md": "d0901619beef721dd175a1c303e450c5dac3f49908041092c1f89bb48155f3d7"
+        "SKILL.md": "2c6ef935d9d7f4d855162e02edb1f1847c5b0918184aa3ce7d57991ad3a28205"
       }
     },
     "skills/web-accessibility-debugging": {
-      "version": "3.1.0",
-      "ref": "skills/web-accessibility-debugging@3.1.0",
+      "version": "3.1.1",
+      "ref": "skills/web-accessibility-debugging@3.1.1",
       "dest": ".claude/skills/web-accessibility-debugging",
       "files": {
         "SKILL.md": "2207514d2364e66e65b4736da25e2611e3a1f0d537f24d9c15bfe2c27f795682",
-        "references/a11y-snippets.md": "c9c5970d811ae64f79f65924e9955b29e768a7c65cf0a7eaf5856317fe37ab58"
+        "references/a11y-snippets.md": "fb047d67ad392699818792e9a78adc7bd9d46ed865af6f1c737134c82cfc93e4"
       }
     },
     "skills/chrome-devtools-web-page-debugging": {

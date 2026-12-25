@@ -82,14 +82,29 @@ If the entries only make sense read from top to bottom, nobody dares remove a si
 WRITE_FROM_REAL_FAILURE — Write an entry from a failure that actually happened.
 A failure gives the reader something to test, and something to weigh when two entries conflict. If you write a preference with no failure behind it, the reader cannot tell when it matters. The cost is that a failure nobody has met yet stays unguarded until it happens once.
 
+CHECK_CLAIMS_AT_SOURCE — Check each claim about a language, runtime, or tool in its official docs, its source, or a run before you write it.
+Run every example that can run, and mark a claim you could not check as an assumption. If you write from memory, the skill spreads the mistake to every project. A published tenant policy in one skill failed with a cast error on every reused database connection. The cost is a few minutes per claim.
+
+NAME_WHAT_ENFORCES_CLAIM — Name what enforces each safety claim: the language, a tool, a run-time check, a test, or nothing.
+A TypeScript type, a Python type hint, and an OpenAPI document check no data at run time. If you write that one of them protects the program, the reader skips the check that would. The cost is a few more words per claim.
+
+STATE_WHEN_ADVICE_HOLDS — State the condition under which the advice holds, such as a version, a data size, or a kind of project, and when it stops paying.
+A condition lets the reader decide for a case the skill never saw. If you write the advice as always true, the agent applies it where it only adds work. Keep a rule absolute only when breaking it makes the program wrong or unsafe. The cost is a longer entry.
+
+RECOMMEND_NATIVE_FIRST — Recommend what the language, the standard library, or the project already has before a new dependency, layer, or pattern.
+A native feature adds nothing to install, learn, or upgrade. If you recommend a library first, every project that installs the skill pays for it. Name the need that the native option does not meet. The cost is that the native option is sometimes less convenient.
+
 KEEP_EVERYTHING_INSIDE_SKILL — Keep the trigger, the steps, the output shape, and the checks inside the skill.
 The skill is read alone, long after its source material is gone. If part of it lives elsewhere, correct use becomes a memory test. The cost is a longer file, so long tables still go to `references/` inside the skill folder.
 
-WRITE_AMOUNTS_AS_TESTS — Write every amount as a test the output plainly passes or fails.
-"At most 25 words a sentence" can be checked. If you write "concise", each reader applies their own taste. The cost is that a fixed number is sometimes wrong for an unusual case, which `# Intent` then settles.
+WRITE_AMOUNTS_AS_TESTS — Write every amount as a test the output plainly passes or fails, and say where its number comes from.
+"At most 25 words a sentence" can be checked. Name the measurement or document behind the number, or call it a starting point. If you write "concise", each reader applies their own taste. If you invent a number, it reads as a measured limit. The cost is that a fixed number is sometimes wrong for an unusual case, which `# Intent` then settles.
 
 KEEP_SKILL_INDEPENDENT — Keep a skill usable with no other skill installed, repeating shared guidance rather than pointing to it.
 A skill is often installed alone into another repo. If it points to a skill that is not installed there, the agent works without the detail. The one exception is the shared style rule `.claude/rules/guidance-files.md`, which every guidance file follows. The cost is the same guidance kept in several skills.
+
+IMPROVE_WITH_SMALLEST_CHANGE — Improve an existing skill with the smallest set of edits that fixes a named problem.
+Name the wrong claim, the conflict, or the missing condition before each edit. If you rewrite the whole skill, you lose entries that came from real failures, and no reviewer can see what changed. The cost is that old wording stays where it is only plain.
 
 # Output Shape
 
@@ -146,7 +161,12 @@ CUT_OBVIOUS_CHECK — Confirm no entry restates the tool's quick-start guide or 
 COMPARE_WITH_INSTALLED_UNITS_CHECK — Confirm no entry contradicts an installed unit that shares a tool, file kind, or trigger word.
 SCORE_DOUBTFUL_ENTRIES_CHECK — Confirm every doubtful entry scores three or four, and no step or check cites a dropped entry.
 PRINCIPLE_ADMISSION_CHECK — Confirm each Reasoning Principle settles a case the steps leave open rather than restating a step.
-WRITE_AMOUNTS_AS_TESTS_CHECK — Verify every amount in the skill is a number the output passes or fails.
+WRITE_AMOUNTS_AS_TESTS_CHECK — Verify every amount in the skill is a number the output passes or fails, with a source or the words "starting point".
+CHECK_CLAIMS_AT_SOURCE_CHECK — Confirm every technical claim was found in docs or source, or seen in a run, and every other one is marked as an assumption.
+NAME_WHAT_ENFORCES_CLAIM_CHECK — Confirm no entry credits a type, a schema, or a document with checking data at run time.
+STATE_WHEN_ADVICE_HOLDS_CHECK — Confirm every entry without a condition guards correctness or safety, or holds for every case the description names.
+RECOMMEND_NATIVE_FIRST_CHECK — Verify every recommended dependency names the need that the native option does not meet.
+IMPROVE_WITH_SMALLEST_CHANGE_CHECK — Verify each edit to an existing skill fixes a problem you can name.
 KEEP_SKILL_INDEPENDENT_CHECK — Confirm the skill names no other skill that it needs in order to work.
 KEEP_EVERYTHING_INSIDE_SKILL_CHECK — Confirm the skill can be used correctly without reading the material it came from.
 PATH_CHECK — Verify every path the skill names exists in the repo that installs it.
