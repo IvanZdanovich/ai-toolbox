@@ -41,11 +41,11 @@ Approximates the contrast ratio between an element's text color and background c
 
 ```js
 (el) => {
- function getRGB(colorStr) {
+ function parseRgbColor(colorStr) {
   const match = colorStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
   return match ? [parseInt(match[1]), parseInt(match[2]), parseInt(match[3])] : [255, 255, 255];
  }
- function luminance(r, g, b) {
+ function calculateLuminance(r, g, b) {
   const a = [r, g, b].map(function (v) {
    v /= 255;
    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
@@ -54,11 +54,11 @@ Approximates the contrast ratio between an element's text color and background c
  }
 
  const style = window.getComputedStyle(el);
- const fg = getRGB(style.color);
- let bg = getRGB(style.backgroundColor);
+ const fg = parseRgbColor(style.color);
+ let bg = parseRgbColor(style.backgroundColor);
 
- const l1 = luminance(fg[0], fg[1], fg[2]);
- const l2 = luminance(bg[0], bg[1], bg[2]);
+ const l1 = calculateLuminance(fg[0], fg[1], fg[2]);
+ const l2 = calculateLuminance(bg[0], bg[1], bg[2]);
  const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 
  return {

@@ -98,6 +98,12 @@ If a file only makes sense read from top to bottom, nobody dares remove a single
 WRITE_FROM_REAL_FAILURE — Write each entry from a failure seen in a trial, a review, or an incident.
 A failure gives the wrong move to name and a result to check. If you write a preference with no failure behind it, the reader cannot tell when it matters. The cost is that a failure nobody has met yet stays unguarded until it happens once.
 
+CHECK_CLAIMS_AT_SOURCE — Check each claim about a setting, call, or tool in its official docs, its source, or a run before you write it.
+Mark a claim you could not check as an assumption. If you write from memory, the rule repeats the mistake in every matching file. The cost is a few minutes per claim.
+
+STATE_WHEN_ADVICE_HOLDS — State the version, data size, or kind of project an entry needs, unless it holds for every matched file.
+If you leave the condition out, the agent applies the entry to files where it only adds work. The cost is a longer entry.
+
 KEEP_ONE_OWNER_PER_CONVENTION — Keep each convention in one place across rules, CLAUDE.md, and docs, with a one-line pointer wherever else it is needed.
 If you keep copies, they drift apart, and the agent follows whichever it read last. A skill may repeat a convention, since it must work where the rule is not installed. The cost is one more file to open when a reader follows the pointer.
 
@@ -169,6 +175,8 @@ NAME_EXACT_CONSTRUCT_CHECK — Confirm every title that names a setting, call, o
 BACK_WRONG_MOVE_WITH_PROOF_CHECK — Confirm each body holds at most one measured result, and that result shows the wrong move failing.
 CUT_OBVIOUS_CHECK — Confirm no entry states what a capable agent does on these files without being told.
 COMPARE_WITH_INSTALLED_UNITS_CHECK — Confirm no entry conflicts with `~/.claude/rules/`, CLAUDE.md, or an installed rule or skill that covers the same files.
+CHECK_CLAIMS_AT_SOURCE_CHECK — Confirm every technical claim was found in docs or source, or seen in a run, and every other one is marked as an assumption.
+STATE_WHEN_ADVICE_HOLDS_CHECK — Confirm every entry that needs a version, a data size, or a kind of project names it.
 KEEP_ONE_OWNER_PER_CONVENTION_CHECK — Confirm no entry restates another rule or CLAUDE.md, and each overlap is a one-line pointer.
 SCORE_DOUBTFUL_ENTRIES_CHECK — Confirm every doubtful entry scores three or four, and no step or check cites a dropped entry.
 PRINCIPLE_ADMISSION_CHECK — Confirm each Reasoning Principle settles a case the steps leave open rather than restating a step.

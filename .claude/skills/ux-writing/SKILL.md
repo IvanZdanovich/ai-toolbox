@@ -79,9 +79,10 @@ Each rewrite names the action or the problem and the next step. The cost is a fe
 
 # Validation
 
-LABEL_BUTTONS_WITH_OUTCOME_VERBS_CHECK — Confirm no button or link reads "Submit", "OK", "Yes", "No", or "Click here" except "OK" in an informational alert.
+LABEL_BUTTONS_WITH_OUTCOME_VERBS_CHECK — Confirm every changed button and link label names what happens after the click.
 WRITE_PROBLEM_AND_NEXT_STEP_CHECK — Confirm every error message names the problem and a next step.
 FILL_EMPTY_STATES_CHECK — Confirm every list or panel that can be empty shows status, purpose, and an action.
 KEEP_ONE_TERM_PER_CONCEPT_CHECK — Confirm each concept uses one term across the changed screens.
 LABEL_TOGGLES_WITH_ON_STATE_CHECK — Confirm no toggle or checkbox label contains "don't", "not", or "disable" phrased as the on state.
 WRITE_SPECIFIC_PURPOSE_STRINGS_CHECK — Confirm every iOS usage-description string names a specific feature.
+RUN_BASICS_SCRIPT_CHECK — Run `python3 -I references/check_basics.py <changed paths>`, and fix each rule it reports or write the reason beside `basics-ok`.
