@@ -1,4 +1,4 @@
-# Accessibility Debugging Snippets
+# Accessibility probe DevTools snippets
 
 Use these JavaScript snippets with the `evaluate_script` tool.
 
