@@ -32,36 +32,42 @@ Done when one full run passes every check.
 
 # Reasoning Principles
 
-RUN_COMMANDS_WITHOUT_START — Run the tool command directly and let the background server start itself.
-The background server starts itself. If you call `start`, `status`, or `stop` first, every task pays for a restart it did not need. The cost is a slower first command while the server starts.
+TOOL_COMMAND_DIRECT_NO_START_STATUS_STOP — The background server starts itself, so only the first command is slower.
+Wrong: call `start`, `status`, or `stop` first. Every task pays for a restart it did not need.
+Check: no `start`, `status`, or `stop` ran as a routine step before a tool command.
 
-BUILD_ON_PREVIOUS_STATE — Build each step on the browser state the previous command left behind.
-State carries between commands. If you re-navigate at each step, you restart the journey the script is part of. The cost is that a step cannot be rerun alone, since it depends on the steps before it.
+EACH_STEP_REUSES_BROWSER_STATE_OF_PREVIOUS_COMMAND — State carries between commands, so a step cannot be rerun alone.
+Wrong: re-navigate at each step. You restart the journey the script is part of.
+Check: the script navigates only where the journey itself does.
 
-SET_CATEGORY_FLAGS_AT_START — Set `--memoryDebugging`, `--categoryPwa`, or the matching experimental flag at start time.
-If you start without the flag, the server never registers the subcommand, and the script calls one that does not exist.
+CATEGORY_FLAG_SET_AT_SERVER_START — This covers `--memoryDebugging`, `--categoryPwa`, and the experimental flags.
+Wrong: start without the flag. The server never registers the subcommand, and the script calls one that does not exist.
+Check: every gated subcommand had its category flag set when the server started.
 
-LEAVE_PATH_ACCESS_DEFAULT — Leave `--allowUnrestrictedPaths` at its default, setting it false only to confine file arguments to the temp directory.
-If you set it to false out of habit, the script loses access to the paths it writes to.
+ALLOWUNRESTRICTEDPATHS_DEFAULT_UNLESS_CONFINING_TO_TEMP — Set `--allowUnrestrictedPaths` to false only to confine file arguments to the temp directory.
+Wrong: set it to false out of habit. The script loses access to the paths it writes to.
+Check: the script sets it only where that limit is wanted.
 
-READ_COMMANDS_REFERENCE — Read `references/commands.md` for the exact subcommand and flags.
-`references/installation.md` covers first-time setup only. If you write commands from memory, you guess them, and they fail on a flag that was renamed. The cost is one file read per session.
+SUBCOMMAND_AND_FLAGS_FROM_COMMAND_LIST_NOT_MEMORY — Read `references/chrome-devtools-cli-command-and-flag-list.md`; `references/chrome-devtools-cli-first-time-installation.md` covers first-time setup only.
+Wrong: write commands from memory. You guess them, and they fail on a flag that was renamed.
+Check: every subcommand and flag in the script appears in that file.
 
 # Output Shape
 
-PASS_JSON_FOR_PARSING — Pass `--output-format=json` whenever another command consumes the output, leaving the default text for a human reader.
-If you parse the output as prose, it is free to change wording and break the script. The cost is output a human cannot read at a glance.
+OUTPUT_FORMAT_JSON_WHEN_A_COMMAND_READS_IT — Pass `--output-format=json`, and keep the default text for a human reader.
+Wrong: parse the output as prose. It is free to change wording and break the script.
+Check: every machine-read command uses the flag.
 
-SEND_LARGE_OUTPUT_TO_FILE — Send screenshots, traces, snapshots, and response bodies to a path flag rather than the terminal.
-One trace on stdout floods the transcript it was meant to inform. The cost is a file to read back and later delete.
+SCREENSHOT_TRACE_SNAPSHOT_BODY_TO_FILE_PATH_FLAG — You read the file back and delete it later.
+Wrong: print a trace to stdout. One trace floods the transcript it was meant to inform.
+Check: large output went to a path flag.
 
-WRITE_COMMAND_IN_FIXED_FORM — Write each command as `chrome-devtools <tool> [positional arguments] [--flags]`.
-If you pass it by position, an optional argument silently binds to the wrong parameter. The cost is longer commands, since each optional value needs its flag name.
+COMMAND_FORM_TOOL_POSITIONAL_ARGS_THEN_NAMED_FLAGS — The form is `chrome-devtools <tool> [positional arguments] [--flags]`.
+Wrong: pass an optional argument by position. It silently binds to the wrong parameter.
+Check: each optional value is passed with its flag name.
 
 # Validation
 
+POINT_CHECKS_PASS_CHECK — Confirm the `Check:` line passes for each point used.
 PAGE_ID_CHECK — Verify every page-scoped command carried a page id that came from `list_pages` or `new_page`.
 UID_CHECK — Confirm each `uid` came from the most recent snapshot of that page.
-SERVICE_CHECK — Verify no `start`, `status`, or `stop` ran as a routine step before a tool command.
-FLAG_CHECK — Confirm every gated subcommand had its category flag set when the server started.
-OUTPUT_CHECK — Verify machine-read commands used `--output-format=json` and that large output went to a file path.

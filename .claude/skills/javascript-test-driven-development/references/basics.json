@@ -1,0 +1,134 @@
+[
+  {
+    "tag": "QUERY_BY_ROLE_FIRST",
+    "title": "Query components by role, label, or visible text, and use `getByTestId` only when none of these can match.",
+    "why": "Testing Library ranks `getByRole` first and test ids last, and role queries fail when a control loses its accessible name, a real defect.",
+    "result": "If you query by class or test id, the test passes despite that defect.",
+    "cost": "accessible markup.",
+    "fix": "Query by role and name, or by label or text, when one can match.",
+    "files": [
+      "*.js",
+      "*.jsx",
+      "*.mjs",
+      "*.cjs",
+      "*.ts",
+      "*.tsx",
+      "*.mts"
+    ],
+    "find": "\\b(?:get|find|query)(?:All)?ByTestId\\(",
+    "tests": "only",
+    "bad": "screen.getByTestId('save');",
+    "good": "screen.getByRole('button', { name: 'Save' });",
+    "example": "tests/a.test.tsx"
+  },
+  {
+    "tag": "DRIVE_WITH_USER_EVENT",
+    "title": "Drive interactions with `@testing-library/user-event` rather than `fireEvent`.",
+    "why": "`user-event` produces the focus, key, and pointer events a real user causes, so handlers that depend on them run; this is a practitioner default.",
+    "result": "If you use `fireEvent`, it dispatches only one synthetic event.",
+    "cost": "awaiting each interaction.",
+    "fix": "Use @testing-library/user-event, which fires the events a real user causes.",
+    "files": [
+      "*.js",
+      "*.jsx",
+      "*.mjs",
+      "*.cjs",
+      "*.ts",
+      "*.tsx",
+      "*.mts"
+    ],
+    "find": "\\bfireEvent\\b\\s*[.(]",
+    "tests": "only",
+    "bad": "fireEvent.click(button);",
+    "good": "await user.click(button);",
+    "example": "tests/a.test.tsx"
+  },
+  {
+    "tag": "STUB_NETWORK_WITH_MSW",
+    "title": "Stub HTTP with MSW handlers instead of mocking `fetch` or the API client module.",
+    "why": "MSW intercepts at the network layer, so the real client, headers, and parsing run in the test.",
+    "result": "If you mock the module, the test passes even when the client sends the wrong URL.",
+    "cost": "handler definitions.",
+    "fix": "Stub the network with an MSW handler.",
+    "files": [
+      "*.js",
+      "*.jsx",
+      "*.mjs",
+      "*.cjs",
+      "*.ts",
+      "*.tsx",
+      "*.mts"
+    ],
+    "find": "\\b(?:global|globalThis|window)\\.fetch\\s*=|spyOn\\(\\s*(?:global|globalThis|window)\\s*,\\s*['\\\"]fetch|\\b(?:vi|jest)\\.mock\\(\\s*['\\\"][^'\\\"\\n]*(?:/api|axios|[cC]lient)",
+    "tests": "only",
+    "bad": "globalThis.fetch = vi.fn();",
+    "good": "server.use(http.get('/a', h));",
+    "example": "tests/a.test.tsx"
+  },
+  {
+    "tag": "FAKE_TIME_WITH_RUNNER",
+    "title": "Fake time with `vi.useFakeTimers()` and `vi.setSystemTime()`, or Jest's equivalents, and restore real timers after.",
+    "why": "In Vitest 5, fake timers also fix `new Date()`.",
+    "result": "If code reads the real clock, tests fail at midnight or month end.",
+    "cost": "advancing timers by hand.",
+    "fix": "Use the runner's fake timers instead of a real wait.",
+    "files": [
+      "*.js",
+      "*.jsx",
+      "*.mjs",
+      "*.cjs",
+      "*.ts",
+      "*.tsx",
+      "*.mts"
+    ],
+    "find": "await new Promise\\(\\s*\\(?\\w+\\)?\\s*=>\\s*setTimeout\\(",
+    "tests": "only",
+    "bad": "await new Promise((r) => setTimeout(r, 500));",
+    "good": "vi.advanceTimersByTime(500);",
+    "example": "tests/a.test.tsx"
+  },
+  {
+    "tag": "TEST_THE_PUBLIC_BEHAVIOUR",
+    "title": "Test through the module's public functions or the rendered UI, never private helpers, internal state, or call order inside the unit.",
+    "why": "Mock only at boundaries the code does not own, such as HTTP, time, and randomness; this is practitioner consensus.",
+    "result": "If you tie tests to internals, they fail on every refactor that keeps behaviour, so refactoring stops or tests get rewritten to match.",
+    "cost": "fewer, larger test seams.",
+    "fix": "Test through the public functions or the rendered UI.",
+    "files": [
+      "*.js",
+      "*.jsx",
+      "*.mjs",
+      "*.cjs",
+      "*.ts",
+      "*.tsx",
+      "*.mts"
+    ],
+    "find": "expect\\([^)\\n]*\\._\\w+|spyOn\\([^)\\n]*['\\\"]_\\w+",
+    "tests": "only",
+    "bad": "expect(cart._items).toEqual([]);",
+    "good": "expect(cart.items()).toEqual([]);",
+    "example": "tests/a.test.tsx"
+  },
+  {
+    "tag": "SEED_RANDOMNESS_AND_IDS",
+    "title": "Seed or inject random values, ids, and locale-dependent formatting so a test gives the same result on every machine.",
+    "why": "`crypto.randomUUID()`, `Math.random()`, and `Intl` output change between runs or between a developer laptop and a UTC, en-US runner, so set `TZ=UTC` in the test script.",
+    "result": "If you leave them unfixed, a test passes locally then fails only in CI.",
+    "cost": "injection points in the code.",
+    "fix": "Inject or seed the value, so the test gives the same result on every run.",
+    "files": [
+      "*.js",
+      "*.jsx",
+      "*.mjs",
+      "*.cjs",
+      "*.ts",
+      "*.tsx",
+      "*.mts"
+    ],
+    "find": "\\bMath\\.random\\(\\)",
+    "tests": "only",
+    "bad": "const id = Math.random();",
+    "good": "const id = 'user-1';",
+    "example": "tests/a.test.tsx"
+  }
+]

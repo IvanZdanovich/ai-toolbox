@@ -10,58 +10,53 @@ When entries conflict or none applies, choose the test that would still pass aft
 
 # Reasoning Principles
 
-LOCATE_BY_ROLE_AND_LABEL — Locate elements by role, label, or visible text with `getByRole`, `getByLabel`, or `getByText`, not by CSS classes or XPath.
-Playwright's best practices prefer user-facing locators, and a role locator also fails when an element loses its accessible name, which is a real bug. If you locate by CSS or XPath, tests break when the DOM changes. Use `getByTestId` only when nothing user-facing is stable. The cost is accessible markup, which the app needs anyway.
+NO_FLOATING_PROMISES_LINT_AND_TSC_NOEMIT_ON_E2E_TESTS — Playwright recommends `@typescript-eslint/no-floating-promises`; it needs a typed lint setup.
+Wrong: miss an `await`. The action or assertion runs after the test has finished, so the test passes without checking anything.
+Check: CI runs the lint rule and `tsc --noEmit` on the test folder.
 
-ASSERT_WITH_AUTO_WAITING — Assert with auto-waiting assertions such as `await expect(locator).toBeVisible()`, and never wait with `waitForTimeout`.
-Web-first assertions retry until the condition holds or the timeout ends. If you write `expect(await locator.isVisible())`, it checks once and fails on slow renders. If you use a fixed sleep, it is either too short in CI or wastes time everywhere. Following this costs nothing.
+TEST_ACCOUNT_PER_PARALLEL_WORKER_BY_PARALLELINDEX — This applies when tests change server-side state; name the account with `testInfo.parallelIndex`.
+Wrong: two workers edit the same account's data. They break each other.
+Check: no two workers log in with the same account.
 
-LINT_FLOATING_PROMISES — Lint end-to-end tests with `@typescript-eslint/no-floating-promises` and run `tsc --noEmit` in CI.
-Playwright recommends this rule. If you miss an `await`, the action or assertion runs after the test has finished, so the test passes without checking anything. The cost is a typed lint setup.
+THIRD_PARTY_PAYMENT_MAPS_ANALYTICS_STUBBED_BY_PAGE_ROUTE — Playwright advises testing only what you control; use `page.route` with realistic responses.
+Wrong: call live third parties. They add rate limits, outages, and costs to every run.
+Check: a run makes no request to a live third party.
 
-ISOLATE_EACH_TEST — Isolate each test with its own browser context, storage, and seeded data.
-Playwright gives each test a fresh context; data in the backend must be seeded per test or per worker. If tests share state, they fail in parallel or in a different order. The cost is a seeding helper.
+STORAGESTATE_INDEXEDDB_TRUE_FOR_INDEXEDDB_SESSIONS — Use `storageState({ indexedDB: true })`; log in per test when the app uses `sessionStorage`.
+Wrong: reuse a state without those tokens. Tests start logged out and fail with confusing redirects.
+Check: Run a reused-auth test in a fresh context and confirm it starts logged in.
+Why: In a Playwright 1.64 probe, the saved state held `localStorage` only: IndexedDB appeared only with the option, and `sessionStorage` never.
 
-LOG_IN_ONCE_IN_SETUP — Log in once in a setup project, save the state to `playwright/.auth/`, reuse it, and add that folder to `.gitignore`.
-The state file holds live session cookies, so Playwright strongly discourages committing it. If you log in through the UI in every test, the tests are slow and fragile. The cost is one setup project.
+CI_FAILONFLAKYTESTS_TRUE_NOT_RETRIES_ONLY — Set `failOnFlakyTests: true` or pass `--fail-on-flaky-tests`, so a test that passes only on retry fails the run.
+Wrong: only retry. With `retries: 1`, a test that fails then passes is reported as "1 flaky" and the run exits 0, not 1. Retries then hide real races until they break production.
+Check: the CI config sets `failOnFlakyTests` or passes `--fail-on-flaky-tests`.
 
-USE_ACCOUNT_PER_WORKER — Use a separate test account per parallel worker when tests change server-side state.
-Playwright's guide names the account with `testInfo.parallelIndex`. If two workers edit the same account's data, they break each other. The cost is several test accounts.
+SERVICEWORKERS_BLOCK_WHEN_STUBBING_WITH_PAGE_ROUTE — Set `serviceWorkers: "block"`, because requests handled by a service worker bypass `page.route`.
+Wrong: leave workers on. A PWA or a browser MSW setup serves cached or mocked data while the test thinks its stub ran.
+Check: tests that stub requests on an app with a service worker set it.
 
-STUB_THIRD_PARTY_SERVICES — Stub external services such as payment, maps, and analytics with `page.route`.
-Playwright advises testing only what you control. If you call live third parties, they add rate limits, outages, and costs to every run. The cost is keeping stub responses realistic.
+E2E_AGAINST_LOCAL_PRODUCTION_BUILD_NOT_DEV_SERVER — Use the `webServer` option with the build and start commands; this is practitioner consensus.
+Wrong: test the dev server. It compiles each route on first request. The first test in a route then hits timeouts that production never has, and dev builds add extra checks and warnings.
+Check: `webServer` runs a build and starts it.
 
-RECORD_TRACE_ON_FIRST_RETRY — Record a Playwright trace on the first retry in CI with `trace: "on-first-retry"`.
-The trace shows each action, the DOM, network, and console at failure, which a screenshot cannot. If you record on every test, it is expensive. The cost is trace storage for failed tests.
+TEST_DATA_BY_API_OR_DB_UI_ONLY_FOR_FLOW_UNDER_TEST — The `request` fixture shares cookies with the browser context; each entity needs a seed helper.
+Wrong: click through three screens to create an order before testing refunds. Each test loses seconds and can fail for unrelated reasons.
+Check: the UI steps of each test belong to the flow it names.
 
-SAVE_INDEXEDDB_IN_AUTH_STATE — Save auth state with `storageState({ indexedDB: true })` when the app keeps its session in IndexedDB, and log in per test when it uses `sessionStorage`.
-In a Playwright 1.64 probe, the saved state held `localStorage` only: IndexedDB appeared only with the option, and `sessionStorage` never. Firebase Auth and several SDKs keep tokens in IndexedDB. If you reuse a state without those tokens, tests start logged out and fail with confusing redirects. The cost is a different login path for those apps.
+SHARDS_WITH_BLOB_REPORTER_AND_MERGE_REPORTS — Use `--shard=1/4`, the `blob` reporter, and `merge-reports`; set `fullyParallel: true` to balance by test.
+Wrong: skip blob reports. Each shard writes its own HTML report and failures are spread across artifacts.
+Check: one merged report holds the failures of every shard.
 
-ASSERT_STATE_WITH_EXPECT — Assert visibility, text, and URL with `await expect(...)` matchers, never `expect(await locator.isVisible()).toBe(true)`.
-`isVisible()`, `textContent()`, and `page.url()` read the state once; for non-DOM state, use `expect.poll`. If you use the one-shot form, it passes on a fast laptop and fails on a loaded runner. In the probe, a button that appeared after 300 ms gave `isVisible()` false, while `toBeVisible()` waited and passed. Following this costs nothing.
-
-FAIL_CI_ON_FLAKY_TESTS — Fail CI on tests that pass only on retry, with `failOnFlakyTests: true` or `--fail-on-flaky-tests`.
-The option turns a flaky test into a failed run. If you only retry, with `retries: 1`, a test that fails then passes is reported as "1 flaky" and the run exits 0, not 1. Retries then hide real races until they break production. The cost is fixing flaky tests at once.
-
-SET_SERVICE_WORKERS_TO_BLOCK — Set `serviceWorkers: "block"` when tests stub requests with `page.route` on an app that registers a service worker.
-Playwright's docs say requests handled by a service worker bypass `page.route`. If you leave workers on, a PWA or a browser MSW setup serves cached or mocked data while the test thinks its stub ran. The cost is not testing the service worker in those tests.
-
-RUN_AGAINST_PRODUCTION_BUILD — Run end-to-end tests against a production build served locally, not the dev server.
-Use the `webServer` option with the build and start commands; this is practitioner consensus. If you test the dev server, it compiles each route on first request. The first test in a route then hits timeouts that production never has, and dev builds add extra checks and warnings. The cost is a build before each run.
-
-CREATE_DATA_THROUGH_API — Create test data through the API or database with the `request` fixture, and use the UI only for the flow under test.
-Playwright's `request` context shares cookies with the browser context. If you click through three screens to create an order before testing refunds, each test loses seconds and can fail for unrelated reasons. The cost is an API or seed helper for each entity.
-
-SHARD_WITH_BLOB_REPORTS — Shard long suites across CI machines with `--shard=1/4` and the `blob` reporter, then join them with `merge-reports`.
-Set `fullyParallel: true` so shards balance by test, not by file. If you skip blob reports, each shard writes its own HTML report and failures are spread across artifacts. The cost is a merge job.
-
-INSTALL_CLOCK_BEFORE_NAVIGATION — Install the fake clock with `page.clock.install()` before `page.goto` when testing timers, idle logouts, or countdowns.
-After the install, `page.clock.runFor("30:00")` moves a 30-minute session timeout in milliseconds. If you install late, timers created earlier run on real time and cannot be fast-forwarded. If you use only `setFixedTime`, `Date` freezes but timers stay real. The cost is one call in the right place.
+PAGE_CLOCK_INSTALL_BEFORE_PAGE_GOTO — Call `page.clock.install()` first when you test timers, idle logouts, or countdowns.
+Wrong: install late. Timers created earlier run on real time and cannot be fast-forwarded. If you use only `setFixedTime`, `Date` freezes but timers stay real.
+Check: the install comes before every `page.goto` in timer tests.
+Why: After the install, `page.clock.runFor("30:00")` moves a 30-minute session timeout in milliseconds.
 
 # Output Shape
 
-WRITE_TEST_LIKE_EXAMPLE — Write a test with user-facing locators and auto-waiting assertions, as below.
-The test reads like the user's steps and waits on the page state. The cost is accessible names on the controls.
+USER_FACING_LOCATORS_AND_AUTO_WAITING_ASSERTIONS — The test then reads like the user's steps and waits on the page state, as below.
+Wrong: select by CSS class and sleep before asserting. The test breaks on a restyle and fails on a slow run.
+Check: each locator uses a role, label, or text, and each assertion waits by itself.
 
 ```ts
 test("user archives a project", async ({ page }) => {
@@ -75,9 +70,6 @@ test("user archives a project", async ({ page }) => {
 
 # Validation
 
-LOCATE_BY_ROLE_AND_LABEL_CHECK — Confirm changed tests use no CSS or XPath selectors except where a comment explains why.
-ASSERT_WITH_AUTO_WAITING_CHECK — Confirm no test calls `waitForTimeout` or asserts on an awaited `isVisible()` result.
+POINT_CHECKS_PASS_CHECK — Confirm the `Check:` line passes for each point used.
 LOG_IN_ONCE_IN_SETUP_CHECK — Confirm the auth state folder is git-ignored.
-RECORD_TRACE_ON_FIRST_RETRY_CHECK — Confirm the CI config records traces on retry.
-SAVE_INDEXEDDB_IN_AUTH_STATE_CHECK — Run a reused-auth test in a fresh context and confirm it starts logged in.
-FAIL_CI_ON_FLAKY_TESTS_CHECK — Confirm the CI config sets `failOnFlakyTests` or passes `--fail-on-flaky-tests`.
+RUN_BASICS_SCRIPT_CHECK — Run `python3 -I references/check_basics.py <changed paths>`, and fix each rule it reports or write the reason beside `basics-ok`.

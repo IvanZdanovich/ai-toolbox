@@ -1,0 +1,34 @@
+[
+  {
+    "tag": "ANIMATE_TRANSFORM_AND_OPACITY",
+    "title": "Animate `transform` and `opacity` on the web, and a layout property only where no transform gives the effect.",
+    "why": "The browser can run transforms and opacity on the compositor, without new layout.",
+    "result": "If you change `top`, `left`, `width`, or `height`, the browser lays out the page again on every frame.",
+    "cost": "neighbours do not move along, which an expanding panel needs.",
+    "fix": "Animate transform or opacity; this runs layout on every frame.",
+    "files": [
+      "*.css",
+      "*.scss"
+    ],
+    "find": "(?<![-\\w])transition(?:-property)?\\s*:[^;{}]*(?<![-\\w])(?:width|height|top|left|right|bottom|margin[\\w-]*|padding[\\w-]*)\\b",
+    "bad": ".a { transition: width 200ms ease; }",
+    "good": ".a { transition: transform 200ms ease; }",
+    "example": "src/app.css"
+  },
+  {
+    "tag": "SET_WILL_CHANGE_TEMPORARILY",
+    "title": "Set `will-change` only on elements about to animate, and remove it afterwards.",
+    "why": "MDN calls `will-change` a last resort and warns that wide use takes memory and can slow the page.",
+    "result": "If you set `will-change: transform` on every list row, each gets its own compositing layer. That can exhaust GPU memory on phones.",
+    "cost": "toggling a class.",
+    "fix": "Set it from code just before the animation and remove it after; left on, it holds GPU memory.",
+    "files": [
+      "*.css",
+      "*.scss"
+    ],
+    "find": "(?<![-\\w])will-change\\s*:(?!\\s*auto\\b)",
+    "bad": ".a { will-change: transform; }",
+    "good": ".a { will-change: auto; }",
+    "example": "src/app.css"
+  }
+]

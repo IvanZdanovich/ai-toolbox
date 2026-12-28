@@ -1,4 +1,4 @@
-# Chrome DevTools CLI commands
+# Chrome DevTools CLI command and flag list
 
 Every `chrome-devtools` subcommand, grouped by area. The skill in `SKILL.md` governs how to use them; this file is the lookup table.
 
