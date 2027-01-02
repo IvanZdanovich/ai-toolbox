@@ -90,7 +90,7 @@ html {
   bottom: -1px;
   height: 2px;
   border-radius: 2px;
-  background: var(--gradient-accent);
+  background: var(--color-primary);
 }
 
 /* Second row: open template/workflow editor tabs. Pill-shaped so they read
@@ -649,7 +649,7 @@ html {
   border-radius: var(--border-radius);
   font-size: var(--font-size-xxs);
   font-weight: var(--font-weight-semibold);
-  text-transform: uppercase;
+  text-transform: capitalize;
 }
 
 .status-badge::before {
@@ -708,7 +708,6 @@ html {
 
 .history-entry-result--empty {
   color: var(--color-text-secondary);
-  font-style: italic;
 }
 
 .history-entry-error {
@@ -755,12 +754,10 @@ html {
   width: 160px;
   height: 120px;
   margin: 0 auto var(--spacing-md);
-  animation: art-float 5s ease-in-out infinite;
 
   --art-card: #fff;
   --art-edge: #dbe3f0;
   --art-line: #e5e7eb;
-  --art-ink: #94a3b8;
 }
 
 .art-ground {
@@ -785,8 +782,12 @@ html {
   fill: var(--art-line);
 }
 
+.art-accent {
+  fill: var(--color-primary-solid);
+}
+
 .art-line-strong {
-  fill: #c7d2fe;
+  fill: #bfdbfe;
 }
 
 .art-clock-face {
@@ -804,43 +805,23 @@ html {
 }
 
 .art-clock-hands {
-  stroke: #6366f1;
+  stroke: var(--color-primary);
   stroke-width: 2.6;
 }
 
 .art-rewind {
-  stroke: #a5b4fc;
+  stroke: #93c5fd;
   stroke-width: 2.5;
   stroke-dasharray: 4 5;
 }
 
 .art-rewind-head {
-  fill: #a5b4fc;
-}
-
-.art-clock {
-  transform-origin: 120px 40px;
-  animation: art-tick 5s ease-in-out infinite;
-}
-
-.art-spark {
-  fill: #fbbf24;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: art-twinkle 2.6s ease-in-out infinite;
-}
-
-.art-spark-late {
-  animation-delay: 1.3s;
-}
-
-.art-dot {
-  fill: #c4b5fd;
+  fill: #93c5fd;
 }
 
 .art-braces {
-  fill: #6366f1;
-  font: 700 26px var(--font-family-mono);
+  fill: var(--color-primary);
+  font: 600 26px var(--font-family-mono);
 }
 
 .art-pencil-tip {
@@ -848,10 +829,9 @@ html {
 }
 
 .art-flow {
-  stroke: #a5b4fc;
+  stroke: #93c5fd;
   stroke-width: 3;
   stroke-dasharray: 5 6;
-  animation: art-flow 1.6s linear infinite;
 }
 
 .art-check {
@@ -861,25 +841,18 @@ html {
 
 .art-lens {
   fill: rgb(255, 255, 255, 0.7);
-  stroke: #6366f1;
+  stroke: var(--color-primary);
   stroke-width: 4;
 }
 
 .art-handle {
-  stroke: #6366f1;
+  stroke: var(--color-primary);
   stroke-width: 6;
 }
 
 .art-question {
-  fill: #6366f1;
-  font: 700 18px var(--font-family-base);
-}
-
-/* The originals in the sprite are never seen, but would animate forever.
-   Their copies on screen are styled where they are shown, so keep theirs.
-   After the parts' own rules, which it overrides at the same specificity. */
-.art-sprite * {
-  animation: none;
+  fill: var(--color-primary);
+  font: 600 18px var(--font-family-base);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -894,64 +867,11 @@ html {
   }
 
   .art-line-strong {
-    fill: #4338ca;
+    fill: #1d4ed8;
   }
 
   .art-lens {
     fill: rgb(17, 24, 39, 0.7);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .empty-art,
-  .empty-art * {
-    animation: none;
-  }
-}
-
-@keyframes art-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-@keyframes art-tick {
-  0%,
-  80%,
-  100% {
-    transform: rotate(0);
-  }
-
-  88% {
-    transform: rotate(-8deg);
-  }
-
-  94% {
-    transform: rotate(5deg);
-  }
-}
-
-@keyframes art-twinkle {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: scale(0.7);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes art-flow {
-  to {
-    stroke-dashoffset: -22;
   }
 }
 
@@ -1294,7 +1214,7 @@ html {
   background: var(--color-primary-solid);
   color: #fff;
   font-size: var(--font-size-xxs);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
 }
 
 .workflow-step-name {
@@ -1402,7 +1322,7 @@ html {
   border: 2px solid var(--color-border-hover);
   border-radius: 50%;
   font-size: var(--font-size-xxs);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text-secondary);
 }
 

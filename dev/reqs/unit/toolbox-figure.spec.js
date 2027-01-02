@@ -9,6 +9,7 @@ import {
   ToolboxFigure,
   FIDGETS,
   LEAVE_MS,
+  STEP_MS,
 } from '../../../chrome-extension/shared/components/assistant/toolbox-figure.js';
 
 const SLEEP_AFTER_MS = 90_000;
@@ -16,7 +17,7 @@ const SLEEP_AFTER_MS = 90_000;
 describe('ToolboxFigure: Given a figure drawn on the page', () => {
   let container;
   let figure;
-  const has = (state) => figure.svg.classList.contains(state);
+  const has = (state) => figure.element.classList.contains(state);
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -85,6 +86,27 @@ describe('ToolboxFigure: Given a figure drawn on the page', () => {
 
       expect(has('is-sleeping')).toBe(false);
       expect(has('do-yawn')).toBe(true);
+    });
+
+    it('ToolboxFigure: Then stopped mid-step, it finishes the step first', () => {
+      figure.walking('right');
+      vi.advanceTimersByTime(STEP_MS + 100);
+      figure.walking(null);
+
+      expect(has('is-walking')).toBe(true);
+      vi.advanceTimersByTime(STEP_MS - 100);
+      expect(has('is-walking')).toBe(false);
+    });
+
+    it('ToolboxFigure: Then sent on before the step ends, it walks on', () => {
+      figure.walking('right');
+      vi.advanceTimersByTime(100);
+      figure.walking(null);
+      figure.walking('left');
+      vi.advanceTimersByTime(STEP_MS);
+
+      expect(has('is-walking')).toBe(true);
+      expect(has('faces-left')).toBe(true);
     });
 
     it('ToolboxFigure: Then sent walking, it wakes first', () => {

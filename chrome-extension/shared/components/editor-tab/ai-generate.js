@@ -15,9 +15,7 @@ export function generateButtonHTML({ role, label, undoRole = '' }) {
         ? `<button type="button" class="btn btn-small btn-secondary generate-btn hidden" data-role="${undoRole}">Undo</button>`
         : ''
     }
-    <button type="button" class="btn btn-small btn-secondary generate-btn" data-role="${role}" aria-label="${label}">
-      <svg class="icon icon--sm" aria-hidden="true"><use href="#icon-magic"></use></svg>Generate
-    </button>`;
+    <button type="button" class="btn btn-small btn-secondary generate-btn" data-role="${role}" aria-label="${label}">Generate</button>`;
 }
 
 /**

@@ -32,15 +32,13 @@ Done when one full run passes every check.
 
 # References
 
-| Situation                                                    | File                                                                       |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Starting a new service's analyser configs                    | `references/new-service-tsconfig-eslint-oxlint-and-ci-configs.md`          |
-| Turning on `checkJs`, or moving to TypeScript 7              | `references/checkjs-strictness-and-typescript-7-migration.md`              |
-| Catching unawaited promises or blocking calls                | `references/floating-promise-rules-and-event-loop-delay-alert.md`          |
-| Writing or upgrading a linter config                         | `references/eslint-flat-config-oxlint-and-biome-settings.md`               |
-| Adding a security scan or a custom rule                      | `references/codeql-and-semgrep-security-gates.md`                          |
-| Guarding layers, unused code, installs, or advisories        | `references/dependency-cruiser-knip-lockfile-audit-and-install-scripts.md` |
-| Adopting a rule in old code, suppressing one, or ordering CI | `references/eslint-rule-adoption-suppressions-and-ci-order.md`             |
+Starting a new service's analyser configs: `references/new-service-tsconfig-eslint-oxlint-and-ci-configs.md`
+Turning on `checkJs`, or moving to TypeScript 7: `references/checkjs-strictness-and-typescript-7-migration.md`
+Catching unawaited promises or blocking calls: `references/floating-promise-rules-and-event-loop-delay-alert.md`
+Writing or upgrading a linter config: `references/eslint-flat-config-oxlint-and-biome-settings.md`
+Adding a security scan or a custom rule: `references/codeql-and-semgrep-security-gates.md`
+Guarding layers, unused code, installs, or advisories: `references/dependency-cruiser-knip-lockfile-audit-and-install-scripts.md`
+Adopting a rule in old code, suppressing one, or ordering CI: `references/eslint-rule-adoption-suppressions-and-ci-order.md`
 
 # Reasoning Principles
 

@@ -8,6 +8,10 @@ DESCRIPTION_USE_WHEN_SITUATIONS_ONE_LINE_MAX_50_WORDS — The runtime chooses sk
 Wrong: put rules in it. They cost context everywhere and change nothing until the skill loads.
 Check: it starts "Use when", names the most common situations, and holds at most 50 words.
 
+DESCRIPTION_NAMES_WHEN_NOT_THE_STEPS_IN_ORDER — An agent can follow a short list of steps in the description and never open the skill.
+Wrong: write "reviews the code between tasks". The Superpowers authors saw agents do one review, while the skill itself asked for two.
+Check: the description gives situations and results, and no sequence of steps.
+
 DESCRIPTION_ENDS_NOT_FOR_WITH_OWNING_SKILL — "Not for rules; use claude-rule-writing" is one example.
 Wrong: leave it out. Two neighbours start on one task, and the agent loads advice that does not fit.
 Check: it ends with "Not for" and names the skill that owns that work.
@@ -43,3 +47,7 @@ Check: each word of the name matches the installed word for the same thing, and 
 PUBLISHED_NAME_FIXED_UNIQUE_CITATIONS_UPDATED_ON_RENAME — Rename only a name that fails `NAME_COMPLETES_USE_THE_FOLLOWING_SKILL_FOR`.
 Wrong: rename and leave the citations. Other skills, rules, and docs then lead nowhere.
 Check: the folder name equals the frontmatter `name`, and no other skill or rule has it.
+
+FRONTMATTER_NAME_DESCRIPTION_PLUS_ONLY_KEYS_THAT_ACT — Frontmatter is the settings block between the `---` lines at the top.
+Wrong: add a key for decoration. It looks like working configuration, and a rule hidden there never reaches the reader.
+Check: every key beyond `name` and `description` changes how the skill runs.

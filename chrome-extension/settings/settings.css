@@ -92,7 +92,10 @@ body {
   cursor: pointer;
   border-radius: var(--border-radius);
   color: var(--color-text-secondary);
-  transition: all var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -373,7 +376,10 @@ body {
   text-decoration: none;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  transition: all var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
   border: var(--border-width) solid transparent;
 }
 
@@ -492,6 +498,34 @@ body {
   overflow-y: auto;
   position: relative;
   padding: var(--spacing-xs) 0;
+}
+
+.page-site-add {
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.page-site-add .form-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-sites {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.page-sites li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-xs) 0;
+}
+
+.page-sites span {
+  overflow-wrap: anywhere;
 }
 
 .shortcut-key {

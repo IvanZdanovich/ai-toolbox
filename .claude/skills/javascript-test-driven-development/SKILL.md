@@ -60,9 +60,9 @@ Check: tests of API payloads and reducer results use `toStrictEqual`.
 Why: `toEqual` ignores properties set to `undefined`: in a Vitest 5.0 probe, `{ a: 1, b: undefined }` passed `toEqual({ a: 1 })` and failed `toStrictEqual`.
 
 COLLABORATOR_INJECTED_OR_MODULE_MOCKED_NOT_SAME_MODULE_SPY — A call between two functions in one ES module uses the local binding, not the export.
-Wrong: spy with `vi.spyOn(price. "tax").mockReturnValue(0)`, `total(100)` stays 120 in the probe, because `total` calls its own `tax`. The test then checks real code while claiming to mock it.
+Wrong: spy with `vi.spyOn(price, "tax").mockReturnValue(0)`. The test then checks real code while claiming to mock it.
 Check: no test spies on a function that the code under test calls from inside the same module.
-Why: If you spy with `vi.spyOn(price, "tax").mockReturnValue(0)`, `total(100)` stays 120 in the probe, because `total` calls its own `tax`.
+Why: with that spy, `total(100)` stayed 120 in the probe, because `total` calls its own `tax`.
 
 VI_HOISTED_FOR_VALUES_IN_VI_MOCK_FACTORY — Vitest moves `vi.mock` above every import; `vi.hoisted` runs early too, and Jest uses `mock`-prefixed names.
 Wrong: a factory references a top-level `const fake = vi.fn()`. It fails with "Cannot access 'fake' before initialization", as in the probe.
@@ -72,6 +72,10 @@ Why: Vitest moves `vi.mock` above every import and statement, and `const { fake 
 ADVANCETIMERSBYTIMEASYNC_WHEN_CODE_AWAITS_BETWEEN_TIMERS — Use `vi.advanceTimersByTimeAsync` or `runAllTimersAsync`, as retry loops with backoff need.
 Wrong: advance synchronously. Only scheduled timers run, and retry loops with backoff behave this way. In the probe, two chained `await sleep(100)` calls stayed unfinished after 500 ms but finished with the async advance. With user-event, pass `advanceTimers: vi.advanceTimersByTime` to `userEvent.setup`, or typing hangs.
 Check: tests of code that awaits between timers use the async advance functions.
+
+STUBBED_API_RESPONSE_COPIED_FROM_REAL_CALL — Record one response, remove personal data, and note its date beside the fixture.
+Wrong: write the stub from memory. The test passes on a field name that the real API does not send, and production fails.
+Check: each stubbed response of an outside service names the call or the API document it came from.
 
 EXPLICIT_ASSERTION_BEFORE_ANY_SNAPSHOT — A new snapshot cannot fail; use inline snapshots for small values.
 Wrong: snapshot first. The first local Vitest run writes it and passes, skipping the `NEW_TEST_RUN_ALONE_FAILS_FOR_MISSING_BEHAVIOUR_FIRST` red step, though CI fails a missing snapshot. A snapshot of wrong output becomes the specification.

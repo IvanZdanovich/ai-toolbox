@@ -8,7 +8,7 @@ Why: on a correct build, schemathesis 4.32 reported 12 such failures.
 SCHEMATHESIS_TWO_PEERS_UNDER_AUTH_WFC — List two users as `peers` in `schemathesis.toml`; it probes only GET by id.
 Wrong: give one token. The check never runs.
 Check: the `object_level_authorization` check ran.
-Why: With two peers, its `object_level_authorization` check found a removed read check in under 2 seconds, with no project-specific test.
+Why: With two peers, its `object_level_authorization` check found a removed read check in under 2 seconds, with no project-specific test. It also found accepted unknown fields once the schema had `additionalProperties: false`, which `extra="forbid"` writes.
 
 ZAP_WITH_FAIL_RULES_OPENAPI_AND_TOKEN — They let ZAP fail CI and reach the API.
 Wrong: run a plain baseline scan. Every alert is WARN, it exits 2, and it finds only the root URL of an API.

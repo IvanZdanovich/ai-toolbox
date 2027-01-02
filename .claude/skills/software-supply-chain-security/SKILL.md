@@ -26,11 +26,9 @@ Done when a reviewer can see every new package and every loosened check in the c
 
 # References
 
-| Situation                                                                      | File                                                                |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| Setting up secret scanning for a repo with history or test keys                | `references/gitleaks-history-baseline-and-fake-test-keys.md`        |
-| Writing the config files, or a package needs an exemption or an install script | `references/npm-pnpm-uv-release-age-and-install-script-settings.md` |
-| Writing CI scan steps, or ordering findings                                    | `references/ci-frozen-install-osv-scan-and-advisory-order.md`       |
+Setting up secret scanning for a repo with history or test keys: `references/gitleaks-history-baseline-and-fake-test-keys.md`
+Writing the config files, or a package needs an exemption or an install script: `references/npm-pnpm-uv-release-age-and-install-script-settings.md`
+Writing CI scan steps, or ordering findings: `references/ci-frozen-install-osv-scan-and-advisory-order.md`
 
 # Reasoning Principles
 
@@ -61,7 +59,7 @@ Why: the s1ngularity postinstall used installed agent CLIs with permission-bypas
 OSV_SCANNER_ON_EVERY_LOCKFILE — Run `osv-scanner scan source -r .`, which takes 2 to 3 seconds and calls the OSV API.
 Wrong: use npm audit or pip-audit instead. They find 6 and 5, each in its own ecosystem only.
 Check: Run `osv-scanner scan source -r .` and confirm every lockfile appears in its "Scanned" lines.
-Why: on a seeded repo with uv, pip, and npm files, it found 13 of 13 vulnerable or malicious packages, and only it labelled malware with MAL ids.
+Why: on a seeded repo with uv, pip, and npm files, it found 13 of 13 vulnerable or malicious packages. Only it labelled malware with MAL ids.
 
 DEV_DEPENDENCIES_INCLUDED_IN_SCAN — With trivy, use `trivy fs --include-dev-deps`.
 Wrong: keep the defaults. trivy, grype, and `npm audit --omit=dev` drop dev dependencies.

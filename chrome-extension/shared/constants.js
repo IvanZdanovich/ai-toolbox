@@ -8,6 +8,11 @@ import {
 } from '../constraints/template.constraints.js';
 import { MAX_MENU_ENTRIES } from '../constraints/quick-access.constraints.js';
 import {
+  MAX_PAGE_ACTIONS,
+  MAX_PAGE_SELECTION_CHARS,
+  MAX_TEXT_AROUND_CHARS,
+} from '../constraints/page-button.constraints.js';
+import {
   MAX_WORKFLOWS,
   MAX_WORKFLOW_STEPS,
 } from '../constraints/workflow.constraints.js';
@@ -89,6 +94,9 @@ export const LIMITS = {
   STORAGE_CHUNK_SIZE,
   MAX_MENU_TEMPLATES,
   MAX_MENU_ENTRIES,
+  MAX_PAGE_ACTIONS,
+  MAX_PAGE_SELECTION_CHARS,
+  MAX_TEXT_AROUND_CHARS,
 };
 
 export const EVENTS = {

@@ -2,9 +2,9 @@ import { sanitizeText } from '../helpers.js';
 
 /**
  * The Markdown that models write most — paragraphs, lists, code, bold,
- * italics, headings, quotes and links — as HTML. Everything is escaped before
- * any tag is added, so no HTML in a reply ever reaches the page, and links
- * open only http(s) addresses, in a new tab.
+ * italics, headings, quotes, tables and links — as HTML. Everything is escaped
+ * before any tag is added, so no HTML in a reply ever reaches the page, and
+ * links open only http(s) addresses, in a new tab.
  */
 
 const FENCE = /^\s*```/;
@@ -12,6 +12,20 @@ const BULLET = /^\s*[-*+]\s+/;
 const NUMBERED = /^\s*\d+[.)]\s+/;
 const HEADING = /^#{1,6}\s+/;
 const QUOTE = /^>\s?/;
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_RULE = /^[\s|:-]+$/;
+
+// A [label](address), or an address on its own. The text is escaped by now, so
+// an address ends at an escaped bracket or quote too; brackets inside one, as
+// in Wikipedia's, come in pairs.
+const LINK =
+  /\[([^[\]]+)\]\((https?:\/\/(?:\([^\s()]*\)|[^\s()])+)\)|https?:\/\/(?:\([^\s()<]*\)|(?!&(?:lt|gt|quot|#39);)[^\s()<])+/g;
+
+function linkHTML(match, label, address) {
+  const end = address ? '' : /[.,;:!?*|]*$/.exec(match)[0];
+  const url = address ?? match.slice(0, match.length - end.length);
+  return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label ?? url}</a>${end}`;
+}
 
 function emphasis(text) {
   return (
@@ -23,10 +37,7 @@ function emphasis(text) {
           ? match
           : `<em>${inner}</em>`
       )
-      .replace(
-        /\[([^[\]]+)\]\((https?:\/\/[^\s()]+)\)/g,
-        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
-      )
+      .replace(LINK, linkHTML)
   );
 }
 
@@ -45,7 +56,8 @@ const isSpecial = (line) =>
   BULLET.test(line) ||
   NUMBERED.test(line) ||
   HEADING.test(line) ||
-  QUOTE.test(line);
+  QUOTE.test(line) ||
+  TABLE_ROW.test(line);
 
 // The lines from `start` on that `matches`, and where they end.
 function takeWhile(lines, start, matches) {
@@ -61,6 +73,25 @@ function listHTML(tag, items, marker) {
     (item) => `<li>${inlineHTML(item.replace(marker, ''))}</li>`
   );
   return `<${tag}>${entries.join('')}</${tag}>`;
+}
+
+const cellsOf = (row) =>
+  row
+    .trim()
+    .slice(1, -1)
+    .split('|')
+    .map((cell) => inlineHTML(cell.trim()));
+
+// Rows under a header when the second line rules it off, else all alike.
+function tableHTML(rows) {
+  const headed = rows.length > 1 && TABLE_RULE.test(rows[1]);
+  const rowHTML = (tag) => (row) =>
+    `<tr>${cellsOf(row)
+      .map((cell) => `<${tag}>${cell}</${tag}>`)
+      .join('')}</tr>`;
+  const head = headed ? `<thead>${rowHTML('th')(rows[0])}</thead>` : '';
+  const body = (headed ? rows.slice(2) : rows).map(rowHTML('td')).join('');
+  return `<table>${head}<tbody>${body}</tbody></table>`;
 }
 
 // One block starting at `start`: its HTML and the line after it.
@@ -91,6 +122,10 @@ function blockAt(lines, start) {
     const { taken, end } = takeWhile(lines, start, (l) => QUOTE.test(l));
     const text = taken.map((l) => inlineHTML(l.replace(QUOTE, '')));
     return { html: `<blockquote>${text.join('<br>')}</blockquote>`, next: end };
+  }
+  if (TABLE_ROW.test(line)) {
+    const { taken, end } = takeWhile(lines, start, (l) => TABLE_ROW.test(l));
+    return { html: tableHTML(taken), next: end };
   }
   const { taken, end } = takeWhile(
     lines,

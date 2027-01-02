@@ -1,6 +1,6 @@
 ---
 name: ui-animation-motion
-description: Use when adding or changing animation, transitions, parallax, carousels, auto-playing media, or page and view transitions in a web app or a React Native or Flutter app. Not for 3D scenes; use web-3d-scene-development.
+description: Use when adding or changing animation, transitions, parallax, carousels, auto-playing media, drag and swipe gestures, or page and view transitions in a web app or a React Native or Flutter app. Not for 3D scenes; use web-3d-scene-development.
 ---
 
 # Intent
@@ -8,7 +8,17 @@ description: Use when adding or changing animation, transitions, parallax, carou
 Produce motion that runs smoothly, follows the user's reduced-motion setting, and can be paused when it plays on its own.
 When entries conflict or none applies, choose less motion over more.
 
+# References
+
+Building a drag, swipe, flick, or hold-to-confirm on the web: `references/drag-swipe-flick-and-hold-gestures.md`
+Several elements move together, or an exit, Back, or theme switch: `references/entrance-order-stagger-exit-and-theme-switch.md`
+Animating between two pages of a site, or along with the scroll: `references/view-transition-between-pages-and-scroll-timeline.md`
+
 # Reasoning Principles
+
+MOTION_PURPOSE_NAMED_OR_ANIMATION_DROPPED — Valid ones are feedback, showing where something came from, or softening a jump; this is a practitioner default.
+Wrong: fade in each section on scroll because the page feels static. Readers wait for text that was already loaded.
+Check: you can name the purpose of each new animation in one of these words.
 
 AUTOPLAY_OVER_5S_HAS_VISIBLE_PAUSE_CONTROL — WCAG 2.2 criterion 2.2.2 (level A) covers carousels and video; a live ticker needs a control at any length.
 Wrong: let a carousel run with no control. A user who is distracted by motion cannot stop it.
@@ -56,10 +66,26 @@ SHADOW_AND_BLUR_FADE_BY_PSEUDO_ELEMENT_OPACITY — The pseudo-element already ha
 Wrong: animate `box-shadow`. It repaints on every frame, and on a list of cards with hover lift, low-end phones drop frames.
 Check: no transition or animation changes `box-shadow` or `filter: blur()`.
 
-UI_TRANSITION_100_TO_500MS_EASE_OUT_IN_EASE_IN_OUT — NN/g advises this range; use 50 to 200 ms for small changes, ease-out to enter, and ease-in to leave.
+UI_TRANSITION_100_TO_500MS_EASE_OUT_IN_EASE_IN_OUT — A starting point; use 50 to 200 ms for small changes, ease-out to enter, and ease-in to leave.
 Wrong: make motion longer. Every repeated action feels slow.
 Check: every interface transition is within the range.
-Why: NN/g advises 100 to 500 ms for UI animations, and Material 3's motion tokens use 50 to 200 ms for small changes.
+Why: Material 3's motion tokens are 50 to 200 ms for short, 250 to 400 ms for medium, and 450 to 600 ms for long changes.
+
+CLOSED_PANEL_KEPT_IN_DOM_HAS_INERT — Transparent or off-screen content still takes focus; `inert` removes it from the tab order and from screen readers.
+Wrong: hide a drawer with only `opacity: 0`, a transform, and `pointer-events: none`. In a Chromium 160 probe, Tab landed on its hidden Delete button.
+Check: Tab skips every control inside a closed panel.
+
+TRANSITION_VARIABLE_DEFINED_OR_HAS_FALLBACK — Write `var(--ease-out, ease-out)`; one undefined variable makes the whole declaration invalid.
+Wrong: use a misspelled variable for one property. In a Chromium 160 probe, the opacity transition beside it was lost too, with no error.
+Check: every variable in a `transition` or `animation` value is defined or has a fallback.
+
+POPOVER_TRANSFORM_ORIGIN_AT_TRIGGER_DIALOG_AT_CENTER — Radix and Base UI expose the point as a CSS variable; this is a practitioner default.
+Wrong: scale a menu from its own centre, which is the CSS default. It seems to appear from nowhere, not from the button that opened it.
+Check: each popover, menu, and tooltip that scales sets `transform-origin` to its trigger side.
+
+KEYBOARD_SHORTCUT_ACTION_HAS_NO_ANIMATION — Command menus and list navigation run many times a day; this is a practitioner default.
+Wrong: animate the selected row as the arrow keys move it. The highlight lags behind fast key presses.
+Check: an action started by a shortcut or an arrow key shows its result at once.
 
 # Output Shape
 

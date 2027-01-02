@@ -253,3 +253,27 @@
 - **spec_changes:** functional · architecture
 - **specs_affected:** unit (`showcase-path.spec.js`, `showcase.spec.js`, `page-highlight.spec.js`, `browser-tool.spec.js`, `browser-tab.spec.js`, `agent-runtime.spec.js`, `default-library.spec.js`) · integration (`editor-tab.integration.spec.js`)
 - **links:** extension.adr-12
+
+## extension.adr-14 — A button beside selected text runs actions on the page, on sites the user turns on
+
+- **status:** accepted
+- **date:** 2027-01-02
+- **context:** the product is about repeatable actions on what someone is reading, but reaching one took a right-click, and every workflow, fact-checking included, left the page for the side panel. A control that reacts to a selection has to be in
+  the page beforehand, which needs standing access to the site.
+- **decision:** a button in the layer of extension.adr-11 appears beside a selection; pointing at it or clicking it lists up to `MAX_PAGE_ACTIONS` templates and workflows, and a card shows progress and the answer. It is opt-in by site: Settings, or
+  an item in the right-click menu, asks Chrome for that one origin and adds it to `page_button` (`chrome.storage.local`, since access is given per device). `background/page-button.js` registers `content/page-button.js` for exactly those sites that
+  Chrome still allows. Runs go over a port, so closing the card or leaving the page aborts them, and workflows run in the worker through `AgentRuntime`. Fields named `text_around_it`, `reader_language`, `to_language` and `target_culture` fill
+  themselves (`shared/library/page-actions.js`). What still needs the user, or drives a browser tab, opens the panel as in extension.adr-1. Rejected: a static content script on every site, which asks for everything at install; the modal of the
+  right-click run, which covers the text being read; `auto` popovers, which would close the page's own.
+- **threats:** page → worker is a new trust boundary. A page's script reaching the button: closed shadow root (extension.adr-11). A compromised page process asking for runs: the worker checks the sender's site, top frame, the listed actions and the
+  length of the text for every message. Page text steering an agent to send the selection out in an address: a run from a page fetches only addresses it was shown, and composes its own only for sites the workflow's prompts name (`FetchScope`
+  `fromPage`). A model reply carrying HTML: `markdownHTML` escapes everything before adding tags. An agent opening a link that acts, such as "unsubscribe": links with a query are not passed on. Accepted: the address of a shown link without a query
+  can be fetched, without cookies.
+- **consequences:** a run from the page reaches fewer addresses than the same workflow in the panel. The button has no keyboard way to it beyond Tab to the end of the page; the right-click menu and the shortcut are the keyboard way to the same
+  templates. Not in form fields or frames. The default list finds starters by name, so a library from before them lists only those it has.
+- **constraints:** `MAX_PAGE_ACTIONS`, `MAX_PAGE_SELECTION_CHARS`, `MAX_TEXT_AROUND_CHARS` (`chrome-extension/constraints/page-button.constraints.js`)
+- **rules:** none
+- **spec_changes:** functional · architecture
+- **specs_affected:** unit (`page-button.spec.js`, `page-actions.spec.js`, `url-policy.spec.js`, `markdown.spec.js`, `default-library.spec.js`) · integration (`page-button.integration.spec.js`, `settings.integration.spec.js`,
+  `background.integration.spec.js`) · e2e (`page-button.e2e.spec.js`)
+- **links:** extension.adr-1, extension.adr-9, extension.adr-11, extension.adr-12

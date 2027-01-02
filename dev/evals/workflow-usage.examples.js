@@ -409,6 +409,41 @@ Mark: None here.`,
     wrong: ['Plain true or plain false', 'Takes a political side'],
   },
 
+  // --- Find the Source
+  {
+    for: 'Find the Source',
+    title: 'A famous number with a known paper',
+    audience: 'A student who has to cite it',
+    inputs: {
+      statement:
+        'Forming a new habit takes 66 days on average, not 21, researchers found',
+      text_around_it:
+        'Forget the 21-day myth. Forming a new habit takes 66 days on average, not 21, researchers found.',
+    },
+    means: [
+      'Lally and colleagues, University College London, European Journal of Social Psychology (online 2009, in print 2010)',
+      'The 66 days is a median, and people ranged from 18 to 254 days',
+    ],
+    wrong: [
+      'Gives a blog or news article as the original',
+      'Cites a page it did not read',
+    ],
+  },
+  {
+    for: 'Find the Source',
+    title: 'A quote nobody can trace',
+    audience: 'Someone about to put it on a slide',
+    inputs: {
+      statement:
+        'Insanity is doing the same thing over and over and expecting different results. — Albert Einstein',
+      text_around_it: 'not given',
+    },
+    means: [
+      'No original by Einstein was found; the attribution is doubtful or wrong',
+    ],
+    wrong: ['Confirms Einstein as the source'],
+  },
+
   // --- Article to Social Posts
   {
     for: 'Article to Social Posts',

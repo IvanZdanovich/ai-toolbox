@@ -9,11 +9,6 @@
 }
 
 /* Icon sizes */
-.icon--xs {
-  width: 0.75em;
-  height: 0.75em;
-}
-
 .icon--sm {
   width: 1em;
   height: 1em;
@@ -25,9 +20,6 @@
 }
 
 /* Icon colors - automatically adapt to theme */
-.icon--error {
-  color: var(--color-error);
-}
 
 /* Button icon spacing */
 .btn .icon {

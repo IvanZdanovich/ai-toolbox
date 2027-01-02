@@ -18,7 +18,7 @@ import { Toast } from '../shared/components/index.js';
 
 const SHORTCUTS_PAGE = 'chrome://extensions/shortcuts';
 
-async function loadLibrary() {
+export async function loadLibrary() {
   const [templates, workflows] = await Promise.all([
     storage.getTemplates(),
     storage.getWorkflows(),
@@ -55,7 +55,8 @@ function entryOptions({ templates, workflows }, selected, first) {
   );
 }
 
-function menuChecklist({ templates, workflows }, chosen) {
+/** One checkbox per template and workflow, `chosen` holding the ticked keys. */
+export function menuChecklist({ templates, workflows }, chosen) {
   const row = (type, { id, name }) => {
     const key = entryKey(type, id);
     return `<label class="checkbox-row">
@@ -67,6 +68,24 @@ function menuChecklist({ templates, workflows }, chosen) {
     ...templates.map((item) => row('template', item)),
     ...workflows.map((item) => row('workflow', item)),
   ].join('');
+}
+
+/** Lets no more than `max` be ticked. `picked()` gives the ticked keys. */
+export function bindChecklist(container, max) {
+  const boxes = () => [...container.querySelectorAll('input[type="checkbox"]')];
+  const picked = () =>
+    boxes()
+      .filter(({ checked }) => checked)
+      .map(({ value }) => value);
+  const cap = () => {
+    const full = picked().length >= max;
+    for (const box of boxes()) {
+      box.disabled = !box.checked && full;
+    }
+  };
+  cap();
+  container.addEventListener('change', cap);
+  return { picked };
 }
 
 async function save(changes, message) {
@@ -106,25 +125,13 @@ export async function bindQuickAccess(section) {
   ]);
   section.querySelector('#shortcutKey').textContent = key || 'no key set';
 
-  // No more can be ticked than the menu shows.
-  const boxes = () => [...menu.querySelectorAll('input[type="checkbox"]')];
-  const capMenu = () => {
-    const full = boxes().filter(({ checked }) => checked).length;
-    for (const box of boxes()) {
-      box.disabled = !box.checked && full >= LIMITS.MAX_MENU_ENTRIES;
-    }
-  };
-  capMenu();
+  const list = bindChecklist(menu, LIMITS.MAX_MENU_ENTRIES);
 
   start.addEventListener('change', () =>
     save({ start: start.value }, 'The side panel will open on that')
   );
   menu.addEventListener('change', () => {
-    capMenu();
-    const picked = boxes()
-      .filter(({ checked }) => checked)
-      .map(({ value }) => value);
-    void save({ menu: picked }, 'Right-click menu saved');
+    void save({ menu: list.picked() }, 'Right-click menu saved');
   });
   shortcut.addEventListener('change', () =>
     save({ shortcut: shortcut.value }, 'Shortcut saved')

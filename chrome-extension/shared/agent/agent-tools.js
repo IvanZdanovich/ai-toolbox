@@ -141,9 +141,11 @@ export const AGENT_TOOLS = {
     },
     async run(args, context) {
       await assertSiteAccess();
-      const tab = await getActiveTab();
+      // A run started from a page reads that page, even if the user has gone
+      // to another tab since.
+      const tabId = context.page?.tabId ?? (await getActiveTab()).id;
       const [injection] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
+        target: { tabId },
         func: () => ({
           title: document.title,
           url: location.href,
@@ -194,7 +196,7 @@ export const AGENT_TOOLS = {
       target.protocol = 'https:';
       if (!context.fetchScope.allows(target.href)) {
         throw new Error(
-          'After reading the open page, only URLs that appear in the workflow, its inputs or a page already read can be fetched'
+          'Working from a page, only URLs that appear in the workflow, its inputs or a page already read can be fetched'
         );
       }
 

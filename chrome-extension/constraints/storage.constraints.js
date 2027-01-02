@@ -28,6 +28,9 @@ export const STORAGE_KEYS = {
   // What the panel opens on, what the right-click menu lists, and what each
   // keyboard shortcut runs, on every device (sync).
   QUICK_ACCESS: 'quick_access',
+  // The button beside selected text: the sites it is on, its actions and the
+  // reader's language (local: Chrome gives site access per device).
+  PAGE_BUTTON: 'page_button',
   // The template or workflow whose run form was opened last (local).
   LAST_USED: 'last_used',
 };

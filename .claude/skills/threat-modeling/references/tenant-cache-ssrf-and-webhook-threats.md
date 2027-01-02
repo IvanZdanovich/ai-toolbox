@@ -18,7 +18,7 @@ Why: AWS IMDSv1 answers a plain GET. IMDSv2 needs a PUT token, rejects a PUT wit
 FETCH_CONNECTS_TO_VALIDATED_IP_REDIRECTS_RECHECKED — Pin the connection to the address you checked.
 Wrong: check the name, then let the client look it up again. DNS rebinding or a redirect reaches an internal service.
 Check: every URL fetcher connects to the checked address and has a test with decimal, redirect, and rebinding addresses.
-Why: on Python 3.11 to 3.14, pinning let through 0 of 12 bypass forms, no check 11, a text blocklist 5, and a second lookup with unchecked redirects 3.
+Why: on Python 3.11 to 3.14, pinning let through 0 of 12 bypass forms, against 11 without any check. A text blocklist let through 5, and a second lookup with unchecked redirects 3.
 
 WEBHOOK_FORGEABLE_REPLAYABLE_DUPLICATED_UNTIL_CHECKED — Check the signature, the timestamp window, and the event id.
 Wrong: rely on the SDK alone. Duplicates get through.

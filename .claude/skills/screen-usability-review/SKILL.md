@@ -8,18 +8,22 @@ description: Use when reviewing the usability of a screen, flow, or feature in a
 Produce a usability review whose every problem names a heuristic, a severity, and the step where a user meets it, with the problems a review cannot settle marked for user testing.
 When entries conflict or none applies, choose the problem a real user meets on the main task over a stylistic preference.
 
+# References
+
+Choosing test values for names, counts, lists, and cut text: `references/worst-case-names-counts-lists-and-truncation.md`
+
 # Reasoning Principles
 
 PROBLEM_NAMES_ONE_NIELSEN_HEURISTIC_AND_USER_IMPACT — Use one of Nielsen's ten, such as visibility of system status; a violation is not automatically a problem.
-Wrong: name none. The finding reads as taste. NN/g notes a violation is not automatically a problem, so state the user impact too.
+Wrong: name none. The finding reads as taste, and without the user impact nobody can rank it.
 Check: every reported problem names one heuristic.
-Why: The ten heuristics, last revised by NN/g in January 2024, give each finding a shared reason a team can agree or argue with.
+Why: The ten heuristics give each finding a shared reason a team can agree or argue with.
 
 SEVERITY_0_TO_4_BY_FREQUENCY_IMPACT_LEARNABILITY — 0 is not a problem, 1 cosmetic, 2 minor, 3 major, and 4 must be fixed before release.
 Wrong: leave out severity. A typo and a dead-end checkout compete equally.
-Check: every problem has a 0–4 severity and the table is sorted by it.
+Check: every problem has a 0–4 severity and the list is sorted by it.
 
-TASK_FLOW_WALKED_TWICE_LEARN_THEN_JUDGE — NN/g's procedure separates learning from judging.
+TASK_FLOW_WALKED_TWICE_LEARN_THEN_JUDGE — The first walk is for learning the flow, and the second for judging it.
 Wrong: review screens out of order. You miss problems that appear between steps, such as lost input or a missing back path.
 Check: the notes on problems come from the second walk.
 
@@ -36,9 +40,10 @@ Wrong: report model findings as facts. In a 2025 comparison, 24.3% of GPT-4o's i
 Check: each model finding was seen in the product.
 Why: in the same comparison, GPT-4o found only 21.2% of the issues experts found. Another study found GPT-4 weaker once designs had been improved.
 
-FIVE_USER_TEST_FOR_MAJOR_OR_UNSETTLED_PROBLEMS — A review predicts problems, and a test shows them; numbers for comparison need at least 20 users.
-Wrong: argue an unsettled question among reviewers. NN/g reports that five users find almost as many problems as many more.
-Check: each open question names a test.
+TEN_USER_TEST_FOR_MAJOR_OR_UNSETTLED_PROBLEMS — A review predicts problems, and a test shows them; five people are only a first look.
+Wrong: trust one test with five people. In a university study of 60 users, some sets of five found 99% of the problems, and others only 55%.
+Check: each open question names a test and the number of people in it.
+Why: in that study, the weakest set of ten found 80%, and the weakest set of twenty 95%.
 
 EMPTY_LOADING_ERROR_PARTIAL_OFFLINE_OVERFULL_STATES — Read these branches in the code and force each one, often with mocks; this is practitioner consensus.
 Wrong: judge only mockups and demo data. You see the happy state. Most dead ends live in other states, such as an empty list with no next step or a hidden retry.
@@ -48,7 +53,7 @@ LAYOUT_JUDGED_WITH_40_CHAR_NAMES_0_AND_5000_ROWS — Use long names, translation
 Wrong: a name has 40 characters, or a German label is about a third longer than English. Buttons that looked fine break. A list with 5,000 rows shows missing search or paging.
 Check: each screen was seen with extreme content.
 
-FEEDBACK_NONE_UNDER_0_1S_BUSY_AT_1S_PERCENT_AT_10S — NN/g sets the limits at 0.1, 1, and 10 seconds; a percent-done bar also has a cancel.
+FEEDBACK_NONE_UNDER_0_1S_BUSY_AT_1S_PERCENT_AT_10S — These limits are a common starting point; a percent-done bar also has a cancel.
 Wrong: show only a spinner on a 30-second export. Users are unsure whether it hangs, and they click again.
 Check: each action's delay was timed on a throttled network before rating.
 
@@ -61,13 +66,13 @@ Wrong: a flow keeps its state only in memory. It loses input or repeats a paymen
 Check: each reviewed flow was entered by deep link, refresh, and back.
 
 UNDO_FOR_REVERSIBLE_CONFIRMATION_FOR_PERMANENT — A confirmation names the object, such as "Delete 14 invoices?"; an undo needs soft delete.
-Wrong: confirm often. NN/g warns users click automatically, so dialogs stop preventing errors.
+Wrong: confirm often. People stop reading: in a three-week university experiment, users obeyed repeated warnings less and less.
 Check: no reversible action asks for confirmation.
 
 CONTROL_THAT_DOES_NOT_LOOK_CLICKABLE_IS_FLAGGED — This covers flat text buttons and links without underline or colour.
-Wrong: accept a flat design because it looks clean in review. It slows every user.
+Wrong: accept a flat design because it looks clean in review. People may not find what they can press.
 Check: each control on the screen was checked for a visible sign that it can be clicked.
-Why: In an NN/g eye-tracking study, users spent 22% more time and made 25% more fixations on pages with weak signifiers.
+Why: a 2018 university study found no clear time loss from flat style itself, so flag the missing sign and not the style.
 
 DECEPTIVE_PATTERN_IS_SEVERITY_4 — This covers preselected consent, a hidden cancel path, and shaming opt-out wording.
 Wrong: a product uses them. They raise conversion in the short term and break trust and law.
@@ -78,17 +83,21 @@ THREE_TO_FIVE_BLIND_REVIEWS_BEFORE_MERGING — Several model runs with different
 Wrong: rely on a single evaluator, even an expert or a model review. You miss problems.
 Check: each reviewer finished without seeing the others.
 
+DATED_OR_BARE_LOOK_IS_A_FINDING_WITH_TWO_REFERENCES — Report it under Nielsen's "aesthetic and minimalist design"; minimalist does not mean bare.
+Wrong: pass a flat, grey, picture-less screen because each control works. The owner rejects it at first sight.
+Check: the screen was seen in one image with two current products, and the report says what is missing beside them.
+Why: in a 2006 study, appeal ratings after 50 ms correlated highly with those after 500 ms.
+
 # Output Shape
 
-PROBLEM_TABLE_SORTED_BY_SEVERITY — Each row carries its heuristic, severity, place, and evidence, as below.
+PROBLEM_LINES_SORTED_BY_SEVERITY_NO_TABLE — Each line carries its heuristic, severity, place, and evidence, as below.
 Wrong: write the findings as prose. The team cannot see which one to fix first.
-Check: a team can sort out the rows without the reviewer.
+Check: a team can sort out the lines without the reviewer.
 
-```markdown
-| Sev | Heuristic | Where | Problem and evidence | Suggestion |
-|---|---|---|---|---|
-| 4 | Error recovery | Checkout, payment step | Card error clears the whole form; user must retype address | Keep entered fields; mark only the card field |
-| 2 | Visibility of system status | Upload dialog | No progress after "Upload"; users click again | Show progress and disable the button |
+```text
+Sev | Heuristic | Where | Problem and evidence | Suggestion
+4 | Error recovery | Checkout, payment step | Card error clears the whole form; user must retype address | Keep entered fields; mark only the card field
+2 | Visibility of system status | Upload dialog | No progress after "Upload"; users click again | Show progress and disable the button
 ```
 
 # Validation

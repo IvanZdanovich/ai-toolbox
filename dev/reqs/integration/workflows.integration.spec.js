@@ -48,7 +48,6 @@ describe('Workflows: Given a first-time user with an empty library', () => {
 
   describe('Workflows: When the user creates and runs a template', () => {
     it('Workflows: Then it completes full workflow from creation to execution', async () => {
-      // Step 1: Initialize all services
       await templateManager.init();
       await historyManager.init();
       await aiService.init();
@@ -57,7 +56,6 @@ describe('Workflows: Given a first-time user with an empty library', () => {
       const initialTemplates = await templateManager.getAllTemplates();
       expect(initialTemplates.length).toBeGreaterThanOrEqual(0);
 
-      // Step 2: Create a new template
       const newTemplate = {
         name: 'Customer Support Reply',
         description: 'Generate helpful customer support responses',
@@ -69,14 +67,12 @@ describe('Workflows: Given a first-time user with an empty library', () => {
       expect(createdTemplate.id).toBeDefined();
       expect(createdTemplate.name).toBe('Customer Support Reply');
 
-      // Step 3: Verify template is persisted
       const templatesAfterCreate = await templateManager.getAllTemplates();
       const foundTemplate = templatesAfterCreate.find(
         (t) => t.id === createdTemplate.id
       );
       expect(foundTemplate).toBeDefined();
 
-      // Step 4: Execute the template
       const inputs = {
         customer_message: 'My order arrived damaged and I want a refund',
         tone: 'empathetic and professional',
@@ -87,7 +83,6 @@ describe('Workflows: Given a first-time user with an empty library', () => {
       expect(result.result).toBeDefined();
       expect(result.duration).toBeGreaterThanOrEqual(0);
 
-      // Step 5: Record in history
       const historyEntry = await historyManager.addHistoryEntry(
         createdTemplate.id,
         createdTemplate.name,
@@ -99,7 +94,6 @@ describe('Workflows: Given a first-time user with an empty library', () => {
       expect(historyEntry.id).toBeDefined();
       expect(historyEntry.status).toBe('completed');
 
-      // Step 6: Verify history is recorded
       const history = await historyManager.getAllHistory();
       const foundEntry = history.find((h) => h.id === historyEntry.id);
       expect(foundEntry).toBeDefined();
@@ -233,18 +227,15 @@ describe('Workflows: Given a user configuring the extension', () => {
 
   describe('Workflows: When the user configures an AI provider', () => {
     it('Workflows: Then it switches from mock to OpenAI provider', async () => {
-      // Step 1: Start with default mock provider
       await aiService.init();
       expect(aiService.settings.provider).toBe('mock');
 
-      // Step 2: Process template with mock
       const template = fixtures.templates.email;
       const inputs = fixtures.userInputs.email;
 
       const mockResult = await aiService.processTemplate(template, inputs);
       expect(mockResult.provider).toBe('mock');
 
-      // Step 3: Update settings to use OpenAI
       await storage.setSettings({
         provider: 'openai',
         apiKey: 'sk-test-key-12345',
@@ -252,7 +243,6 @@ describe('Workflows: Given a user configuring the extension', () => {
         theme: 'light',
       });
 
-      // Step 4: Re-initialize with new settings
       aiService.settings = null; // Reset
       await aiService.init();
 

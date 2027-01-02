@@ -15,12 +15,13 @@ Wrong: make up a token. The field fails that criterion.
 Check: every personal-data field has a valid `autocomplete` token and a matching type or input mode.
 Why: valid tokens satisfy WCAG 2.2 criterion 1.3.5 Identify Input Purpose, and `type="email"` and `inputmode="numeric"` bring up the right mobile keyboard.
 
-FIELD_VALIDATED_ON_BLUR_OR_SUBMIT_NOT_WHILE_TYPING — Use blur for short forms, and submit for long multi-page ones, as GOV.UK does.
-Wrong: show errors while the user types. They are premature, and Baymard's checkout testing found them confusing.
-Check: no field shows an error before the user leaves it or submits.
+FIELD_ERRORS_SHOWN_AFTER_SUBMIT_NOT_WHILE_FILLING — Validate when the form or page is sent, as GOV.UK does; an error on blur is the second choice.
+Wrong: show each error at once. In two university studies with 77 and 90 people, this did worst, and people often ignored the messages.
+Check: no field shows an error before the first submit, or a note says why blur was chosen.
+Why: people fill the form first and correct it afterwards. The studies are from 2007, so test your own form.
 
 ERROR_CLEARED_ON_FIRST_VALID_KEYSTROKE — Check each keystroke only after an error is shown.
-Wrong: leave an error visible after the fix. Users doubt their input, as Baymard notes.
+Wrong: leave an error visible after the fix. Users doubt their input.
 Check: the error goes away as soon as the input is right.
 
 ERROR_SUMMARY_AT_TOP_LINKED_TO_FIELDS_AND_FOCUSED — Move focus to it on a failed submit, and repeat the same message next to each field.

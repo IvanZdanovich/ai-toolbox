@@ -146,3 +146,32 @@ describe('UrlPolicy: Given a run whose user named one site', () => {
     });
   });
 });
+
+describe('UrlPolicy: Given a run whose inputs are text from a page', () => {
+  const scope = () => {
+    const fetchScope = new FetchScope([], { fromPage: true });
+    fetchScope.name('Search https://en.wikipedia.test/w/api.php?q=WORDS');
+    fetchScope.show('The mail says see https://linked.test/report');
+    return fetchScope;
+  };
+
+  it.each([
+    [
+      'a search on a site the prompt names',
+      'https://en.wikipedia.test/w/api.php?q=otters',
+    ],
+    ['an address the page text shows', 'https://linked.test/report'],
+  ])('UrlPolicy: Then %s may be fetched', (_, url) => {
+    expect(scope().allows(url)).toBe(true);
+  });
+
+  it.each([
+    ['an address the model composed', 'https://evil.test/?q=secret'],
+    [
+      'a composed address on a site only the page names',
+      'https://linked.test/?q=secret',
+    ],
+  ])('UrlPolicy: Then %s may not, as it could carry the text out', (_, url) => {
+    expect(scope().allows(url)).toBe(false);
+  });
+});

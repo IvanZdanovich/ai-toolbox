@@ -28,6 +28,11 @@ DOUBTFUL_POINT_SCORED_4_KEEP_3_REWRITE_2_DROP — Count one each: against a like
 Wrong: keep a weak point because its author likes it. It hides the points around it.
 Check: each doubtful point scores three or four.
 
+TASTE_RULE_GETS_MEASURABLE_CHECK_BEFORE_GOOD_EXAMPLE — Turn "calm" or "concise" into a word limit, a banned form, or a part that must be there.
+Wrong: keep "sounds like a good colleague" as the check and add a good example. Release notes averaged 46 words, against 16 with a limit.
+Check: each point about tone or style passes or fails on a count, a banned form, or a named part.
+Why: an example can work against the limit. Beside a 20-word limit, it raised the average from 16 to 24 words.
+
 AB_TRIAL_FRESH_SESSIONS_WITH_VS_WITHOUT_RULE — Use one task that names none of the risks, on the weakest model the team uses.
 Wrong: ship without a trial. In one batch, two of four units changed no scored result.
 Check: each point that changed no result was cut, rewritten, or kept for a stated reason.

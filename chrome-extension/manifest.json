@@ -3,7 +3,7 @@
   "name": "AI Toolbox",
   "version": "1.1.0",
   "minimum_chrome_version": "116",
-  "description": "AI-powered template toolbox for automating routine tasks",
+  "description": "Select text on a page to define, localize or fact-check it, or run your own prompts, with your AI provider or a local model.",
   "permissions": [
     "storage",
     "scripting",

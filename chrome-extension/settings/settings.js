@@ -16,6 +16,7 @@ import {
   Toast,
 } from '../shared/components/index.js';
 import { bindBackup } from './backup.js';
+import { bindPageButton } from './page-button.js';
 import { bindQuickAccess } from './quick-access.js';
 import {
   ConnectionTest,
@@ -110,7 +111,7 @@ class SettingsPage {
       selected,
       ({ id, requiresApiKey }) =>
         requiresApiKey && aiService.getApiKey(id, this.settings)
-          ? ' ✓ key saved'
+          ? ' (key saved)'
           : ''
     );
   }
@@ -347,6 +348,7 @@ bindBackup(
   document.getElementById('importFileInput')
 );
 void bindQuickAccess(document.getElementById('quickAccess'));
+void bindPageButton(document.getElementById('pageButton'));
 void bindAssistantControls(
   document.getElementById('assistantShown'),
   document.getElementById('assistantHomeBtn'),

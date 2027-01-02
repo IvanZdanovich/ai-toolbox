@@ -10,14 +10,12 @@ When entries conflict or none applies, choose collecting and keeping less data. 
 
 # References
 
-| Situation                                                     | File                                                                |
-| ------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Adding analytics, ads, cookies, or a consent banner           | `references/consent-records-tracking-choice-and-opt-outs.md`        |
-| Configuring an SDK that sends data out                        | `references/analytics-session-replay-and-sentry-data-masking.md`    |
-| Logging, building links, or hashing ids                       | `references/access-log-referrer-and-hmac-pseudonymous-ids.md`       |
-| Building erasure, export, or access requests                  | `references/user-erasure-backups-and-access-requests.md`            |
-| Adding a vendor, publishing a mobile app, or serving children | `references/vendor-contracts-app-store-forms-and-child-accounts.md` |
-| Data was exposed, or a feature needs a privacy review         | `references/breach-72-hour-notice-and-privacy-review-questions.md`  |
+Adding analytics, ads, cookies, or a consent banner: `references/consent-records-tracking-choice-and-opt-outs.md`
+Configuring an SDK that sends data out: `references/analytics-session-replay-and-sentry-data-masking.md`
+Logging, building links, or hashing ids: `references/access-log-referrer-and-hmac-pseudonymous-ids.md`
+Building erasure, export, or access requests: `references/user-erasure-backups-and-access-requests.md`
+Adding a vendor, publishing a mobile app, or serving children: `references/vendor-contracts-app-store-forms-and-child-accounts.md`
+Data was exposed, or a feature needs a privacy review: `references/breach-72-hour-notice-and-privacy-review-questions.md`
 
 # Reasoning Principles
 
@@ -39,7 +37,7 @@ Why: Article 5 forbids keeping identifiable data "longer than is necessary". In 
 HASHED_EMAIL_OR_DEVICE_ID_IS_STILL_PERSONAL_DATA — Apply retention and sharing rules to it.
 Wrong: send hashed emails to an ad platform as anonymous. It matches them by design.
 Check: no text calls a hashed id anonymous.
-Why: GDPR Recital 26 and the CJEU ruling in EDPS v SRB (4 September 2025) agree: it is anonymous only for a recipient who cannot re-identify the person.
+Why: GDPR Recital 26 and the CJEU ruling in EDPS v SRB (4 September 2025) agree. It is anonymous only for a recipient who cannot re-identify the person.
 
 SDK_CODE_LOADED_ONLY_AFTER_CONSENT — Do not load it with an opt-out flag.
 Wrong: set only the flag. Requests still leave, with a device id and the full URL.
