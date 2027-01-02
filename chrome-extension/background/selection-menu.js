@@ -15,6 +15,7 @@ const ITEM_TARGETS = [
 const ROOT = 'ai-toolbox-main';
 export const OPEN_PANEL_ITEM = 'open-popup';
 export const SETTINGS_ITEM = 'menu-settings';
+export const PAGE_BUTTON_ITEM = 'page-button-site';
 
 function itemId({ type, item }) {
   const inPanel = opensPanel({ type, item });
@@ -80,6 +81,10 @@ export function createSelectionMenu({ entries, more }, chosen) {
   }
 
   create({ id: 'menu-separator-end', type: 'separator' });
+  create({
+    id: PAGE_BUTTON_ITEM,
+    title: 'Show or hide the button on this site',
+  });
   create({ id: SETTINGS_ITEM, title: 'Choose what this menu lists…' });
   create({ id: OPEN_PANEL_ITEM, title: 'Open AI Toolbox' });
 }

@@ -1,4 +1,4 @@
-# Baseline for a plain-JavaScript Node.js service
+# New service configs: tsconfig, ESLint, oxlint, and CI
 
 Pins are the versions measured on 2026-10-17. Refresh them deliberately, one tool per change.
 Adjust `src/`, the layer folders, and the entry points to the project.

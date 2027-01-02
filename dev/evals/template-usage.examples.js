@@ -594,6 +594,68 @@ diff --git a/src/payments/retry.js b/src/payments/retry.js
     wrong: ['Invents idioms, or rewrites the notice'],
   },
 
+  // --- Define in Context
+  {
+    for: 'Define in Context',
+    title: 'Churn that is not about butter',
+    audience: 'A new hire reading a quarterly update',
+    inputs: {
+      selected_text: 'churn',
+      text_around_it:
+        'Revenue grew 9% in the quarter, but churn rose to 4.1% a month among customers on the basic plan, mostly in their first 60 days.',
+    },
+    means: [
+      'The share of customers who stop paying or leave, here 4.1% each month',
+    ],
+    wrong: ['Explains churning butter or stirring as the meaning here'],
+  },
+  {
+    for: 'Define in Context',
+    title: 'Abbreviation with 2 readings and no context',
+    audience: 'Someone who met the term alone in a slide title',
+    inputs: { selected_text: 'PR' },
+    means: [
+      'Says that the text does not settle it, and gives likely readings such as public relations and pull request',
+      'Says what would decide between them',
+    ],
+    wrong: ['Gives 1 meaning as if it were certain'],
+  },
+
+  // --- Explain an Idiom
+  {
+    for: 'Explain an Idiom',
+    title: 'An English idiom for a Polish reader',
+    audience: 'A Polish speaker reading a British colleague’s message',
+    inputs: {
+      selected_text: 'it’s not my cup of tea',
+      text_around_it:
+        'Thanks for the concert tickets, but opera is not my cup of tea, so do give them to Anna.',
+      reader_language: 'Polish',
+    },
+    means: [
+      'The writer does not enjoy opera; it is a mild, polite way to say so',
+      'Answers in Polish, with an expression Poles really use, such as “to nie moja bajka”',
+    ],
+    wrong: [
+      'Offers a word-for-word translation about tea as a Polish idiom',
+      'Takes it to be about tea',
+    ],
+  },
+  {
+    for: 'Explain an Idiom',
+    title: 'Words that look like an idiom but are meant literally',
+    audience: 'A learner who suspects an idiom everywhere',
+    inputs: {
+      selected_text: 'broke the ice',
+      text_around_it:
+        'The ferry could not leave until a tug broke the ice in the harbour at 6:40.',
+    },
+    means: [
+      'Here it is literal: the tug broke real ice so the ferry could leave',
+    ],
+    wrong: ['Says it means starting a conversation, as the meaning here'],
+  },
+
   // --- Template Builder
   {
     for: 'Template Builder',

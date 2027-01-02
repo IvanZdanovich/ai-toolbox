@@ -27,7 +27,39 @@ globalThis.aiToolboxLayer ??= (() => {
     return root;
   }
 
+  const GAP = 8;
+
   return {
+    // The least space kept to the window's edge, and to the selection.
+    GAP,
+
+    /** `value`, kept between the gap and `max`. */
+    clamp: (value, max) => Math.max(GAP, Math.min(value, max)),
+
+    make(tag, className, text = '') {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.textContent = text;
+      if (tag === 'button') {
+        element.type = 'button';
+      }
+      return element;
+    },
+
+    /** Shows an element above everything the page has. As a manual popover:
+     * an `auto` one would close the page's own. */
+    showOnTop(element) {
+      element.setAttribute('popover', 'manual');
+      shadowRoot().append(element);
+      element.showPopover?.();
+    },
+
+    /** Tells the worker something that needs no answer. */
+    send(message) {
+      // Nothing to tell the user when the extension has just been reloaded.
+      chrome.runtime.sendMessage(message)?.catch?.(() => {});
+    },
+
     useStyles(text) {
       css = String(text ?? '');
       if (style) {

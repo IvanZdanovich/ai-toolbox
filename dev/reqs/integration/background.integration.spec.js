@@ -588,6 +588,11 @@ describe('Background: Given the service worker booted against its real collabora
           testUtils.getStorageState('local')[STORAGE_KEYS.TEMPLATES_SEEDED]
         ).toBe(true)
       );
+      await vi.waitFor(() =>
+        expect(
+          testUtils.getStorageState('local')[STORAGE_KEYS.WORKFLOWS_SEEDED]
+        ).toBe(true)
+      );
     });
 
     it('Background: Then it announces itself once on a fresh install', async () => {

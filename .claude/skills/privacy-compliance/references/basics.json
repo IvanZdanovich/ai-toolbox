@@ -1,0 +1,48 @@
+[
+  {
+    "tag": "LOG_PSEUDONYMOUS_IDS_ONLY",
+    "title": "Log pseudonymous user ids, and keep names, emails, phone numbers, and full request bodies out of logs and error reports.",
+    "why": "Logs are copied to many systems, kept long, and read by many people.",
+    "result": "If you log personal fields, each one multiplies the deletion and breach scope.",
+    "cost": "joining ids to users when debugging.",
+    "fix": "Log the user's id instead.",
+    "files": [
+      "*.js",
+      "*.jsx",
+      "*.mjs",
+      "*.cjs",
+      "*.ts",
+      "*.tsx",
+      "*.mts",
+      "*.py",
+      "*.dart"
+    ],
+    "find": "\\b(?:console\\.\\w+|log(?:ger)?\\.\\w+|print|captureException|captureMessage)\\([^;\\n]*(?:\\.|\\$?\\{|,\\s*)(?i:\\b\\w*(?:e_?mail|phone\\w*|full_?name|first_?name|last_?name|address)\\b)\\s*[,)}]",
+    "bad": "logger.info('login', user.email);",
+    "good": "logger.info('login', user.id);",
+    "example": "src/app.js"
+  },
+  {
+    "tag": "KEEP_PERSONAL_DATA_OFF_URLS",
+    "title": "Keep emails, names, and tokens out of URL paths and query strings.",
+    "why": "URLs go to access logs, proxies, and every analytics script on the page. Use POST bodies or opaque ids.",
+    "result": "If you put an email or token in a URL, vendors can receive it. Seven of nine tested SDKs sent the full page URL, with both, on first load.",
+    "cost": "reworking some links.",
+    "fix": "Send it in the request body; URLs land in logs, history, and referrers.",
+    "files": [
+      "*.js",
+      "*.jsx",
+      "*.mjs",
+      "*.cjs",
+      "*.ts",
+      "*.tsx",
+      "*.mts",
+      "*.py",
+      "*.dart"
+    ],
+    "find": "[?&](?i:e_?mail|phone|name|token)=(?:\\$?\\{|['\\\"`]\\s*\\+|%s)",
+    "bad": "const u = `/a?email=${email}`;",
+    "good": "const u = `/a?id=${id}`;",
+    "example": "src/app.js"
+  }
+]

@@ -11,7 +11,12 @@
   font-weight: var(--font-weight-medium);
   text-decoration: none;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    filter var(--transition-fast),
+    transform var(--transition-fast);
   border: var(--border-width) solid transparent;
 }
 
@@ -21,13 +26,12 @@
 }
 
 .btn-primary {
-  background: var(--gradient-accent);
+  background-color: var(--color-primary-solid);
   color: white;
 }
 
 .btn-primary:hover:not(:disabled) {
-  box-shadow: var(--shadow-glow);
-  filter: brightness(1.06);
+  filter: brightness(1.1);
 }
 
 .btn:active:not(:disabled) {
@@ -60,12 +64,6 @@
   height: var(--button-height);
   padding: 0 var(--spacing-sm);
   font-size: var(--font-size-xs);
-}
-
-.btn-icon {
-  font-size: var(--font-size-xs);
-  line-height: 1;
-  margin-right: var(--spacing-xs);
 }
 
 .form-group {
@@ -309,7 +307,10 @@ select.form-input option:checked {
   border-radius: var(--border-radius-lg);
   padding: var(--spacing-sm);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
   transform: translateY(0);
   box-shadow: 0 1px 3px rgb(0, 0, 0, 0.1);
 }
@@ -468,7 +469,9 @@ select.form-input option:checked {
   box-shadow: var(--shadow-md);
   animation: slide-in var(--transition-normal) ease-out;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .toast:hover {

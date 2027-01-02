@@ -908,6 +908,111 @@ describe('Settings: Given the settings page booted against its real markup', () 
     });
   });
 
+  describe('Settings: When the user sets up the button on pages', () => {
+    const stored = () =>
+      testUtils.getStorageState('local')[STORAGE_KEYS.PAGE_BUTTON];
+
+    async function turnOn(address) {
+      field('pageSiteAddress').value = address;
+      field('pageSiteAddBtn').click();
+    }
+
+    it.each([
+      ['example.com', 'https://example.com/*'],
+      ['http://example.com:8080/a?b=1', 'http://example.com/*'],
+    ])(
+      'Settings: Then typing %s turns it on for that site',
+      async (typed, pattern) => {
+        const request = vi.spyOn(chromeMock.permissions, 'request');
+        await bootSettings();
+
+        await turnOn(typed);
+
+        await vi.waitFor(() => expect(stored()?.sites).toEqual([pattern]));
+        expect(request).toHaveBeenCalledWith({ origins: [pattern] });
+        await vi.waitFor(() =>
+          expect(field('pageSites').textContent).toContain('example.com')
+        );
+      }
+    );
+
+    it('Settings: Then a site Chrome was not allowed to reach stays off', async () => {
+      vi.spyOn(chromeMock.permissions, 'request').mockResolvedValue(false);
+      await bootSettings();
+
+      await turnOn('example.com');
+
+      await vi.waitFor(() =>
+        expect(field('toastContainer').textContent).toContain('choose Allow')
+      );
+      expect(stored()).toBeUndefined();
+    });
+
+    it.each(['', 'not a site', 'ftp://a', 'file:///etc/hosts'])(
+      'Settings: Then "%s" is not taken for a site',
+      async (typed) => {
+        const request = vi.spyOn(chromeMock.permissions, 'request');
+        await bootSettings();
+
+        await turnOn(typed);
+
+        await vi.waitFor(() =>
+          expect(field('toastContainer').textContent).toContain(
+            'Type a web address'
+          )
+        );
+        expect(request).not.toHaveBeenCalled();
+      }
+    );
+
+    it('Settings: Then the actions listed come first, and keep their order when one is added', async () => {
+      testUtils.setStorageState(
+        {
+          [STORAGE_KEYS.TEMPLATES]: templatesPastTheMenu,
+          [STORAGE_KEYS.TEMPLATES_SEEDED]: true,
+          [STORAGE_KEYS.PAGE_BUTTON]: {
+            actions: ['template:t3', 'template:t2'],
+          },
+        },
+        'local'
+      );
+      await bootSettings();
+      const boxes = () => [...field('pageActions').querySelectorAll('input')];
+      await vi.waitFor(() => expect(boxes()).not.toHaveLength(0));
+
+      const added = boxes()[2];
+      added.checked = true;
+      added.dispatchEvent(new Event('change', { bubbles: true }));
+
+      await vi.waitFor(() =>
+        expect(stored().actions).toEqual([
+          'template:t3',
+          'template:t2',
+          added.value,
+        ])
+      );
+    });
+
+    it('Settings: Then a site can be turned off again, which gives its access back', async () => {
+      const remove = vi.spyOn(chromeMock.permissions, 'remove');
+      vi.spyOn(chromeMock.permissions, 'contains').mockResolvedValue(false);
+      await bootSettings();
+      await turnOn('example.com');
+      await vi.waitFor(() =>
+        expect(field('pageSites').querySelector('button')).not.toBeNull()
+      );
+
+      field('pageSites').querySelector('button').click();
+
+      await vi.waitFor(() => expect(stored().sites).toEqual([]));
+      await vi.waitFor(() =>
+        expect(remove).toHaveBeenCalledWith({
+          origins: ['https://example.com/*'],
+        })
+      );
+    });
+  });
+
   describe('Settings: When the user chooses what to reach without the lists', () => {
     const templates = templatesPastTheMenu;
     const workflow = researchWorkflow;

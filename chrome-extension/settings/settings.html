@@ -304,6 +304,84 @@
             </button>
           </section>
 
+          <section class="settings-section" id="pageButton">
+            <h2 class="section-title">Button on pages</h2>
+            <p class="form-help">
+              Select text on a page and a small button appears beside it. Point
+              at it to pick an action; the answer shows right there. It is off
+              everywhere until you turn on a site, here or from the right-click
+              menu on selected text.
+            </p>
+            <div class="form-group">
+              <label class="form-label" for="pageSiteAddress"
+                >Turn it on for a site</label
+              >
+              <div class="page-site-add">
+                <input
+                  type="text"
+                  inputmode="url"
+                  class="form-input"
+                  id="pageSiteAddress"
+                  placeholder="example.com"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  id="pageSiteAddBtn"
+                >
+                  Turn on
+                </button>
+              </div>
+              <p class="form-help" id="pageSitesEmpty">Not on for any site.</p>
+              <ul
+                class="page-sites"
+                id="pageSites"
+                aria-label="Sites the button is on for"
+              ></ul>
+            </div>
+            <fieldset class="form-group quick-access-group">
+              <legend class="form-label">What the button lists</legend>
+              <p class="form-help" id="pageActionsHelp">
+                Up to 8. An action that needs more than the selection, or opens
+                a browser tab, continues in the side panel.
+              </p>
+              <div
+                id="pageActions"
+                class="menu-entries"
+                aria-describedby="pageActionsHelp"
+              ></div>
+            </fieldset>
+            <div class="form-group">
+              <label class="form-label" for="pageLanguage"
+                >Your language or culture</label
+              >
+              <input
+                type="text"
+                class="form-input"
+                id="pageLanguage"
+                autocomplete="off"
+                aria-describedby="pageLanguageHelp"
+              />
+              <p class="form-help" id="pageLanguageHelp">
+                Definitions are written in it, and idioms and translations are
+                adapted to it. Left empty, it is your browser’s language.
+              </p>
+            </div>
+            <div class="form-group">
+              <h3 class="form-label">Looking things up</h3>
+              <p class="form-help" id="pageLookUpStatus" role="status"></p>
+              <button
+                type="button"
+                class="btn btn-small btn-secondary"
+                id="pageLookUpBtn"
+              >
+                Allow reading other websites
+              </button>
+            </div>
+          </section>
+
           <section class="settings-section" id="quickAccess">
             <h2 class="section-title">Start-up, menu and shortcut</h2>
             <div class="form-group">

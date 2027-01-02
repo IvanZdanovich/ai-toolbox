@@ -61,7 +61,23 @@ export {
   shortcutEntry,
   startEntry,
 } from './library/quick-access.js';
-export { askForSiteAccess, sitePattern } from './site-access.js';
+export {
+  browserLanguage,
+  getPageButton,
+  pageActionInputs,
+  pageActionOpensPanel,
+  pageEntries,
+  setPageButton,
+} from './library/page-actions.js';
+export { default as agentRuntime } from './agent/agent-runtime.js';
+export { markdownHTML } from './components/markdown.js';
+export {
+  askForSiteAccess,
+  giveUpSiteAccess,
+  hasSiteAccess,
+  sitePattern,
+  workflowNeedsSites,
+} from './site-access.js';
 export { releaseTabsOfClosedPages } from './browser/cdp-session.js';
 export {
   CHROME_PAGES,

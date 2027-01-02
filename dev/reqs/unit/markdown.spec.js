@@ -47,6 +47,30 @@ describe('Markdown: Given a reply written in Markdown', () => {
       );
     });
 
+    it('Markdown: Then an address on its own is a link, without the full stop after it', () => {
+      expect(markdownHTML('See https://a.test/b_(c)?d=1&e=2.')).toBe(
+        '<p>See <a href="https://a.test/b_(c)?d=1&amp;e=2" target="_blank" rel="noopener noreferrer">https://a.test/b_(c)?d=1&amp;e=2</a>.</p>'
+      );
+    });
+
+    it.each([
+      ['<https://a.test/x>', '&gt;'],
+      ['"https://a.test/x"', '&quot;'],
+      ['**https://a.test/x**', '</strong>'],
+      ['(https://a.test/x)', ')'],
+    ])(
+      'Markdown: Then the address in %s ends where it should',
+      (text, after) => {
+        expect(markdownHTML(text)).toContain(`>https://a.test/x</a>${after}`);
+      }
+    );
+
+    it('Markdown: Then a table is drawn with its header', () => {
+      expect(markdownHTML('| A | B |\n|---|:-:|\n| 1 | **2** |\nAfter')).toBe(
+        '<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td><strong>2</strong></td></tr></tbody></table><p>After</p>'
+      );
+    });
+
     it('Markdown: Then snake_case and a lone star stay as written', () => {
       expect(markdownHTML('use my_var_name, 2 * 3')).toBe(
         '<p>use my_var_name, 2 * 3</p>'
@@ -59,7 +83,9 @@ describe('Markdown: Given a reply written in Markdown', () => {
       ['<img src=x onerror=alert(1)>', '&lt;img'],
       ['<script>alert(1)</script>', '&lt;script&gt;'],
       ['[x](javascript:alert(1))', '[x](javascript:alert(1))'],
-      ['[x](https://a.com" onclick="alert(1))', '[x](https://a.com&quot;'],
+      ['[x](https://a.com" onclick="alert(1))', '</a>&quot; onclick='],
+      ['https://a.test/"onclick="alert(1)', '</a>&quot;onclick'],
+      ['| <img src=x onerror=alert(1)> |', '<td>&lt;img'],
       ['`<b>`', '<code>&lt;b&gt;</code>'],
     ])('Markdown: Then %s is shown as text', (reply, shown) => {
       const html = markdownHTML(reply);

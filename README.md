@@ -1,6 +1,7 @@
 # AI Toolbox
 
-A Chrome extension that provides an AI-powered template toolbox for automating routine tasks. Create reusable prompt templates, chain them into agentic workflows, run them against cloud or local models, and keep your history.
+A Chrome extension for the AI tasks you repeat on the pages you read. Select text, point at the button beside it, and define a term, adapt an idiom, check a claim or find its source, with the answer right there. Write your own actions as prompt
+templates, chain them into agentic workflows, and run them on cloud or local models.
 
 | Templates                                        | Workflows                                        | Running a workflow                                          |
 | ------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------- |
@@ -8,16 +9,31 @@ A Chrome extension that provides an AI-powered template toolbox for automating r
 
 ## Features
 
+- **A button beside the text you select**, on the sites you turn it on for: point at it, pick a template or workflow, and read the answer on the page
 - Reusable prompt templates with custom variables
 - **Agentic workflows** — chain prompts, saved templates and tool-using agents into one repeatable run
 - Cloud and **local** AI providers, with per-provider model and endpoint settings
-- Side panel UI for quick access
+- A side panel for writing templates and workflows, filling in longer forms, chats and history
 - Prompt, workflow and chat history (kept on this device, not synced), cleaned up automatically: choose in Settings how many entries to keep (25 to 500, 100 by default) and after how long to delete them (30 days by default; from a day to a year, or
   never)
 - Templates and workflows kept on your computer with no size limit, and synced to your other devices while they fit in Chrome's 100 KB
 - Import/Export templates and workflows
 - Right-click menu and a keyboard shortcut that run a template on the text you selected
 - An animated toolbox assistant that gives notifications and tips, and can be turned off
+
+## The button on pages
+
+The button is off everywhere until you turn on a site: type its address in Settings, under **Button on pages**, or select text there, right-click and choose **AI Toolbox › Show or hide the button on this site**. Chrome then asks you to allow that
+site. Select text on it and a small button appears; point at it, or click it, for the list. The answer opens in a card beside the text, with Stop while it works and Copy when it is done, and is kept in History. Escape closes the card.
+
+Until you choose others, it lists Define in Context, Explain an Idiom, Idiom Localization, Fact-Check a Claim and Find the Source. You can list up to 8 of your templates and workflows. One that needs more than the selection, or drives a browser tab,
+opens in the side panel instead (its name ends in "…").
+
+- **Your language or culture** in Settings fills any field named `reader_language`, `to_language` or `target_culture`. Left empty, it is your browser's language.
+- A field named `text_around_it` gets the paragraph the selection is in, up to 1,500 characters, with the addresses of up to 5 links in it.
+- Fact-Check a Claim and Find the Source read other websites, which Chrome has to allow once: **Allow reading other websites** in the same section. Started from a page, they fetch only addresses they were shown, and search only the sites their steps
+  name.
+- It works on the page's own text, not inside form fields or frames. By keyboard, use the right-click menu or the shortcut.
 
 ## Agentic workflows
 
@@ -57,23 +73,25 @@ before answering. Edit, duplicate or delete any of them. They are added once, on
 
 **Templates.** The first four need only the text you select, so a right-click runs them at once. Until you choose what the right-click menu lists, it lists the first templates, so these are there from the start.
 
-| Template                   | Use it to                                                                                             |
-| -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Summarize Text             | Get the gist, key points, and any asks and deadlines of a long passage or thread                      |
-| Explain Simply             | Put jargon into plain words, with the terms explained and an everyday example                         |
-| Explain Code               | Learn what a snippet does, step by step, and where it may break                                       |
-| Complete a Ticket          | Fill out a thin ticket in your team's format, with Given/When/Then criteria and open decisions listed |
-| Social Media Post          | Write a post for one platform, within its rules                                                       |
-| Spreadsheet Formula Helper | Get an Excel or Google Sheets formula, explained and checked on sample rows                           |
-| Email Triage & Rewrite     | Rate the urgency of your draft email and make its ask clear                                           |
-| Reply to a Message         | Answer every question in a message and make your points                                               |
-| Bug Ticket from Title      | Turn a short bug title into a reproducible ticket                                                     |
-| Story Ticket from Title    | Turn a feature title into a user story with acceptance criteria                                       |
-| Goal Breakdown             | Plan a large goal: dated milestones, the next 2 weeks' tasks, and the risks to the deadline           |
-| Pull Request Description   | Write a PR description from the diff, commits or notes, with how to test it                           |
-| Context-Aware Translation  | Translate so it reads naturally where it will be used                                                 |
-| Idiom Localization         | Adapt idioms and cultural references for another audience                                             |
-| Template Builder           | Turn a task you repeat into a new template of your own                                                |
+| Template                   | Use it to                                                                                                 |
+| -------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Summarize Text             | Get the gist, key points, and any asks and deadlines of a long passage or thread                          |
+| Explain Simply             | Put jargon into plain words, with the terms explained and an everyday example                             |
+| Explain Code               | Learn what a snippet does, step by step, and where it may break                                           |
+| Complete a Ticket          | Fill out a thin ticket in your team's format, with Given/When/Then criteria and open decisions listed     |
+| Social Media Post          | Write a post for one platform, within its rules                                                           |
+| Spreadsheet Formula Helper | Get an Excel or Google Sheets formula, explained and checked on sample rows                               |
+| Email Triage & Rewrite     | Rate the urgency of your draft email and make its ask clear                                               |
+| Reply to a Message         | Answer every question in a message and make your points                                                   |
+| Bug Ticket from Title      | Turn a short bug title into a reproducible ticket                                                         |
+| Story Ticket from Title    | Turn a feature title into a user story with acceptance criteria                                           |
+| Goal Breakdown             | Plan a large goal: dated milestones, the next 2 weeks' tasks, and the risks to the deadline               |
+| Pull Request Description   | Write a PR description from the diff, commits or notes, with how to test it                               |
+| Context-Aware Translation  | Translate so it reads naturally where it will be used                                                     |
+| Idiom Localization         | Adapt idioms and cultural references for another audience                                                 |
+| Define in Context          | Learn what a word, name or abbreviation means where you found it                                          |
+| Explain an Idiom           | Learn what an idiom, slang or cultural reference means, how it sounds, and the same idea in your language |
+| Template Builder           | Turn a task you repeat into a new template of your own                                                    |
 
 **Workflows.** Each one reads first, from your active tab or from pages it fetches, then writes only from what it read.
 
@@ -88,6 +106,7 @@ before answering. Edit, duplicate or delete any of them. They are added once, on
 | Job Post to Application  | Read the posting → table of how you match, with the gaps → cover letter                                                                            |
 | Compare Options          | Gather the facts from each option's page → comparison table and a pick                                                                             |
 | Fact-Check a Claim       | Gather evidence from sources → verdict, with links                                                                                                 |
+| Find the Source          | Gather pages that carry a statement or quote → the original, what it says, and what was changed                                                    |
 | Article to Social Posts  | Read the article → one post per platform, with its link                                                                                            |
 
 **Research to Claude Skill** writes a Claude skill in the format this repo's own skills follow: a `Use when … Not for …` description of at most 50 words, an Intent with a tie-break, Steps only where order matters, Reasoning Principles that each name

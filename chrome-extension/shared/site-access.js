@@ -37,6 +37,19 @@ export async function askForSiteAccess(origins = ALL_SITES, permissions = []) {
   }
 }
 
+/** Gives back access to one site, unless every site is allowed: that was
+ * given for the agent's tools, not for this site. */
+export async function giveUpSiteAccess(pattern) {
+  try {
+    if (!(await hasSiteAccess())) {
+      await chrome.permissions.remove({ origins: [pattern] });
+    }
+  } catch (error) {
+    // Access the extension is installed with cannot be given back.
+    console.warn('Site access was kept:', error);
+  }
+}
+
 // Said to the model, which passes it on: what the user can do about it.
 export async function assertSiteAccess() {
   if (!(await hasSiteAccess())) {

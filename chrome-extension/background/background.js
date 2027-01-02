@@ -12,6 +12,7 @@ import {
   templateForSelection,
   templateManager,
   truncateText,
+  workflowManager,
   HISTORY_STATUS,
   STORAGE_KEYS,
 } from '../shared/index.js';
@@ -21,6 +22,7 @@ import {
   createSelectionMenu,
   menuTarget,
 } from './selection-menu.js';
+import { PageButton } from './page-button.js';
 import { runShortcut } from './shortcut.js';
 
 // Rebuilt when one of these changes, rather than on every right-click: the
@@ -63,9 +65,10 @@ class AIToolboxBackground {
     chrome.runtime.onInstalled.addListener((details) => {
       if (details.reason === 'install') {
         this.showWelcomeNotification();
-        // Puts the starter templates in place, so the right-click menu offers
-        // them before the panel is first opened.
+        // Puts the starters in place, so the right-click menu and the button
+        // on pages offer them before the panel is first opened.
         void templateManager.init();
+        void workflowManager.init();
       }
     });
 
@@ -213,7 +216,7 @@ class AIToolboxBackground {
     const inputs = selectionInputs(template, selectedText);
     const shown = { template: { name }, selectedText };
 
-    this.setBadge('⚙️', '#2563eb');
+    this.setBadge('…', '#2563eb');
     await show({ ...shown, action: 'showProcessingOverlay' });
 
     try {
@@ -259,6 +262,10 @@ class AIToolboxBackground {
         this.notify(`“${name}” failed`, message);
       }
     }
+  }
+
+  overlayStyles() {
+    return overlayStyles();
   }
 
   // Resolves to a function that sends the page a message for its overlay and
@@ -386,6 +393,7 @@ releaseTabsOfClosedPages();
 const aiToolboxBackground = new AIToolboxBackground();
 // Rebuilding the menu catches its own errors.
 void aiToolboxBackground.init();
+new PageButton(aiToolboxBackground).start();
 
 chrome.runtime.onSuspend?.addListener(() => {
   aiToolboxBackground.cleanup();

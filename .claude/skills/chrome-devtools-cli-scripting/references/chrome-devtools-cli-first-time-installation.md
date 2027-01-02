@@ -1,4 +1,4 @@
-# Installation
+# Chrome DevTools CLI first time installation
 
 Install the package globally to make the `chrome-devtools` command available. You only need to do this the first time you use it.
 

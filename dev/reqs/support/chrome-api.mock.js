@@ -210,11 +210,18 @@ export const chromeMock = {
   permissions: {
     contains: () => Promise.resolve(true),
     request: () => Promise.resolve(true),
+    remove: () => Promise.resolve(true),
+    onAdded: createMockEvent('permissions.onAdded'),
+    onRemoved: createMockEvent('permissions.onRemoved'),
   },
 
   scripting: {
     executeScript: () => Promise.resolve([]),
     insertCSS: () => Promise.resolve(),
+    // None registered; a spec about registering overrides these.
+    getRegisteredContentScripts: () => Promise.resolve([]),
+    registerContentScripts: () => Promise.resolve(),
+    unregisterContentScripts: () => Promise.resolve(),
   },
 
   windows: {

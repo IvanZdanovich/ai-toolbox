@@ -49,19 +49,21 @@ export class AgentRuntime {
 
   /**
    * The error of a run that failed or was cancelled has a `resume`, which as an
-   * option to another call goes on after the steps that had finished.
+   * option to another call goes on after the steps that had finished. `page`,
+   * as `{tabId}`, is the page whose text filled the inputs, if one did.
    * @returns {Promise<{output: string, steps: Array, duration: number}>}
    */
   async runWorkflow(workflow, inputs = {}, options = {}) {
-    const { resume } = options;
+    const { resume, page } = options;
     const startedAt = Date.now() - (resume?.duration ?? 0);
     // One scope for the whole run, interrupted or not: a page read in one step
     // still limits where a later step may fetch from.
-    const fetchScope = resume?.fetchScope ?? new FetchScope([]);
-    [
-      ...workflow.steps.map((step) => step.prompt),
-      ...Object.values(inputs),
-    ].forEach((text) => fetchScope.name(text));
+    const fetchScope =
+      resume?.fetchScope ?? new FetchScope([], { fromPage: Boolean(page) });
+    workflow.steps.forEach((step) => fetchScope.name(step.prompt));
+    Object.values(inputs).forEach((text) =>
+      page ? fetchScope.show(text) : fetchScope.name(text)
+    );
     const stepResults = [...(resume?.steps ?? [])];
 
     try {
@@ -94,6 +96,7 @@ export class AgentRuntime {
       startedAt,
       fetchScope,
       stepResults,
+      page,
     } = options;
     const context = { ...inputs };
     for (const { outputKey, output } of stepResults) {
@@ -119,6 +122,7 @@ export class AgentRuntime {
           signal,
           fetchScope,
           extras,
+          page,
         });
 
         previous = output;
@@ -215,7 +219,7 @@ export class AgentRuntime {
   async runAgentStep(
     step,
     context,
-    { onEvent, confirm, signal, fetchScope, extras = {} }
+    { onEvent, confirm, signal, fetchScope, page, extras = {} }
   ) {
     const tools = resolveTools(step.tools);
     // Its own tab for the step, detached when the step ends however it ends.
@@ -234,6 +238,7 @@ export class AgentRuntime {
         fetchScope,
         browser,
         showcase,
+        page,
       });
       if (showcase?.stops.length) {
         extras.showcase = showcase.stops;
@@ -248,7 +253,7 @@ export class AgentRuntime {
     step,
     context,
     tools,
-    { onEvent, confirm, signal, fetchScope, browser, showcase }
+    { onEvent, confirm, signal, fetchScope, browser, showcase, page }
   ) {
     const request = {
       tools: tools.map(({ name, description, parameters }) => ({
@@ -298,6 +303,7 @@ export class AgentRuntime {
           fetchScope,
           browser,
           showcase,
+          page,
         });
         messages.push({
           role: 'tool',
@@ -330,7 +336,7 @@ export class AgentRuntime {
   async invokeTool(
     call,
     tools,
-    { onEvent, confirm, step, signal, fetchScope, browser, showcase }
+    { onEvent, confirm, step, signal, fetchScope, browser, showcase, page }
   ) {
     const tool = tools.find((candidate) => candidate.name === call.name);
     onEvent({ type: 'tool-call', step, tool: call.name, args: call.args });
@@ -346,6 +352,7 @@ export class AgentRuntime {
         fetchScope,
         browser,
         showcase,
+        page,
         signal,
         confirm: (question) => confirm({ step, question }),
       });

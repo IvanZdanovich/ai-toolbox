@@ -35,48 +35,60 @@ Done when one full run passes every check.
 
 # Reasoning Principles
 
-READ_PORT_ERROR_AS_AUTOCONNECT — Read `Could not find DevToolsActivePort` as a failed `--autoConnect` precondition.
-Chrome is simply not debuggable yet. If you jump to `--browserUrl`, the configuration changes while the actual cause stays.
+DEVTOOLSACTIVEPORT_ERROR_MEANS_AUTOCONNECT_PRECONDITION — `Could not find DevToolsActivePort` means Chrome is not debuggable yet, so `--autoConnect` cannot work.
+Wrong: jump to `--browserUrl`. The configuration changes while the actual cause stays.
+Check: the fix enables remote debugging in Chrome.
 
-READ_EMPTY_PROFILE_AS_TYPO — Read a new empty profile as a misspelled flag, such as `--autoBronnect`.
-Chrome ignores what it does not recognise and starts clean. If you misspell a flag, the typo looks like a connection problem.
+EMPTY_PROFILE_MEANS_MISSPELLED_FLAG — Chrome ignores a flag it does not know, such as `--autoBronnect`, and starts clean.
+Wrong: misspell a flag. The typo looks like a connection problem.
+Check: each flag in the config matches the `--help` list letter by letter.
 
-READ_TRIMMED_TOOLS_AS_READONLY — Read a tool list cut to the `readOnlyHint: true` subset as the client enforcing read-only mode.
-It hides every `readOnlyHint: false` tool. If you treat it as breakage, a deliberate client setting gets debugged for hours.
+ONLY_READONLYHINT_TOOLS_MEANS_CLIENT_READ_ONLY_MODE — The client hides every `readOnlyHint: false` tool and shows only the `readOnlyHint: true` ones.
+Wrong: treat it as breakage. A deliberate client setting gets debugged for hours.
+Check: the client's read-only setting was checked before the server's config.
 
-REQUIRE_LAUNCH_FOR_EXTENSIONS — Require `--categoryExtensions` and a server that launches Chrome itself, rather than attaching over `--auto-connect` or `--browserUrl`.
-Chrome before 149 cannot load an extension into a browser it did not start. The cost is losing the user's own logged-in browser session.
+EXTENSION_TOOLS_NEED_CATEGORYEXTENSIONS_AND_SERVER_LAUNCH — Set `--categoryExtensions`, and let the server launch Chrome, which loses the user's logged-in session.
+Wrong: attach to a running browser. Chrome before 149 cannot load an extension into a browser the server did not start.
+Check: the config uses neither `--auto-connect` nor `--browserUrl` for extension work.
 
-READ_MISSING_TOOL_AS_SLIM — Read "tool not found" as `--slim`, which exposes only navigation and screenshot tools.
-If you treat it as breakage, a deliberate restriction gets reconfigured away.
+TOOL_NOT_FOUND_MEANS_SLIM_FLAG — `--slim` exposes only navigation and screenshot tools.
+Wrong: treat it as breakage. A deliberate restriction gets reconfigured away.
+Check: the config was searched for `--slim` first.
 
-READ_MISSING_ID_AS_CALLER — Read a missing `pageId` as a caller mistake that `list_pages` settles.
-If you treat it as a server fault, a working setup gets reconfigured for nothing.
+MISSING_PAGEID_IS_CALLER_MISTAKE_RUN_LIST_PAGES — `list_pages` gives the id the caller left out.
+Wrong: treat it as a server fault. A working setup gets reconfigured for nothing.
+Check: no config changed because of a missing `pageId`.
 
-TREAT_SANDBOXES_AS_BROWSER_URL — Treat macOS Seatbelt, Linux containers, and WSL as hosts needing `--browser-url=http://127.0.0.1:9222`.
-`--autoConnect` cannot complete its handshake across the sandbox boundary. If you keep using it, it keeps failing in a way that looks like a Chrome problem. The cost is that the user must start Chrome with a debugging port by hand.
+SEATBELT_CONTAINER_WSL_USE_BROWSER_URL_9222 — On macOS Seatbelt, Linux containers, and WSL, set `--browser-url=http://127.0.0.1:9222`; the user starts Chrome with that port.
+Wrong: keep `--autoConnect`. It cannot complete its handshake across the sandbox boundary, and fails in a way that looks like a Chrome problem.
+Check: no sandboxed host uses `--autoConnect`.
 
-PROPOSE_ONE_CHANGE_PER_TEST — Propose a single configuration change with the check that confirms it.
-If you make several edits at once, nobody knows which one was the fix, or whether one of them broke something else. The cost is more rounds with the user, each needing a restart.
+ONE_CONFIG_CHANGE_PER_TEST — Each change needs a restart, so this takes more rounds.
+Wrong: make several edits at once. Nobody knows which one was the fix, or whether one of them broke something else.
+Check: at most one change was proposed at a time, with the check that confirms it.
 
 # Output Shape
 
-RETURN_COMPLETE_CONFIG_BLOCK — Return a complete MCP server JSON block to paste, naming the client it targets.
-If you give only a fragment, the user merges it into the wrong file or the wrong nesting level. The cost is a longer reply that repeats settings the user already has.
+COMPLETE_MCP_SERVER_JSON_BLOCK_FOR_NAMED_CLIENT — It repeats settings the user already has, so it can be pasted whole.
+Wrong: give only a fragment. The user merges it into the wrong file or the wrong nesting level.
+Check: the block is valid JSON, and the client is named.
 
-STATE_REQUIRED_RESTART — State that the MCP server or client must restart before a config change takes effect.
-A config change takes effect only after a restart. If you leave this out, the user applies the fix, sees no change, and reports it as not working.
+MCP_RESTART_STATED_WITH_EVERY_CONFIG_CHANGE — A change takes effect only after the server or client restarts.
+Wrong: leave this out. The user applies the fix, sees no change, and reports it as not working.
+Check: each change comes with the restart it needs.
 
-NAME_CAUSE_BEFORE_FIX — Name the matched cause and the evidence for it before the fix.
-If you leave the reason out, the change reads as a guess and is abandoned at the first sign of trouble. The cost is a few more lines before the user reaches the fix.
+MATCHED_CAUSE_AND_EVIDENCE_BEFORE_FIX — The error text is the evidence.
+Wrong: leave the reason out. The change reads as a guess and is abandoned at the first sign of trouble.
+Check: the reply names the cause and quotes its evidence first.
 
-POINT_TO_ISSUE_TRACKER — Point to the repository issues and discussions when no cause matches.
-Where `gh` exists, run `gh issue list --repo ChromeDevTools/chrome-devtools-mcp --search "<error>" --state all` instead.
+CHROME_DEVTOOLS_MCP_ISSUES_WHEN_NO_CAUSE_MATCHES — Point to the repository's issues and discussions, or search them with `gh`.
+Wrong: force the nearest cause onto the error. The user changes a config that was never at fault.
+Check: an unmatched error ends with a search of the tracker.
+Why: Where `gh` exists, run `gh issue list --repo ChromeDevTools/chrome-devtools-mcp --search "<error>" --state all` instead.
 
 # Validation
 
+POINT_CHECKS_PASS_CHECK — Confirm the `Check:` line passes for each point used.
 CONFIG_CHECK — Confirm the configuration was read from disk, or that no such file exists, before the user was asked for it.
 CAUSE_CHECK — Verify the reported cause matches the error text rather than a general connection failure.
 RETRY_CHECK — Confirm each change was re-tested with `list_pages` rather than the original failing call.
-SINGLE_CHANGE_CHECK — Verify at most one configuration change was proposed at a time.
-RESTART_CHECK — Confirm every configuration change was paired with the restart it needs.

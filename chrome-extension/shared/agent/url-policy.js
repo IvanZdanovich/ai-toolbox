@@ -98,8 +98,14 @@ export function assertPublicUrl(url) {
 
 /** The addresses one workflow run may fetch, given what it has read so far. */
 export class FetchScope {
-  /** @param {string[]} texts what the user wrote: prompts and inputs */
-  constructor(texts) {
+  /**
+   * @param {string[]} texts what the user wrote: prompts and inputs
+   * @param {{fromPage?: boolean}} options `fromPage`: the run's inputs are
+   *   text from a page, which may steer the model. It then follows addresses
+   *   it was shown, and composes its own only for sites the prompts name.
+   */
+  constructor(texts, { fromPage = false } = {}) {
+    this.fromPage = fromPage;
     this.hasReadPage = false;
     this.shown = new Set();
     this.namedSites = new Set();
@@ -135,7 +141,10 @@ export class FetchScope {
   }
 
   allows(url) {
-    return !this.hasReadPage || this.shown.has(overHttps(url));
+    if (this.shown.has(overHttps(url))) {
+      return true;
+    }
+    return !this.hasReadPage && (!this.fromPage || this.isNamedSite(url));
   }
 
   /** Names the site of `url` as the user's choice, as for the page the user
